@@ -4,10 +4,11 @@
 [Tavaan-Docs](https://github.com/Derogaramin/Tavaan-Docs) (بخش `15-نقشه-راه-اتمیک`).
 
 - **PHP 8.4** · **بدون وابستگی خارجی** (بدون Composer — بارگذار بومی) · **فارسی‌محور** (پیام‌ها دوزبانه، فارسی اول)
-- **وضعیت دروازهٔ تست:** همه سبز — ۱۵۹/۱۵۹ تست، ۹۹۸ سنجش (`php bin/test.php`)
+- **وضعیت دروازهٔ تست:** همه سبز — ۲۴۵/۲۴۵ تست، ۱۲۶۶ سنجش (`php bin/test.php`)
 - **کاتالوگ:** ۱۲۴ موتور (DOC-ENG-001..124) + ۷ هماهنگ‌کننده + ۳ سرویس + ۶ قالب‌نوع — پوشش کامل.
+- **گسترش نشست جاری:** ۴ واحد app هویت‌یافته (blog/router/payment/official) + ۸ موتور مهاجرت‌شده به ساختار چندفایلی (errorhandler/uuid/clock/math/json/number/date/xml) + سیستم مسیریابی (`RouteRegistrar` با ۵ مسیر اولیه) + لایهٔ ویو (`ViewRenderer` + ۵ قالب) + یکپارچه‌سازی افقی (`BlogCmsBridge`/`CmsBlockAdapter`) + کنترلر فرانت دمو (`public/app.php`).
 - **مجوز:** تفکیک استاندارد — مستندات CC BY-SA 4.0 / کد MIT ([LICENSES.md](LICENSES.md)).
-- **نسخه:** ۱.۰.۰ — اکوسیستم کامل و منتشر شد. مستندات: [نصب](docs/INSTALL.md) · [استفاده](docs/USAGE.md) · [گزارش](docs/REPORT.md) · [مقایسه و همسوسازی با مستندات](docs/COMPARISON-MY-REPORT.md)
+- **نسخه:** ۱.۰.۰ — اکوسیستم کامل و منتشر شد. مستندات: [نصب](docs/INSTALL.md) · [استفاده](docs/USAGE.md) · [گزارش](docs/REPORT.md) · [پیشرفت نشست](docs/SESSION-PROGRESS.md) · [مقایسه و همسوسازی با مستندات](docs/COMPARISON-MY-REPORT.md)
 
 ## تحویل‌شدنی‌های گام ۱ و معیار انجام قطعی (DoD)
 

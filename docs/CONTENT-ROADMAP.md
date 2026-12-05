@@ -9,21 +9,23 @@
 
 | شاخص | مقدار |
 | --- | --- |
-| دروازهٔ CI | ۲۲۷/۲۲۷ سبز (۱۲۱۹ سنجش) |
-| دروازهٔ ساختاری | ۹ واحد مهاجرت‌شده، ۰ نقص |
-| موتورهای pending | ۱۲۲ (از ۱۲۴؛ ClockEngine و MathEngine مهاجرت شدند) |
+| دروازهٔ CI | ۲۴۵/۲۴۵ سبز (۱۲۶۶ سنجش) |
+| دروازهٔ ساختاری | ۱۳ واحد مهاجرت‌شده، ۰ نقص |
+| موتورهای pending | ۱۱۶ (از ۱۲۴؛ ۸ موتور مهاجرت شدند) |
 | کیت cms | هویت‌یافته — ۱۲ فایل src، ۱۰ آزمون |
-| واحدهای app | هر ۴ واحد (blog/router/payment/official) هویت‌یافته |
+| واحدهای app | هر ۴ واحد (blog/router/payment/official) هویت‌یافته + بسط |
+| مسیریابی | `RouteRegistrar` با ۵ مسیر اولیه (//posts/posts/{slug}/about/admin) |
+| ویوها | `ViewRenderer` + ۵ قالب + کنترلر فرانت `public/app.php` |
 | یکپارچه‌سازی | ۲ پل (BlogCmsBridge، CmsBlockAdapter) |
-| دمو | `bin/demo.php` با خروجی HTML |
+| دمو | `bin/demo.php` + `public/app.php` با خروجی HTML RTL |
 | خود‌بارگذار مرکزی | اصلاح‌شده (تفهیم `Exceptions\`/`Contracts\`) |
 
-واحدهای مهاجرت‌شدهٔ ۹گانه: موتورهای `errorhandler`، `uuid`، `clock`، `math`، و پنج واحد app
-(`blog`, `router-attribute-scanner`, `payment-gateway`, `official`, `cms-kit`).
+واحدهای مهاجرت‌شدهٔ ۱۳گانه: موتورهای `errorhandler`، `uuid`، `clock`، `math`، `json`، `number`،
+`date`، `xml`، و پنج واحد app (`blog`, `router-attribute-scanner`, `payment-gateway`, `official`, `cms-kit`).
 
-**خلاصهٔ فازها:** فاز ۱ ✓ (اصلاحات + هویت cms) · فاز ۲ ✓ (هویت ۴ واحد app) ·
-فاز ۳ ◷ (۲/۱۲۴ مهاجرت + الگوی اثبات‌شده، در حال انجام) · فاز ۴ ✓ (یکپارچه‌سازی افقی) ·
-فاز ۵ ✓ (دمو).
+**خلاصهٔ فازها (نشست جاری):** فاز ۱ ✓ (مهاجرت ۴ موتور + بسط blog) ·
+فاز ۲ ✓ (سیستم مسیریابی + مسیرهای اولیه) · فاز ۳ ✓ (ویوها و رابط گرافیکی اجزای ششگانه) ·
+فاز ۴ ✓ (یکپارچه‌سازی مستندات) · فاز ۵ ◷ (اجرا/تست/خطایابی) · فاز ۶ ◷ (بازنویسی کامیت‌ها).
 
 ---
 
