@@ -83,8 +83,8 @@ final class Boot
                 );
             }
             usort($ready, static function (string $a, string $b) use ($manifests): int {
-                [$la, $pa, $na] = [$manifests[$a]['layer'], $manifests[$a]['phase'], $manifests[$a]['number']];
-                [$lb, $pb, $nb] = [$manifests[$b]['layer'], $manifests[$b]['phase'], $manifests[$b]['number']];
+                [$la, $pa, $na] = [$manifests[$a]['layer'], $manifests[$a]['phase'], $manifests[$a]['number'] ?? 0];
+                [$lb, $pb, $nb] = [$manifests[$b]['layer'], $manifests[$b]['phase'], $manifests[$b]['number'] ?? 0];
 
                 return [$la, $pa, $na] <=> [$lb, $pb, $nb];
             });

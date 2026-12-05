@@ -1,0 +1,362 @@
+<?php
+
+declare(strict_types=1);
+
+use Tavaan\Engines\Orm\CollectionEngine;
+use Tavaan\Engines\Orm\DtoEngine;
+use Tavaan\Engines\Orm\EntityFactoryEngine;
+use Tavaan\Engines\Orm\HydratorEngine;
+use Tavaan\Engines\Orm\IdentityMapEngine;
+use Tavaan\Engines\Orm\LazyProxyEngine;
+use Tavaan\Engines\Orm\OrmCoreEngine;
+use Tavaan\Engines\Orm\PaginationEngine;
+use Tavaan\Engines\Orm\RelationshipManagerEngine;
+use Tavaan\Engines\Orm\SoftDeleteEngine;
+use Tavaan\Engines\Orm\TimestampableEngine;
+use Tavaan\Engines\Orm\UnitOfWorkEngine;
+use Tavaan\Engines\Persistence\ConnectionPoolEngine;
+use Tavaan\Engines\Persistence\DatabaseEngine;
+use Tavaan\Engines\Persistence\MigrationEngine;
+use Tavaan\Engines\Persistence\QueryBuilderEngine;
+use Tavaan\Engines\Persistence\SchemaBuilderEngine;
+use Tavaan\Engines\Persistence\SeederEngine;
+use Tavaan\Exception\Infrastructure\IdentityMap as IdentityMapConflict;
+use Tavaan\Kernel\Boot;
+use Tavaan\Tests\TestRunner;
+
+/** موجودیت آزمونی با پراپرتی‌های عمومی. */
+class TestUserEntity
+{
+    public ?int $id = null;
+    public string $name = '';
+    public string $email = '';
+    public ?string $deleted_at = null;
+    public ?string $created_at = null;
+    public ?string $updated_at = null;
+}
+
+return static function (TestRunner $t): void {
+    $dbPath = sys_get_temp_dir() . '/tavaan-orm-' . bin2hex(random_bytes(3)) . '.sqlite';
+
+    // ۱) Database: اتصال واقعی + پرس‌وجوی پارامتری
+    $t->run('موتور Database اتصال SQLite واقعی و پرس‌وجوی پارامتری دارد', function () use ($t, $dbPath): void {
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $t->assertFalse($db->isConnected());
+        $db->connect($dbPath);
+        $t->assertTrue($db->isConnected());
+        $db->execute('CREATE TABLE "t" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "v" TEXT)');
+        $db->execute('INSERT INTO "t" ("v") VALUES (?)', ['اول']);
+        $db->execute('INSERT INTO "t" ("v") VALUES (?)', ['دوم']);
+        $rows = $db->query('SELECT * FROM "t" WHERE "v" = ?', ['دوم']);
+        $t->assertSame('دوم', $rows[0]['v']);
+        $t->assertTrue($db->lastInsertId() >= 1);
+        $db->shutdown();
+    });
+
+    // ۲) Query Builder: SQL تولیدی صحیح و رفت‌وبرگشت واقعی
+    $t->run('موتور Query Builder SQL پارامتری درست می‌سازد', function () use ($t): void {
+        $qb = new QueryBuilderEngine();
+        $qb->register();
+        $qb->boot();
+        $select = $qb->reset()->select(['id', 'name'])->from('users')->where('active', '=', 1)->orderBy('name', 'DESC')->limit(10, 20)->toSelect();
+        $t->assertSame('SELECT id, name FROM "users" WHERE "active" = ? ORDER BY "name" DESC LIMIT 10 OFFSET 20', $select['sql']);
+        $t->assertSame([1], $select['params']);
+        $insert = $qb->toInsert('users', ['name' => 'علی', 'email' => 'a@b.c']);
+        $t->assertSame('INSERT INTO "users" (name, email) VALUES (?, ?)', $insert['sql']);
+        $t->assertSame(['علی', 'a@b.c'], $insert['params']);
+        $update = $qb->toUpdate('users', ['email' => 'new@x.y'], ['id' => 3]);
+        $t->assertSame('UPDATE "users" SET "email" = ? WHERE "id" = ?', $update['sql']);
+        $delete = $qb->toDelete('users', ['id' => 3]);
+        $t->assertSame('DELETE FROM "users" WHERE "id" = ?', $delete['sql']);
+        $qb->shutdown();
+    });
+
+    // ۳) Schema + Migration: اجرای یک‌بار مهاجرت + ستون‌ها
+    $t->run('Schema Builder و Migration مهاجرت را فقط یک‌بار اجرا می‌کنند', function () use ($t, $dbPath): void {
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $schema = new SchemaBuilderEngine($db);
+        $schema->register();
+        $schema->boot();
+        $schema->createTable('users', ['id' => 'INTEGER PRIMARY KEY AUTOINCREMENT', 'name' => 'TEXT NOT NULL', 'email' => 'TEXT', 'deleted_at' => 'TEXT', 'created_at' => 'TEXT', 'updated_at' => 'TEXT']);
+        $t->assertTrue($schema->hasTable('users'));
+        $t->assertFalse($schema->hasTable('ghost'));
+        $t->assertTrue(in_array('name', $schema->columns('users'), true));
+
+        $migration = new MigrationEngine($db);
+        $migration->register();
+        $migration->boot();
+        $calls = 0;
+        $first = $migration->run(['create-posts' => static function (DatabaseEngine $d) use (&$calls): void {
+            $calls++;
+            $d->execute('CREATE TABLE "posts" ("id" INTEGER PRIMARY KEY, "user_id" INTEGER, "title" TEXT)');
+        }]);
+        $second = $migration->run(['create-posts' => static function (DatabaseEngine $d) use (&$calls): void {
+            $calls++;
+        }]);
+        $t->assertSame(['create-posts'], $first);
+        $t->assertSame([], $second, 'اجرای دوم باید رد شود');
+        $t->assertSame(1, $calls);
+        $t->assertSame(['create-posts'], $migration->applied());
+        $db->shutdown();
+    });
+
+    // ۴) Transaction: commit و rollback واقعی
+    $t->run('موتور Transaction بازگردانی واقعی دارد', function () use ($t, $dbPath): void {
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $db->execute('CREATE TABLE IF NOT EXISTS "tx" ("v" TEXT)');
+        $tx = new Tavaan\Engines\Persistence\TransactionEngine($db);
+        $tx->register();
+        $tx->boot();
+
+        $tx->run(static function () use ($db): void {
+            $db->execute('INSERT INTO "tx" ("v") VALUES (?)', ['ماندگار']);
+        });
+        $t->assertSame(1, count($db->query('SELECT * FROM "tx"')));
+
+        try {
+            $tx->run(static function () use ($db): void {
+                $db->execute('INSERT INTO "tx" ("v") VALUES (?)', ['ناپایدار']);
+                throw new \RuntimeException('شبیه‌سازی شکست');
+            });
+            $t->assertTrue(false, 'باید استثنا منتشر می‌شد');
+        } catch (\RuntimeException) {
+            // انتظار می‌رود
+        }
+        $t->assertSame(1, count($db->query('SELECT * FROM "tx"')), 'ردیف تراکنش شکسته باید بازگردانی شده باشد');
+        $tx->shutdown();
+        $db->shutdown();
+    });
+
+    // ۵) Pool + Seeder
+    $t->run('استخر اتصال و بذرکار سبز هستند', function () use ($t, $dbPath): void {
+        $pool = new ConnectionPoolEngine();
+        $pool->register();
+        $pool->boot();
+        $pool->configure($dbPath, 2);
+        $a = $pool->acquire();
+        $b = $pool->acquire();
+        $t->assertSame(2, $pool->borrowedCount());
+        $pool->release($a);
+        $t->assertSame(1, $pool->idleCount());
+        $c = $pool->acquire(); // از حالت بیکار استفاده می‌کند
+        $t->assertSame(0, $pool->idleCount());
+        $t->expectException(\Tavaan\Exception\Infrastructure\Connection::class, static function () use ($pool): void {
+            $pool->acquire();
+        }, 'سقف استخر باید رعایت شود');
+        $pool->release($b);
+        $pool->release($c);
+        $pool->shutdown();
+
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $seeder = new SeederEngine($db);
+        $seeder->register();
+        $seeder->boot();
+        $count = $seeder->seed('users', [
+            ['name' => 'کاربر یک', 'email' => 'u1@tavaan.local'],
+            ['name' => 'کاربر دو', 'email' => 'u2@tavaan.local'],
+        ]);
+        $t->assertSame(2, $count);
+        $t->assertSame(2, count($db->query('SELECT * FROM "users"')));
+        $seeder->shutdown();
+        $db->shutdown();
+    });
+
+    // ۶) ORM: Hydrator + OrmCore + IdentityMap + Repository
+    $t->run('ORM Core، Hydrator و Repository رفت‌وبرگشت کامل دارند', function () use ($t, $dbPath): void {
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $orm = new OrmCoreEngine($db);
+        $orm->register();
+        $orm->boot();
+
+        $id = $orm->persist('users', ['name' => 'مریم', 'email' => 'm@tavaan.local']);
+        $row = $orm->find('users', $id);
+        $t->assertSame('مریم', $row['name'] ?? null);
+
+        $user = HydratorEngine::hydrate($row, TestUserEntity::class);
+        $t->assertTrue($user instanceof TestUserEntity);
+        $t->assertSame($id, $user->id);
+        $t->assertSame('مریم', $user->name);
+        $extracted = HydratorEngine::extract($user);
+        $t->assertSame($row['email'], $extracted['email']);
+
+        $repo = $orm->repository('users', TestUserEntity::class);
+        $found = $repo->find($id);
+        $t->assertTrue($found instanceof TestUserEntity && $found->email === 'm@tavaan.local');
+        $newId = $repo->save(['name' => 'سارا', 'email' => 's@tavaan.local']);
+        $t->assertTrue($newId > 0);
+        $all = $repo->findBy([]);
+        $t->assertTrue(count($all) >= 2);
+        $orm->shutdown();
+        $db->shutdown();
+    });
+
+    // ۷) IdentityMap: یکتایی نمونه و تشخیص تضاد
+    $t->run('نقشهٔ هویت یکتایی نمونه را تضمین و تضاد را رد می‌کند', function () use ($t): void {
+        $map = new IdentityMapEngine();
+        $map->register();
+        $map->boot();
+        $u1 = new TestUserEntity();
+        $u1->id = 1;
+        $u1->name = 'یک';
+        $map->set('users', 1, $u1);
+        $t->assertTrue($map->get('users', 1) === $u1);
+        $t->assertSame(1, $map->count());
+        $t->assertNull($map->get('users', 2));
+        $t->expectException(IdentityMapConflict::class, static function () use ($map, $u1): void {
+            $map->set('users', 1, new TestUserEntity());
+        }, 'نمونهٔ متفاوت با کلید یکسان باید رد شود');
+        $map->remove('users', 1);
+        $t->assertSame(0, $map->count());
+        $map->shutdown();
+    });
+
+    // ۸) Unit of Work: commit دسته‌ای در تراکنش
+    $t->run('واحد کار درج/ویرایش/حذف را دسته‌ای اعمال می‌کند', function () use ($t, $dbPath): void {
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $tx = new Tavaan\Engines\Persistence\TransactionEngine($db);
+        $tx->register();
+        $tx->boot();
+        $map = new IdentityMapEngine();
+        $map->register();
+        $map->boot();
+        $uow = new UnitOfWorkEngine($tx, $map);
+        $uow->register();
+        $uow->boot();
+
+        $t->assertTrue($uow->isClean());
+        $id = $db->query('SELECT 1 AS x')[0]['x']; // فقط اتصال را گرم نگه می‌دارد
+        $db->execute('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['اولیه', 'o@tavaan.local']);
+        $firstId = (int) $db->lastInsertId();
+
+        $uow->registerNew('users', ['name' => 'تازه', 'email' => 'n@tavaan.local']);
+        $uow->registerDirty('users', $firstId, ['name' => 'ویراسته', 'email' => 'e@tavaan.local']);
+        $t->assertFalse($uow->isClean());
+
+        $result = $uow->commit($db);
+        $t->assertSame(['inserted' => 1, 'updated' => 1, 'deleted' => 0], $result);
+        $t->assertTrue($uow->isClean());
+
+        $uow->registerRemoved('users', $firstId);
+        $uow->commit($db);
+        $t->assertNull($db->query('SELECT * FROM "users" WHERE "id" = ?', [$firstId])[0] ?? null);
+        $tx->shutdown();
+        $map->shutdown();
+        $uow->shutdown();
+        $db->shutdown();
+    });
+
+    // ۹) روابط + پروکسی تنبل + حذف نرم + مهر زمانی
+    $t->run('روابط، پروکسی تنبل، حذف نرم و مهر زمانی سبز هستند', function () use ($t, $dbPath): void {
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $db->execute('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['والد', 'p@tavaan.local']);
+        $parentId = (int) $db->lastInsertId();
+        $db->execute('INSERT INTO "posts" ("user_id", "title") VALUES (?, ?)', [$parentId, 'نوشتهٔ یک']);
+        $db->execute('INSERT INTO "posts" ("user_id", "title") VALUES (?, ?)', [$parentId, 'نوشتهٔ دو']);
+
+        $rel = new RelationshipManagerEngine(new OrmCoreEngine($db));
+        $rel->register();
+        $rel->boot();
+        $children = $rel->hasMany('posts', 'user_id', $parentId);
+        $t->assertSame(2, count($children));
+        $t->assertSame('نوشتهٔ یک', $rel->hasOne('posts', 'user_id', $parentId)['title']);
+        $t->assertSame(2, $rel->countChildren('posts', 'user_id', $parentId));
+
+        $lazy = new LazyProxyEngine();
+        $lazy->register();
+        $lazy->boot();
+        $proxy = $lazy->proxy(static fn (): object => (object) ['heavy' => 'محاسبهٔ سنگین']);
+        $t->assertFalse($proxy->isLoaded(), 'پیش از دسترسی نباید بارگذاری شود');
+        $t->assertSame('محاسبهٔ سنگین', $proxy->heavy);
+        $t->assertTrue($proxy->isLoaded());
+
+        $soft = new SoftDeleteEngine();
+        $soft->register();
+        $soft->boot();
+        $rows = [['id' => 1, 'name' => 'زنده'], ['id' => 2, 'name' => 'حذف‌شده', 'deleted_at' => date('c')]];
+        $t->assertSame(1, count($soft->activeOnly($rows)));
+        $marked = $soft->markDeleted(['id' => 1]);
+        $t->assertTrue($soft->isDeleted($marked));
+        $restored = $soft->restore($marked);
+        $t->assertFalse($soft->isDeleted($restored));
+
+        $ts = new TimestampableEngine();
+        $ts->register();
+        $ts->boot();
+        $stamped = $ts->stampCreating(['name' => 'تازه']);
+        $t->assertTrue(isset($stamped['created_at'], $stamped['updated_at']));
+        $stamped2 = $ts->stampUpdating($stamped);
+        $t->assertTrue($stamped2['updated_at'] >= $stamped['updated_at']);
+
+        $db->shutdown();
+    });
+
+    // ۱۰) Collection + Pagination + DTO + EntityFactory
+    $t->run('مجموعه، صفحه‌بندی، DTO تغییرناپذیر و کارخانهٔ موجودیت سبز هستند', function () use ($t): void {
+        $col = (new CollectionEngine())->make([1, 2, 3, 4, 5]);
+        $even = $col->filter(static fn ($v): bool => $v % 2 === 0);
+        $t->assertSame([2, 4], $even->toArray());
+        $doubled = $col->map(static fn ($v): int => $v * 2);
+        $t->assertSame(10, $doubled->last());
+        $t->assertSame(1, $col->first());
+        $t->assertSame(5, $col->count());
+
+        $pager = new PaginationEngine();
+        $items = range(1, 25);
+        $page = $pager->paginate($items, 2, 10);
+        $t->assertSame([11, 12, 13, 14, 15, 16, 17, 18, 19, 20], $page['items']);
+        $t->assertSame(3, $page['pages']);
+        $t->assertSame(11, $page['from']);
+        $t->assertSame(20, $page['to']);
+        $over = $pager->paginate($items, 99, 10);
+        $t->assertSame(3, $over['page'], 'صفحهٔ بیش از حد باید به آخرین صفحه برود');
+
+        $dto = (new DtoEngine())->make(['name' => 'توان', 'version' => 1]);
+        $t->assertSame('توان', $dto->name);
+        $t->expectException(\Tavaan\Exception\Infrastructure\Hydration::class, static function () use ($dto): void {
+            $dto->missing;
+        }, 'فیلد غایب باید استثنا بدهد');
+        $t->expectException(\Tavaan\Exception\Infrastructure\Hydration::class, static function () use ($dto): void {
+            $dto->name = 'دگرگون';
+        }, 'DTO باید تغییرناپذیر باشد');
+
+        $factory = new EntityFactoryEngine();
+        $entity = $factory->create(TestUserEntity::class, ['name' => 'کاربر'], ['email' => 'default@tavaan.local']);
+        $t->assertSame('کاربر', $entity->name);
+        $t->assertSame('default@tavaan.local', $entity->email);
+    });
+
+    // ۱۱) تست یکپارچه: بوت کامل پشته با موتورهای گام ۴
+    $t->run('بوت یکپارچهٔ پشته با موتورهای ماندگاری و ORM سبز است', function () use ($t): void {
+        $stack = tavaanTestStack();
+        $count = count($stack);
+        $boot = new Boot($stack);
+        $order = $boot->resolveOrder();
+        $pos = array_flip($order);
+        $t->assertTrue($pos['engine.database'] < $pos['engine.orm-core']);
+        $t->assertTrue($pos['engine.orm-core'] < $pos['engine.repository']);
+        $t->assertTrue($pos['engine.transaction'] < $pos['engine.unit-of-work']);
+        $boot->boot();
+        $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . $count . ' موتوری باید سالم باشد');
+        $boot->shutdown();
+    });
+};

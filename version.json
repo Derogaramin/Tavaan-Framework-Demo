@@ -11,10 +11,11 @@
     "completed_steps": [
       1,
       2,
-      3
+      3,
+      4
     ],
-    "current_step": 4,
-    "current_step_name": "Persistence و ORM — گام بعدی",
+    "current_step": 5,
+    "current_step_name": "Security — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -46,5 +47,11 @@
     "request_response": "done (وابستگی کوکی)",
     "security": "done (حفاظت PathTraversal و اعتبارسنجی Upload)",
     "integration": "done (بوت توپولوژیک پشتهٔ ۳۱ موتور)"
+  },
+  "step4_dod": {
+    "persistence_engines": "done (8 موتور: Database/QueryBuilder/SchemaBuilder/Transaction/Migration/Repository/Seeder/ConnectionPool)",
+    "orm_engines": "done (12 موتور: OrmCore/Hydrator/IdentityMap/UnitOfWork/RelationshipManager/LazyProxy/SoftDelete/Timestampable/Collection/Pagination/DTO/EntityFactory)",
+    "real_sqlite": "done (PDO pdo_sqlite واقعی با تراکنش و بازگردانی)",
+    "integration": "done (بوت پشتهٔ ۴۶ موتوری سبز)"
   }
 }

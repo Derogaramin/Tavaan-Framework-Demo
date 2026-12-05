@@ -52,6 +52,15 @@ final class TestRunner
         }
     }
 
+    /** سنجش null بودن. */
+    public function assertNull(mixed $actual, string $message = ''): void
+    {
+        $this->assertions++;
+        if ($actual !== null) {
+            TestException::raise($message !== '' ? $message : 'شکست سنجش — مقدار null نیست');
+        }
+    }
+
     /** سنجش درستی شرط. */
     public function assertTrue(bool $condition, string $message = ''): void
     {
