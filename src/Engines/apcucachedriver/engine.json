@@ -1,0 +1,26 @@
+{
+    "kind": "engine",
+    "id": "engine.cache.apcu",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "ApcuCacheDriverEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 1,
+    "phase": 620,
+    "number": 64,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.cache"
+    ],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

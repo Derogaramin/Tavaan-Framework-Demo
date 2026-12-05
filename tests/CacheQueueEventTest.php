@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Tavaan\Contracts\CacheDriverContract;
-use Tavaan\Engines\Cache\MemoryCacheDriverEngine;
+use Tavaan\Engines\MemoryCacheDriver\MemoryCacheDriverEngine;
 use Tavaan\Engines\CacheEngine;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
@@ -94,12 +94,12 @@ return static function (TestRunner $t): void {
 
     // ۵) درایور کش فایل: رفت‌وبرگشت واقعی روی FileEngine
     $t->run('درایور کش فایل set/get/has/delete/flush روی FileEngine را رعایت می‌کند', function () use ($t): void {
-        $file = new \Tavaan\Engines\Io\FileEngine();
+        $file = new \Tavaan\Engines\File\FileEngine();
         $tmp = sys_get_temp_dir() . '/tavaan-cache-file-' . bin2hex(random_bytes(4));
         $file->useRoot($tmp);
         $file->register();
         $file->boot();
-        $d = new \Tavaan\Engines\Cache\FileCacheDriverEngine($file);
+        $d = new \Tavaan\Engines\FileCacheDriver\FileCacheDriverEngine($file);
         $d->register();
         $d->boot();
         $d->set('user:1', ['name' => 'امیر'], 60);
@@ -122,7 +122,7 @@ return static function (TestRunner $t): void {
 
     // ۶) درایور کش APCu: در نبود backend با استثنای Cache شکست می‌خورد (graceful)
     $t->run('درایور کش APCu در نبود backend با استثنای Cache شکست می‌خورد', function () use ($t): void {
-        $d = new \Tavaan\Engines\Cache\ApcuCacheDriverEngine();
+        $d = new \Tavaan\Engines\ApcuCacheDriver\ApcuCacheDriverEngine();
         $d->register();
         $d->boot();
         if (function_exists('apcu_enabled') && apcu_enabled()) {
@@ -140,7 +140,7 @@ return static function (TestRunner $t): void {
 
     // ۷) درایور کش Redis (full profile): نبود سرور → استثنای Cache
     $t->run('درایور کش Redis در نبود سرور با استثنای Cache شکست می‌خورد', function () use ($t): void {
-        $d = new \Tavaan\Engines\Cache\RedisCacheDriverEngine('127.0.0.1', 16379);
+        $d = new \Tavaan\Engines\RedisCacheDriver\RedisCacheDriverEngine('127.0.0.1', 16379);
         $d->register();
         $d->boot();
         $t->expectException(\Tavaan\Exception\Infrastructure\Cache::class, static function () use ($d): void {
@@ -173,7 +173,7 @@ return static function (TestRunner $t): void {
         $q = new \Tavaan\Engines\Queue\QueueEngine();
         $q->register();
         $q->boot();
-        $w = new \Tavaan\Engines\Queue\WorkerEngine(static fn (int $a): float => 0.0); // backoff فوری برای تست قطعی
+        $w = new \Tavaan\Engines\Worker\WorkerEngine(static fn (int $a): float => 0.0); // backoff فوری برای تست قطعی
         $w->register();
         $w->boot();
         $calls = 0;
@@ -196,7 +196,7 @@ return static function (TestRunner $t): void {
         $q = new \Tavaan\Engines\Queue\QueueEngine();
         $q->register();
         $q->boot();
-        $w = new \Tavaan\Engines\Queue\WorkerEngine(static fn (int $a): float => 0.0);
+        $w = new \Tavaan\Engines\Worker\WorkerEngine(static fn (int $a): float => 0.0);
         $w->register();
         $w->boot();
         $q->push('always-fail', 0.0, 3);
@@ -212,7 +212,7 @@ return static function (TestRunner $t): void {
 
     // ۱۱) Worker backoff نمایی ADR-020: ۰.۱/۰.۴/۱.۶ ± jitter ۲۰٪
     $t->run('Worker backoff نمایی ۰.۱/۰.۴/۱.۶ ثانیه با jitter ±۲۰٪ رعایت می‌کند', function () use ($t): void {
-        $w = new \Tavaan\Engines\Queue\WorkerEngine();
+        $w = new \Tavaan\Engines\Worker\WorkerEngine();
         foreach ([1 => [0.08, 0.12], 2 => [0.32, 0.48], 3 => [1.28, 1.92]] as $attempt => [$lo, $hi]) {
             $v = $w->backoffSeconds($attempt);
             $t->assertTrue($v >= $lo && $v <= $hi, sprintf('backoff(%d)=%.3f باید در [%g,%g] باشد', $attempt, $v, $lo, $hi));
@@ -230,7 +230,7 @@ return static function (TestRunner $t): void {
 
     // ۱۳) Scheduler: زمان‌بندی و tick
     $t->run('موتور Scheduler کارهای سررسیده را در tick اجرا می‌کند', function () use ($t): void {
-        $s = new \Tavaan\Engines\Queue\SchedulerEngine();
+        $s = new \Tavaan\Engines\Scheduler\SchedulerEngine();
         $s->register();
         $s->boot();
         $runs = 0;
@@ -249,7 +249,7 @@ return static function (TestRunner $t): void {
 
     // ۱۴) Outbox: append/pending/markSent (at-least-once)
     $t->run('موتور Outbox پیام‌ها را تا markSent نگه می‌دارد (at-least-once)', function () use ($t): void {
-        $o = new \Tavaan\Engines\Queue\OutboxEngine();
+        $o = new \Tavaan\Engines\Outbox\OutboxEngine();
         $o->register();
         $o->boot();
         $id1 = $o->append(['type' => 'user.created', 'user' => 'امیر']);
@@ -265,7 +265,7 @@ return static function (TestRunner $t): void {
 
     // ۱۵) Event Store: append/all/since
     $t->run('موتور Event Store append/all/since را رعایت می‌کند', function () use ($t): void {
-        $s = new \Tavaan\Engines\Event\EventStoreEngine();
+        $s = new \Tavaan\Engines\EventStore\EventStoreEngine();
         $s->register();
         $s->boot();
         $s->append('user.created', ['user' => 'امیر']);
@@ -282,7 +282,7 @@ return static function (TestRunner $t): void {
 
     // ۱۶) Event Bus: ترتیب شنوندگان + idempotency (DoD #۴)
     $t->run('Event Bus شنوندگان را با ترتیب و idempotency اجرا می‌کند', function () use ($t): void {
-        $bus = new \Tavaan\Engines\Event\EventBusEngine();
+        $bus = new \Tavaan\Engines\EventBus\EventBusEngine();
         $bus->register();
         $bus->boot();
         $order = [];
@@ -302,9 +302,9 @@ return static function (TestRunner $t): void {
 
     // ۱۷) Dispatcher: ثبت در Store + انتشار در Bus
     $t->run('Event Dispatcher رخداد را در Store ثبت و در Bus انتشار می‌دهد', function () use ($t): void {
-        $store = new \Tavaan\Engines\Event\EventStoreEngine();
-        $bus = new \Tavaan\Engines\Event\EventBusEngine();
-        $disp = new \Tavaan\Engines\Event\EventDispatcherEngine($bus, $store);
+        $store = new \Tavaan\Engines\EventStore\EventStoreEngine();
+        $bus = new \Tavaan\Engines\EventBus\EventBusEngine();
+        $disp = new \Tavaan\Engines\EventDispatcher\EventDispatcherEngine($bus, $store);
         $store->register(); $store->boot();
         $bus->register(); $bus->boot();
         $disp->register(); $disp->boot();

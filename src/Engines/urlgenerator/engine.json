@@ -1,0 +1,26 @@
+{
+    "kind": "engine",
+    "id": "engine.url-generator",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "UrlGeneratorEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 535,
+    "number": 101,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.router"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

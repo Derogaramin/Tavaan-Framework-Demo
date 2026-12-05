@@ -1,0 +1,26 @@
+{
+    "kind": "engine",
+    "id": "engine.router",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "RouterEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 530,
+    "number": 41,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.request"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

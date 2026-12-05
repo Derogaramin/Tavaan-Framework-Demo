@@ -1,0 +1,24 @@
+{
+    "kind": "engine",
+    "id": "engine.persian-payment",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "PersianPaymentEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 840,
+    "number": 81,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

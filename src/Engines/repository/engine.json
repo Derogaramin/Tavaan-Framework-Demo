@@ -1,0 +1,27 @@
+{
+    "kind": "engine",
+    "id": "engine.repository",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "RepositoryEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 240,
+    "number": 18,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.query-builder",
+        "engine.orm-core"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

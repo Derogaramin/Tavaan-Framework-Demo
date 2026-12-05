@@ -6,8 +6,8 @@ namespace Tavaan\Coordination;
 
 use Tavaan\Contracts\CoordinatorContract;
 use Tavaan\Contracts\Manifest;
-use Tavaan\Engines\Event\EventBusEngine;
-use Tavaan\Engines\Event\EventDispatcherEngine;
+use Tavaan\Engines\EventBus\EventBusEngine;
+use Tavaan\Engines\EventDispatcher\EventDispatcherEngine;
 
 /**
  * هماهنگ‌کنندهٔ ۴۷ — رویداد (Event Coordinator).

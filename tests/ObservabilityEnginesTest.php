@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Tavaan\Engines\Observability\AuditTrailEngine;
-use Tavaan\Engines\Observability\LoggerEngine;
-use Tavaan\Engines\Observability\MetricsEngine;
-use Tavaan\Engines\Observability\TracerEngine;
+use Tavaan\Engines\AuditTrail\AuditTrailEngine;
+use Tavaan\Engines\Logger\LoggerEngine;
+use Tavaan\Engines\Metrics\MetricsEngine;
+use Tavaan\Engines\Tracer\TracerEngine;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
 

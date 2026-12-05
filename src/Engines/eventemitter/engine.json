@@ -1,0 +1,23 @@
+{
+    "kind": "engine",
+    "id": "engine.event-emitter",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "EventEmitterEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 1090,
+    "number": 94,
+    "profile": [
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

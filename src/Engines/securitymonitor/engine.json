@@ -1,0 +1,26 @@
+{
+    "kind": "engine",
+    "id": "engine.security-monitor",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "SecurityMonitorEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 490,
+    "number": 37,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.config"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

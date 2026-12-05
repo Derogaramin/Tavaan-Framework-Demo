@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-use Tavaan\Engines\Io\ArchiveEngine;
-use Tavaan\Engines\Io\CookieEngine;
-use Tavaan\Engines\Io\FileEngine;
-use Tavaan\Engines\Io\HttpClientEngine;
-use Tavaan\Engines\Io\ImageEngine;
-use Tavaan\Engines\Io\ProcessEngine;
-use Tavaan\Engines\Io\SlugEngine;
-use Tavaan\Engines\Io\StreamEngine;
-use Tavaan\Engines\Io\UploadEngine;
-use Tavaan\Engines\Io\UrlEngine;
-use Tavaan\Engines\Io\UlidEngine;
+use Tavaan\Engines\Archive\ArchiveEngine;
+use Tavaan\Engines\Cookie\CookieEngine;
+use Tavaan\Engines\File\FileEngine;
+use Tavaan\Engines\HttpClient\HttpClientEngine;
+use Tavaan\Engines\Image\ImageEngine;
+use Tavaan\Engines\Process\ProcessEngine;
+use Tavaan\Engines\Slug\SlugEngine;
+use Tavaan\Engines\Stream\StreamEngine;
+use Tavaan\Engines\Upload\UploadEngine;
+use Tavaan\Engines\Url\UrlEngine;
+use Tavaan\Engines\Ulid\UlidEngine;
 use Tavaan\Engines\Uuid\UuidEngine;
-use Tavaan\Engines\Presentation\RequestEngine;
-use Tavaan\Engines\Presentation\ResponseEngine;
+use Tavaan\Engines\Request\RequestEngine;
+use Tavaan\Engines\Response\ResponseEngine;
 use Tavaan\Exception\Infrastructure\PathTraversal;
 use Tavaan\Kernel\Boot;
 use Tavaan\Manifest\Check;

@@ -7,7 +7,7 @@ namespace Tavaan\Plugins\RouterAttributeScanner;
 use Tavaan\Core\Contracts\LifecycleContract;
 use Tavaan\Core\Contracts\Manifest;
 use Tavaan\Core\Contracts\PluginContract;
-use Tavaan\Engines\Presentation\RouterEngine;
+use Tavaan\Engines\Router\RouterEngine;
 use Tavaan\Plugins\RouterAttributeScanner\Attribute\Route;
 
 /**

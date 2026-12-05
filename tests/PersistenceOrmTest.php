@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-use Tavaan\Engines\Orm\CollectionEngine;
-use Tavaan\Engines\Orm\DtoEngine;
-use Tavaan\Engines\Orm\EntityFactoryEngine;
-use Tavaan\Engines\Orm\HydratorEngine;
-use Tavaan\Engines\Orm\IdentityMapEngine;
-use Tavaan\Engines\Orm\LazyProxyEngine;
-use Tavaan\Engines\Orm\OrmCoreEngine;
-use Tavaan\Engines\Orm\PaginationEngine;
-use Tavaan\Engines\Orm\RelationshipManagerEngine;
-use Tavaan\Engines\Orm\SoftDeleteEngine;
-use Tavaan\Engines\Orm\TimestampableEngine;
-use Tavaan\Engines\Orm\UnitOfWorkEngine;
-use Tavaan\Engines\Persistence\ConnectionPoolEngine;
-use Tavaan\Engines\Persistence\DatabaseEngine;
-use Tavaan\Engines\Persistence\MigrationEngine;
-use Tavaan\Engines\Persistence\QueryBuilderEngine;
-use Tavaan\Engines\Persistence\SchemaBuilderEngine;
-use Tavaan\Engines\Persistence\SeederEngine;
+use Tavaan\Engines\Collection\CollectionEngine;
+use Tavaan\Engines\Dto\DtoEngine;
+use Tavaan\Engines\EntityFactory\EntityFactoryEngine;
+use Tavaan\Engines\Hydrator\HydratorEngine;
+use Tavaan\Engines\IdentityMap\IdentityMapEngine;
+use Tavaan\Engines\LazyProxy\LazyProxyEngine;
+use Tavaan\Engines\OrmCore\OrmCoreEngine;
+use Tavaan\Engines\Pagination\PaginationEngine;
+use Tavaan\Engines\RelationshipManager\RelationshipManagerEngine;
+use Tavaan\Engines\SoftDelete\SoftDeleteEngine;
+use Tavaan\Engines\Timestampable\TimestampableEngine;
+use Tavaan\Engines\UnitOfWork\UnitOfWorkEngine;
+use Tavaan\Engines\ConnectionPool\ConnectionPoolEngine;
+use Tavaan\Engines\Database\DatabaseEngine;
+use Tavaan\Engines\Migration\MigrationEngine;
+use Tavaan\Engines\QueryBuilder\QueryBuilderEngine;
+use Tavaan\Engines\SchemaBuilder\SchemaBuilderEngine;
+use Tavaan\Engines\Seeder\SeederEngine;
 use Tavaan\Exception\Infrastructure\IdentityMap as IdentityMapConflict;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
@@ -112,7 +112,7 @@ return static function (TestRunner $t): void {
         $db->boot();
         $db->connect($dbPath);
         $db->execute('CREATE TABLE IF NOT EXISTS "tx" ("v" TEXT)');
-        $tx = new Tavaan\Engines\Persistence\TransactionEngine($db);
+        $tx = new Tavaan\Engines\Transaction\TransactionEngine($db);
         $tx->register();
         $tx->boot();
 
@@ -230,7 +230,7 @@ return static function (TestRunner $t): void {
         $db->register();
         $db->boot();
         $db->connect($dbPath);
-        $tx = new Tavaan\Engines\Persistence\TransactionEngine($db);
+        $tx = new Tavaan\Engines\Transaction\TransactionEngine($db);
         $tx->register();
         $tx->boot();
         $map = new IdentityMapEngine();

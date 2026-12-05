@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 use Tavaan\Coordination\RoleLevelCoordinator;
 use Tavaan\Engines\CacheEngine;
-use Tavaan\Engines\Security\AuthEngine;
-use Tavaan\Engines\Security\CaptchaEngine;
-use Tavaan\Engines\Security\CsrfEngine;
-use Tavaan\Engines\Security\EncryptionEngine;
-use Tavaan\Engines\Security\FileSessionDriverEngine;
-use Tavaan\Engines\Security\HashingEngine;
-use Tavaan\Engines\Security\HoneypotEngine;
-use Tavaan\Engines\Security\PasswordEngine;
-use Tavaan\Engines\Security\RateLimitEngine;
-use Tavaan\Engines\Security\RbacEngine;
-use Tavaan\Engines\Security\SecretEngine;
-use Tavaan\Engines\Security\SecurityMonitorEngine;
-use Tavaan\Engines\Security\SessionEngine;
+use Tavaan\Engines\Auth\AuthEngine;
+use Tavaan\Engines\Captcha\CaptchaEngine;
+use Tavaan\Engines\Csrf\CsrfEngine;
+use Tavaan\Engines\Encryption\EncryptionEngine;
+use Tavaan\Engines\FileSessionDriver\FileSessionDriverEngine;
+use Tavaan\Engines\Hashing\HashingEngine;
+use Tavaan\Engines\Honeypot\HoneypotEngine;
+use Tavaan\Engines\Password\PasswordEngine;
+use Tavaan\Engines\RateLimit\RateLimitEngine;
+use Tavaan\Engines\Rbac\RbacEngine;
+use Tavaan\Engines\Secret\SecretEngine;
+use Tavaan\Engines\SecurityMonitor\SecurityMonitorEngine;
+use Tavaan\Engines\Session\SessionEngine;
 use Tavaan\Exception\Access\AccountLocked;
 use Tavaan\Exception\Access\Csrf as CsrfException;
 use Tavaan\Exception\Access\InvalidCredentials;
@@ -99,7 +99,7 @@ return static function (TestRunner $t): void {
 
     // ۴) جلسه + راه‌انداز فایلی
     $t->run('موتور Session و راه‌انداز فایلی رفت‌وبرگشت کامل دارند', function () use ($t): void {
-        $file = new Tavaan\Engines\Io\FileEngine();
+        $file = new Tavaan\Engines\File\FileEngine();
         $file->useRoot(sys_get_temp_dir() . '/tavaan-session-' . bin2hex(random_bytes(3)));
         $file->register();
         $file->boot();
@@ -269,7 +269,7 @@ return static function (TestRunner $t): void {
 
     // ۹) ممیزی + پایش امنیتی + هماهنگ‌کنندهٔ نقش و سطح
     $t->run('Audit، Security Monitor و هماهنگ‌کنندهٔ نقش و سطح سبز هستند', function () use ($t): void {
-        $audit = new Tavaan\Engines\Security\AuditEngine(null);
+        $audit = new Tavaan\Engines\Audit\AuditEngine(null);
         $audit->register();
         $audit->boot();
         $id1 = $audit->record('login.failed', 'warning', ['user' => 'x']);

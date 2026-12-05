@@ -6,13 +6,13 @@ use Tavaan\Ecosystem\Modules\BlogModule;
 use Tavaan\Ecosystem\Modules\ShopModule;
 use Tavaan\Ecosystem\Store;
 use Tavaan\Ecosystem\Themes\OfficialTheme;
-use Tavaan\Engines\Integration\IntegrationWebhookEngine;
-use Tavaan\Engines\Devops\DeploymentEngine;
-use Tavaan\Engines\Presentation\LocalizationEngine;
-use Tavaan\Engines\Presentation\TranslationEngine;
-use Tavaan\Engines\Quality\DeprecationGuardEngine;
-use Tavaan\Engines\Quality\StaticAnalyzerEngine;
-use Tavaan\Engines\Server\ServerPortEngine;
+use Tavaan\Engines\IntegrationWebhook\IntegrationWebhookEngine;
+use Tavaan\Engines\Deployment\DeploymentEngine;
+use Tavaan\Engines\Localization\LocalizationEngine;
+use Tavaan\Engines\Translation\TranslationEngine;
+use Tavaan\Engines\DeprecationGuard\DeprecationGuardEngine;
+use Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine;
+use Tavaan\Engines\ServerPort\ServerPortEngine;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
 
@@ -138,7 +138,7 @@ return static function (TestRunner $t): void {
 
     // ۱۰) یکپارچه‌سازی ماژول با موتور رویداد دامنه
     $t->run('ماژول Shop رخداد دامنه را در Domain Event ثبت می‌کند', function () use ($t): void {
-        $de = new Tavaan\Engines\Domain\DomainEventEngine();
+        $de = new Tavaan\Engines\DomainEvent\DomainEventEngine();
         $shop = new ShopModule();
         $shop->boot();
         $e = $shop->orderPlaced(1001, 500000);

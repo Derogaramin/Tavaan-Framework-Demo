@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 use Tavaan\Engines\Debug\DebugEngine;
-use Tavaan\Engines\Debug\EventEmitterEngine;
-use Tavaan\Engines\Debug\ProfilerEngine;
-use Tavaan\Engines\Devops\DeploymentEngine;
-use Tavaan\Engines\Domain\DomainEventEngine;
-use Tavaan\Engines\Domain\ValueObjectEngine;
-use Tavaan\Engines\Quality\CodeStyleEngine;
-use Tavaan\Engines\Quality\DeprecationGuardEngine;
-use Tavaan\Engines\Quality\StaticAnalyzerEngine;
-use Tavaan\Engines\Testing\AssertionEngine;
-use Tavaan\Engines\Testing\FixtureEngine;
-use Tavaan\Engines\Testing\MockEngine;
-use Tavaan\Engines\Testing\TestRunnerEngine;
+use Tavaan\Engines\EventEmitter\EventEmitterEngine;
+use Tavaan\Engines\Profiler\ProfilerEngine;
+use Tavaan\Engines\Deployment\DeploymentEngine;
+use Tavaan\Engines\DomainEvent\DomainEventEngine;
+use Tavaan\Engines\ValueObject\ValueObjectEngine;
+use Tavaan\Engines\CodeStyle\CodeStyleEngine;
+use Tavaan\Engines\DeprecationGuard\DeprecationGuardEngine;
+use Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine;
+use Tavaan\Engines\Assertion\AssertionEngine;
+use Tavaan\Engines\Fixture\FixtureEngine;
+use Tavaan\Engines\Mock\MockEngine;
+use Tavaan\Engines\TestRunner\TestRunnerEngine;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
 

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use Tavaan\Engines\Persian\PersianAddressEngine;
-use Tavaan\Engines\Persian\PersianDateEngine;
-use Tavaan\Engines\Persian\PersianNumberEngine;
-use Tavaan\Engines\Persian\PersianPaymentEngine;
-use Tavaan\Engines\Persian\PersianPostEngine;
-use Tavaan\Engines\Persian\PersianSmsEngine;
-use Tavaan\Engines\Persian\PersianStringEngine;
-use Tavaan\Engines\Persian\PersianValidationEngine;
+use Tavaan\Engines\PersianAddress\PersianAddressEngine;
+use Tavaan\Engines\PersianDate\PersianDateEngine;
+use Tavaan\Engines\PersianNumber\PersianNumberEngine;
+use Tavaan\Engines\PersianPayment\PersianPaymentEngine;
+use Tavaan\Engines\PersianPost\PersianPostEngine;
+use Tavaan\Engines\PersianSms\PersianSmsEngine;
+use Tavaan\Engines\PersianString\PersianStringEngine;
+use Tavaan\Engines\PersianValidation\PersianValidationEngine;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
 

@@ -6,7 +6,7 @@ namespace Tavaan\Coordination;
 
 use Tavaan\Contracts\CoordinatorContract;
 use Tavaan\Contracts\Manifest;
-use Tavaan\Engines\Security\RbacEngine;
+use Tavaan\Engines\Rbac\RbacEngine;
 
 /**
  * هماهنگ‌کنندهٔ ۴۶ — نقش و سطح (Role & Level Coordinator).

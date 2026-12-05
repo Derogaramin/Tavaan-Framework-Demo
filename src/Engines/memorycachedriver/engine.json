@@ -1,0 +1,26 @@
+{
+    "kind": "engine",
+    "id": "engine.cache.memory",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "MemoryCacheDriverEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 1,
+    "phase": 640,
+    "number": 66,
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.cache"
+    ],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

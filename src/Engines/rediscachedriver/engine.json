@@ -1,0 +1,25 @@
+{
+    "kind": "engine",
+    "id": "engine.cache.redis",
+    "contract": "Tavaan\\Contracts\\EngineContract",
+    "contract_version": "^1.0",
+    "custom_contracts": {
+        "RedisCacheDriverEngineOptionsContract": "1.0.0"
+    },
+    "standalone": {
+        "init": "init.php"
+    },
+    "layer": 2,
+    "phase": 630,
+    "number": 65,
+    "profile": [
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.cache"
+    ],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

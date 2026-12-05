@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tavaan\Plugins\RouterAttributeScanner;
 
-use Tavaan\Engines\Presentation\RouterEngine;
+use Tavaan\Engines\Router\RouterEngine;
 
 /**
  * ثبت‌کنندهٔ مسیرها (فاز ۲ نقشه‌راه) — پل میان RouterEngine و کشف اعلانی.

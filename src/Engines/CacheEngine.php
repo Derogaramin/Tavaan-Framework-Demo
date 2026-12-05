@@ -7,7 +7,7 @@ namespace Tavaan\Engines;
 use Tavaan\Contracts\CacheDriverContract;
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
-use Tavaan\Engines\Cache\MemoryCacheDriverEngine;
+use Tavaan\Engines\MemoryCacheDriver\MemoryCacheDriverEngine;
 
 /**
  * موتور ۶۲ — Cache: نمایهٔ کش با زنجیرهٔ درایور و fallback (phase 240).

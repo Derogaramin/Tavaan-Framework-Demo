@@ -17,9 +17,9 @@ declare(strict_types=1);
 require __DIR__ . '/../bootstrap.php';
 require __DIR__ . '/../tests/StackFactory.php';
 
-use Tavaan\Engines\Quality\DeprecationGuardEngine;
-use Tavaan\Engines\Quality\StaticAnalyzerEngine;
-use Tavaan\Engines\Server\CliEngine;
+use Tavaan\Engines\DeprecationGuard\DeprecationGuardEngine;
+use Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine;
+use Tavaan\Engines\Cli\CliEngine;
 use Tavaan\Kernel\Boot;
 
 $cli = new CliEngine();
