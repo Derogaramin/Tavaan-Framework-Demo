@@ -91,4 +91,30 @@ php public/app.php /admin # خروجی HTML پنل اجزا
   اسکریپت `scripts/lint.sh` برای اجرای مجدد lint. سرور `php -S` روی `/app.php/admin` → HTTP 200.
 - **فاز ۶ ✓:** بازنویسی تمام ۶۵ کامیت با هویت `Derogaramin <198945388+Derogaramin@users.noreply.github.com>`
   (filter-branch) و فورس‌پوش. محتوای کامیت‌ها دست‌نخورده؛ تست ۲۴۵/۲۴۵ سبز.
-- مهاجرت ۱۱۶ موتور باقی‌مانده با اسکریپت `scripts/migrate_engine.php` (مکانیکی، قابل‌تکرار).
+- ~~مهاجرت ۱۱۶ موتور باقی‌مانده با اسکریپت `scripts/migrate_engine.php` (مکانیکی، قابل‌تکرار).~~ → **انجام شد (نشست تکمیلی).**
+
+---
+
+## ۷. نشست تکمیلی — نهایی‌سازی مهاجرت، سرور توکار و دسترسی مسیرها
+
+| گام | کار | وضعیت |
+| --- | --- | --- |
+| ۱ | نهایی‌سازی مهاجرت ۱۰۴ موتور باقی‌مانده | ✓ |
+| ۲ | تمهید `php -S localhost:8000 -t public` | ✓ |
+| ۳ | دسترسی همهٔ مسیرها از رابط گرافیکی | ✓ |
+| ۴ | بروزرسانی مستندات و README | ✓ |
+
+### مهاجرت کامل موتورها
+راه‌انداز دسته‌ای `scripts/migrate_all.php` (مهاجرت + find-replace + رفع خودکار ارجاعات bare) +
+`scripts/fix_tests.php` (آزمون ایمن) + `scripts/fix_refs.php` (نرمال‌سازی FQCN در `bin/`).
+تفکیک ۴ موتور چندکلاسه (Mock/PersianPayment/Post/Sms: استخراج درایورها و قراردادها).
+**okUnits ۱۳→۱۱۷، پشتهٔ کامل ۱۲۴ موتور فعال، ۴۵۳/۴۵۳ سبز، lint ۰ خطا.**
+
+### سرور توکار و دسترسی مسیرها
+`public/index.php` به کنترلر فرانت+router تبدیل شد:
+```bash
+php -S localhost:8000 -t public public/index.php   # یا: bash bin/serve.sh
+```
+مسیر `/routes` فهرست همهٔ مسیرهای ثبت‌شده را با پیوند زنده نمایش می‌دهد؛ `/health` JSON سلامت؛
+`/nope` → ویوی ۴۰۴. همهٔ مسیرها (//posts/posts/{slug}/about/admin/routes) از رابط گرافیکی در دسترس‌اند.
+

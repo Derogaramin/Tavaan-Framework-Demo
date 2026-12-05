@@ -9,23 +9,26 @@
 
 | شاخص | مقدار |
 | --- | --- |
-| دروازهٔ CI | ۲۴۵/۲۴۵ سبز (۱۲۶۶ سنجش) |
-| دروازهٔ ساختاری | ۱۳ واحد مهاجرت‌شده، ۰ نقص |
-| موتورهای pending | ۱۱۶ (از ۱۲۴؛ ۸ موتور مهاجرت شدند) |
+| دروازهٔ CI | ۴۵۳/۴۵۳ سبز (۱۶۵۸ سنجش) |
+| دروازهٔ ساختاری | ۱۱۷ واحد مهاجرت‌شده، ۰ نقص |
+| موتورهای pending | ۰ (همهٔ ۱۱۲ موتور مهاجرت شدند؛ ۱۲۴ فعال در پشته) |
 | کیت cms | هویت‌یافته — ۱۲ فایل src، ۱۰ آزمون |
-| واحدهای app | هر ۴ واحد (blog/router/payment/official) هویت‌یافته + بسط |
-| مسیریابی | `RouteRegistrar` با ۵ مسیر اولیه (//posts/posts/{slug}/about/admin) |
-| ویوها | `ViewRenderer` + ۵ قالب + کنترلر فرانت `public/app.php` |
+| واحدهای app | هر ۵ واحد (blog/router/payment/official/cms-kit) هویت‌یافته + بسط |
+| مسیریابی | `RouteRegistrar` با ۶ مسیر (//posts/posts/{slug}/about/admin/routes) + `/health` JSON |
+| ویوها | `ViewRenderer` + ۷ قالب (home/posts/post/about/admin/routes/404) |
+| رابط گرافیکی | کنترلر فرانت+router `public/index.php` (سرور توکار)؛ `/routes` فهرست همهٔ مسیرها |
 | یکپارچه‌سازی | ۲ پل (BlogCmsBridge، CmsBlockAdapter) |
-| دمو | `bin/demo.php` + `public/app.php` با خروجی HTML RTL |
+| دمو | `bin/demo.php` + `public/index.php` (وب + CLI) با خروجی HTML RTL |
 | خود‌بارگذار مرکزی | اصلاح‌شده (تفهیم `Exceptions\`/`Contracts\`) |
 
-واحدهای مهاجرت‌شدهٔ ۱۳گانه: موتورهای `errorhandler`، `uuid`، `clock`، `math`، `json`، `number`،
-`date`، `xml`، و پنج واحد app (`blog`, `router-attribute-scanner`, `payment-gateway`, `official`, `cms-kit`).
+۱۱۲ موتور مهاجرت‌شده به ساختار چندفایلی (همهٔ موتورها) + ۵ واحد app = ۱۱۷ واحد.
 
 **خلاصهٔ فازها (نشست جاری):** فاز ۱ ✓ (مهاجرت ۴ موتور + بسط blog) ·
-فاز ۲ ✓ (سیستم مسیریابی + مسیرهای اولیه) · فاز ۳ ✓ (ویوها و رابط گرافیکی اجزای ششگانه) ·
-فاز ۴ ✓ (یکپارچه‌سازی مستندات) · فاز ۵ ✓ (اجرا/تست/خطایابی + رفع ۶ خطای latent) · فاز ۶ ✓ (بازنویسی ۶۵ کامیت با هویت Derogaramin).
+فاز ۲ ✓ (سیستم مسیریابی) · فاز ۳ ✓ (ویوها و رابط گرافیکی) ·
+فاز ۴ ✓ (یکپارچه‌سازی مستندات) · فاز ۵ ✓ (خطایابی) · فاز ۶ ✓ (بازنویسی کامیت‌ها).
+**نشست تکمیلی:** ✓ نهایی‌سازی مهاجرت ۱۰۴ موتور باقی‌مانده (okUnits ۱۳→۱۱۷) ·
+✓ تمهید `php -S localhost:8000 -t public public/index.php` (router) ·
+✓ دسترسی همهٔ مسیرها از رابط گرافیکی (`/routes`).
 
 ---
 
