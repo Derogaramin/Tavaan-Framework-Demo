@@ -1,0 +1,16 @@
+{
+    "id": "coordinator.service",
+    "name": "Service Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ سرویس",
+    "contract": "CoordinatorContract",
+    "number": 48,
+    "layer": 3,
+    "phase": 930,
+    "group": "orchestration",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

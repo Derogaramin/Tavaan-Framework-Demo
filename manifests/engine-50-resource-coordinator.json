@@ -1,0 +1,16 @@
+{
+    "id": "coordinator.resource",
+    "name": "Resource Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ منابع",
+    "contract": "CoordinatorContract",
+    "number": 50,
+    "layer": 3,
+    "phase": 950,
+    "group": "orchestration",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

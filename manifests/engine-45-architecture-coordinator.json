@@ -1,0 +1,16 @@
+{
+    "id": "coordinator.architecture",
+    "name": "Architecture Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ معماری",
+    "contract": "CoordinatorContract",
+    "number": 45,
+    "layer": 3,
+    "phase": 900,
+    "group": "orchestration",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

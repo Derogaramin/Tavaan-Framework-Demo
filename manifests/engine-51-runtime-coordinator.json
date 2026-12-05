@@ -1,0 +1,16 @@
+{
+    "id": "coordinator.runtime",
+    "name": "Runtime Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ Runtime",
+    "contract": "CoordinatorContract",
+    "number": 51,
+    "layer": 3,
+    "phase": 960,
+    "group": "orchestration",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

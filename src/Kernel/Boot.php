@@ -98,15 +98,16 @@ final class Boot
         return $order;
     }
 
-    /** بوت کامل؛ ترتیب توپولوژیک، هر موتور register سپس boot. */
+    /** بوت کامل؛ ترتیب توپولوژیک، هر موتور register سپس boot. هماهنگ‌کننده‌ها پس از بوت همهٔ موتورها. */
     public function boot(): void
     {
+        $deferredCoordinators = [];
         foreach ($this->resolveOrder() as $id) {
             $engine = $this->engines[$id];
             try {
                 if ($engine instanceof \Tavaan\Contracts\CoordinatorContract) {
-                    // هماهنگ‌کننده: چرخهٔ هماهنگی به‌جای register/boot
-                    $engine->coordinate();
+                    // هماهنگ‌کننده‌ها پس از بوت کامل همهٔ موتورها هماهنگ می‌شوند
+                    $deferredCoordinators[] = $engine;
                 } else {
                     $engine->register();
                     $engine->boot();
@@ -121,6 +122,19 @@ final class Boot
                 );
             }
             $this->bootedOrder[] = $engine;
+        }
+        // هماهنگ‌کننده‌ها پس از آماده‌شدن همهٔ موتورها (ترتیب فاز resolveOrder حفظ می‌شود)
+        foreach ($deferredCoordinators as $coordinator) {
+            try {
+                $coordinator->coordinate();
+            } catch (\Throwable $e) {
+                $this->shutdown();
+                EngineBoot::raise(
+                    'هماهنگی شکست خورد — coordinator failed: ' . $e->getMessage(),
+                    ['coordinator' => $coordinator::class],
+                    $e,
+                );
+            }
         }
         $this->isBooted = true;
     }

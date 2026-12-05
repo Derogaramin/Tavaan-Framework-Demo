@@ -127,6 +127,20 @@ function tavaanTestStack(): array
         );
     }
 
+    // سرور و یکپارچه‌سازی (گام ۱۰)
+    if (class_exists(Tavaan\Engines\Integration\IntegrationWebhookEngine::class)) {
+        $engines['engine.webhook'] = new Tavaan\Engines\Integration\IntegrationWebhookEngine();
+    }
+    if (class_exists(Tavaan\Engines\Server\ServerPortEngine::class)) {
+        $engines['engine.server-port'] = new Tavaan\Engines\Server\ServerPortEngine();
+    }
+    if (class_exists(Tavaan\Engines\Server\PreloadEngine::class)) {
+        $engines['engine.preload'] = new Tavaan\Engines\Server\PreloadEngine();
+    }
+    if (class_exists(Tavaan\Engines\Server\CliEngine::class)) {
+        $engines['engine.cli'] = new Tavaan\Engines\Server\CliEngine();
+    }
+
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
         $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();
@@ -221,6 +235,23 @@ function tavaanTestStack(): array
         $engines['engine.dto'] = new Tavaan\Engines\Orm\DtoEngine();
         $engines['engine.entity-factory'] = new Tavaan\Engines\Orm\EntityFactoryEngine();
         $engines['engine.repository'] = new Tavaan\Engines\Persistence\RepositoryEngine($engines['engine.orm-core']);
+    }
+
+    // هماهنگ‌کننده‌های گام ۱۰ — نیازمند نقشهٔ کامل موتورها (در پایان ساخت)
+    if (class_exists(Tavaan\Coordination\ArchitectureCoordinator::class)) {
+        $engines['coordinator.architecture'] = new Tavaan\Coordination\ArchitectureCoordinator($engines);
+    }
+    if (class_exists(Tavaan\Coordination\ServiceCoordinator::class)) {
+        $engines['coordinator.service'] = new Tavaan\Coordination\ServiceCoordinator();
+    }
+    if (class_exists(Tavaan\Coordination\ManifestCoordinator::class)) {
+        $engines['coordinator.manifest'] = new Tavaan\Coordination\ManifestCoordinator($engines);
+    }
+    if (class_exists(Tavaan\Coordination\ResourceCoordinator::class)) {
+        $engines['coordinator.resource'] = new Tavaan\Coordination\ResourceCoordinator();
+    }
+    if (class_exists(Tavaan\Coordination\RuntimeCoordinator::class)) {
+        $engines['coordinator.runtime'] = new Tavaan\Coordination\RuntimeCoordinator($engines);
     }
 
     return $engines;

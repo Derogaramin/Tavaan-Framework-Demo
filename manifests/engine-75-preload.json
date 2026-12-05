@@ -1,0 +1,16 @@
+{
+    "id": "engine.preload",
+    "name": "Preload",
+    "persian_name": "پیش‌بارگذاری",
+    "contract": "EngineContract",
+    "number": 75,
+    "layer": 2,
+    "phase": 740,
+    "group": "server",
+    "profile": ["full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

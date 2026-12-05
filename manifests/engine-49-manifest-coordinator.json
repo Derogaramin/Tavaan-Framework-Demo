@@ -1,0 +1,16 @@
+{
+    "id": "coordinator.manifest",
+    "name": "Manifest Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ مانیفست",
+    "contract": "CoordinatorContract",
+    "number": 49,
+    "layer": 3,
+    "phase": 940,
+    "group": "orchestration",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

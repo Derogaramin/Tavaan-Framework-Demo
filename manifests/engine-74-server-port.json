@@ -1,0 +1,16 @@
+{
+    "id": "engine.server-port",
+    "name": "Server Port",
+    "persian_name": "پورت سرور",
+    "contract": "EngineContract",
+    "number": 74,
+    "layer": 2,
+    "phase": 730,
+    "group": "server",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

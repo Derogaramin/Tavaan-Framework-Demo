@@ -1,0 +1,16 @@
+{
+    "id": "engine.webhook",
+    "name": "Integration & Webhook",
+    "persian_name": "یکپارچه‌سازی و وب‌هوک",
+    "contract": "EngineContract",
+    "number": 123,
+    "layer": 2,
+    "phase": 690,
+    "group": "integration",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}
