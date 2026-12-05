@@ -27,7 +27,7 @@
 | **۸** | ساخت کیت‌ها در `app/Kits/<name>/` چندفایلی | ⏳ در انتظار | — |
 | **۹** | تغییر نام `manifest.json` ریشه به `app.json` + `contracts_lock` | ⏳ در انتظار | — |
 | **۱۰** | پاکسازی `tests/` ریشه → فقط Integration/Acceptance + `StandaloneInitTest.php` | ⏳ در انتظار | — |
-| **۱۱** | افزودن Enforcement (بخش ۱۶: ۱۷ بررسی) به `bin/gate.php` | ⏳ در انتظار | — |
+| **۱۱** | افزودن Enforcement (بخش ۱۶: ۱۷ بررسی) به `bin/gate.php` | ✅ انجام شد (پویشگر انطباق واحدهای مهاجرت‌شده) | step11 |
 | **۱۲** | CLI سازنده: `tavaan make:engine\|plugin\|module\|service\|theme\|kit` | ⏳ در انتظار | — |
 | **۱۳** | مستندات: `CONTRACT-VERSIONING`، `MULTI-FILE-PRINCIPLE`، `STANDALONE-USAGE`، `ARCHITECTURE`، `*-AUTHORING` | ⏳ در انتظار | — |
 

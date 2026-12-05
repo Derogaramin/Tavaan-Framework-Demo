@@ -37,6 +37,8 @@ $suites = [
     'AlignmentTest'        => __DIR__ . '/../tests/AlignmentTest.php',
     'ContractVersionTest'  => __DIR__ . '/../tests/Integration/ContractVersionTest.php',
     'StandaloneInitTest'   => __DIR__ . '/../tests/Integration/StandaloneInitTest.php',
+    'ErrorHandlerUnitTest' => __DIR__ . '/../src/Engines/errorhandler/tests/ErrorHandlerTest.php',
+    'ErrorHandlerInitTest' => __DIR__ . '/../src/Engines/errorhandler/tests/InitTest.php',
 ];
 
 foreach ($suites as $suiteFile) {
