@@ -62,6 +62,7 @@ $suites = [
     'XmlUnitTest'          => __DIR__ . '/../src/Engines/xml/tests/XmlEngineTest.php',
     'XmlInitTest'          => __DIR__ . '/../src/Engines/xml/tests/InitTest.php',
     'RouteRegistrarTest'   => __DIR__ . '/../app/Plugins/router-attribute-scanner/tests/RouteRegistrarTest.php',
+    'ViewRendererTest'     => __DIR__ . '/../app/Themes/official/tests/ViewRendererTest.php',
 ];
 
 foreach ($suites as $suiteFile) {
