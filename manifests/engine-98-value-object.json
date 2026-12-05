@@ -1,0 +1,16 @@
+{
+    "id": "engine.value-object",
+    "name": "Value Object",
+    "persian_name": "شیء مقدار",
+    "contract": "EngineContract",
+    "number": 98,
+    "layer": 1,
+    "phase": 1130,
+    "group": "domain",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

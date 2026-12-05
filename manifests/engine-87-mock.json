@@ -1,0 +1,16 @@
+{
+    "id": "engine.mock",
+    "name": "Mock",
+    "persian_name": "ماک",
+    "contract": "EngineContract",
+    "number": 87,
+    "layer": 1,
+    "phase": 1020,
+    "group": "testing",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

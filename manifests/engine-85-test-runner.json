@@ -1,0 +1,16 @@
+{
+    "id": "engine.test-runner",
+    "name": "Test Runner",
+    "persian_name": "اجراکنندهٔ تست",
+    "contract": "EngineContract",
+    "number": 85,
+    "layer": 1,
+    "phase": 1000,
+    "group": "testing",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

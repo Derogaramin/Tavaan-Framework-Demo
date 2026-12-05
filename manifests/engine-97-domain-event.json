@@ -1,0 +1,16 @@
+{
+    "id": "engine.domain-event",
+    "name": "Domain Event",
+    "persian_name": "رویداد دامنه",
+    "contract": "EngineContract",
+    "number": 97,
+    "layer": 2,
+    "phase": 1120,
+    "group": "domain",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

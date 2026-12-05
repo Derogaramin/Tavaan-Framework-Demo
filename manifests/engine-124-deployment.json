@@ -1,0 +1,16 @@
+{
+    "id": "engine.deployment",
+    "name": "Deployment & CI/CD",
+    "persian_name": "استقرار و CI/CD",
+    "contract": "EngineContract",
+    "number": 124,
+    "layer": 2,
+    "phase": 1160,
+    "group": "devops",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

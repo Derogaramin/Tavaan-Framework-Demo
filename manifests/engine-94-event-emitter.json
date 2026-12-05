@@ -1,0 +1,16 @@
+{
+    "id": "engine.event-emitter",
+    "name": "Event Emitter",
+    "persian_name": "صدورکنندهٔ رویداد",
+    "contract": "EngineContract",
+    "number": 94,
+    "layer": 2,
+    "phase": 1090,
+    "group": "debug",
+    "profile": ["full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

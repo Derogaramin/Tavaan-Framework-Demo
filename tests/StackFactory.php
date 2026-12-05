@@ -141,6 +141,47 @@ function tavaanTestStack(): array
         $engines['engine.cli'] = new Tavaan\Engines\Server\CliEngine();
     }
 
+    // تست، کیفیت، دیباگ، دامنه، استقرار (گام ۱۱)
+    if (class_exists(Tavaan\Engines\Testing\TestRunnerEngine::class)) {
+        $engines['engine.test-runner'] = new Tavaan\Engines\Testing\TestRunnerEngine();
+    }
+    if (class_exists(Tavaan\Engines\Testing\AssertionEngine::class)) {
+        $engines['engine.assertion'] = new Tavaan\Engines\Testing\AssertionEngine();
+    }
+    if (class_exists(Tavaan\Engines\Testing\MockEngine::class)) {
+        $engines['engine.mock'] = new Tavaan\Engines\Testing\MockEngine();
+    }
+    if (class_exists(Tavaan\Engines\Testing\FixtureEngine::class)) {
+        $engines['engine.fixture'] = new Tavaan\Engines\Testing\FixtureEngine();
+    }
+    if (class_exists(Tavaan\Engines\Quality\StaticAnalyzerEngine::class)) {
+        $engines['engine.static-analyzer'] = new Tavaan\Engines\Quality\StaticAnalyzerEngine();
+    }
+    if (class_exists(Tavaan\Engines\Quality\CodeStyleEngine::class)) {
+        $engines['engine.code-style'] = new Tavaan\Engines\Quality\CodeStyleEngine();
+    }
+    if (class_exists(Tavaan\Engines\Quality\DeprecationGuardEngine::class)) {
+        $engines['engine.deprecation-guard'] = new Tavaan\Engines\Quality\DeprecationGuardEngine();
+    }
+    if (class_exists(Tavaan\Engines\Debug\DebugEngine::class)) {
+        $engines['engine.debug'] = new Tavaan\Engines\Debug\DebugEngine();
+    }
+    if (class_exists(Tavaan\Engines\Debug\ProfilerEngine::class)) {
+        $engines['engine.profiler'] = new Tavaan\Engines\Debug\ProfilerEngine();
+    }
+    if (class_exists(Tavaan\Engines\Debug\EventEmitterEngine::class)) {
+        $engines['engine.event-emitter'] = new Tavaan\Engines\Debug\EventEmitterEngine();
+    }
+    if (class_exists(Tavaan\Engines\Domain\DomainEventEngine::class)) {
+        $engines['engine.domain-event'] = new Tavaan\Engines\Domain\DomainEventEngine();
+    }
+    if (class_exists(Tavaan\Engines\Domain\ValueObjectEngine::class)) {
+        $engines['engine.value-object'] = new Tavaan\Engines\Domain\ValueObjectEngine();
+    }
+    if (class_exists(Tavaan\Engines\Devops\DeploymentEngine::class)) {
+        $engines['engine.deployment'] = new Tavaan\Engines\Devops\DeploymentEngine();
+    }
+
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
         $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();

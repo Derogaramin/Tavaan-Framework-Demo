@@ -32,6 +32,7 @@ $suites = [
     'CacheQueueEventTest'  => __DIR__ . '/../tests/CacheQueueEventTest.php',
     'PersianEnginesTest'   => __DIR__ . '/../tests/PersianEnginesTest.php',
     'OrchestrationEnginesTest' => __DIR__ . '/../tests/OrchestrationEnginesTest.php',
+    'QualityEnginesTest'   => __DIR__ . '/../tests/QualityEnginesTest.php',
 ];
 
 foreach ($suites as $suiteFile) {

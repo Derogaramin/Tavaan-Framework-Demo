@@ -1,0 +1,16 @@
+{
+    "id": "engine.fixture",
+    "name": "Fixture",
+    "persian_name": "فیچر",
+    "contract": "EngineContract",
+    "number": 88,
+    "layer": 1,
+    "phase": 1030,
+    "group": "testing",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

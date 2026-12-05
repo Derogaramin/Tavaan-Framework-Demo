@@ -1,0 +1,16 @@
+{
+    "id": "engine.static-analyzer",
+    "name": "Static Analyzer",
+    "persian_name": "تحلیل‌گر ایستا",
+    "contract": "EngineContract",
+    "number": 89,
+    "layer": 2,
+    "phase": 1040,
+    "group": "code-quality",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

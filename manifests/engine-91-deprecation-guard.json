@@ -1,0 +1,16 @@
+{
+    "id": "engine.deprecation-guard",
+    "name": "Deprecation Guard",
+    "persian_name": "محافظ منسوخی",
+    "contract": "EngineContract",
+    "number": 91,
+    "layer": 2,
+    "phase": 1060,
+    "group": "code-quality",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}
