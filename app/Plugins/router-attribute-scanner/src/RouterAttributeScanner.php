@@ -7,6 +7,7 @@ namespace Tavaan\Plugins\RouterAttributeScanner;
 use Tavaan\Core\Contracts\LifecycleContract;
 use Tavaan\Core\Contracts\Manifest;
 use Tavaan\Core\Contracts\PluginContract;
+use Tavaan\Engines\Presentation\RouterEngine;
 use Tavaan\Plugins\RouterAttributeScanner\Attribute\Route;
 
 /**
@@ -72,5 +73,17 @@ final class RouterAttributeScanner implements PluginContract, RouterAttributeSca
     public function scan(array $classes): array
     {
         return $this->scanner->scan($classes);
+    }
+
+    /**
+     * ساخت یک ثبت‌کنندهٔ مسیر (فاز ۲) با یک RouterEngine آماده و پویشگر این افزونه.
+     */
+    public function registrar(): RouteRegistrar
+    {
+        $router = new RouterEngine();
+        $router->register();
+        $router->boot();
+
+        return new RouteRegistrar($router, $this->scanner);
     }
 }

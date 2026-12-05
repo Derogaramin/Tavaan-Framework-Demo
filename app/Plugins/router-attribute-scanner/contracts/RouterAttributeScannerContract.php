@@ -18,4 +18,7 @@ interface RouterAttributeScannerContract
      * @return list<RouteDefinition>
      */
     public function scan(array $classes): array;
+
+    /** ساخت یک ثبت‌کنندهٔ مسیر با RouterEngine آماده و پویشگر این افزونه (فاز ۲). */
+    public function registrar(): RouteRegistrar;
 }
