@@ -327,4 +327,19 @@ return static function (TestRunner $t): void {
         $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . count($stack) . ' موتوری باید سالم باشد');
         $boot->shutdown();
     });
+
+    // ۱۹) Event Coordinator: هماهنگی بدون خطا + بستن گام ۸
+    $t->run('هماهنگ‌کنندهٔ رویداد هماهنگی را بدون خطا اجرا می‌کند و گام ۸ می‌بندد', function () use ($t): void {
+        $stack = tavaanTestStack();
+        $t->assertTrue(isset($stack['coordinator.event']), 'هماهنگ‌کنندهٔ رویداد باید در پشته باشد');
+        $boot = new \Tavaan\Kernel\Boot($stack);
+        $order = $boot->resolveOrder();
+        $pos = array_flip($order);
+        // هماهنگ‌کننده باید پس از event-bus و event-dispatcher آمده باشد
+        $t->assertTrue($pos['engine.event-bus'] < $pos['coordinator.event']);
+        $t->assertTrue($pos['engine.event-dispatcher'] < $pos['coordinator.event']);
+        $boot->boot();
+        $t->assertTrue($boot->isHealthy(), 'پشتهٔ کامل گام ۸ با هماهنگ‌کنندهٔ رویداد باید سالم باشد');
+        $boot->shutdown();
+    });
 };

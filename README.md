@@ -91,9 +91,22 @@ php bin/test.php     # دروازهٔ تست — ALL GREEN = خروج ۰
 
 **مجموع تا پایان گام ۷: ~۶۷ موتور، ۹۰ تست سبز (۷۷۱ سنجش)، ۸۱+ مانیفست رسمی اعتبارسنجی‌شده.**
 
+## گام ۸ — Cache، Queue، Event — کامل شد
+
+| موتور | id رسمی | تحویل |
+|---|---|---|
+| ۶۳-۶۶ Cache درایورها | `engine.cache.file/apcu/redis/memory` | File/APCu/Redis/Memory با `CacheDriverContract` و زنجیرهٔ Memory→File fallback |
+| ۶۷ Queue | `engine.queue` | push/pop/ack/retry با تأخیر و maxAttempts |
+| ۶۸ Worker | `engine.worker` | retry با backoff نمایی ADR-020 (۰.۱/۰.۴/۱.۶ + jitter) و dead-letter |
+| ۶۹ Scheduler / ۷۰ Outbox | `engine.scheduler/outbox` | زمان‌بندی دوره‌ای + صندوق خروجی at-least-once |
+| ۷۱-۷۳ Event Bus/Dispatcher/Store | `engine.event-bus/dispatcher/store` | ترتیب شنوندگان + idempotency + ثبت پایدار only-append |
+| ۴۷ Event Coordinator | `coordinator.event` | هماهنگی رویداد (Layer 3، phase 920) |
+
+- **دروازهٔ تست گام ۸: ۱۰۹/۱۰۹ سبز (۸۳۴ سنجش)** — همهٔ ۴ DoD سبز (چنددرایوره+fallback، retry، Event Bus با ترتیب+idempotency).
+
 ## گام بعدی (طبق نقشهٔ راه — ترتیب اجباری)
 
-گام ۸ — Cache، Queue، Event: ۱۳ قدم اتمیک (سند `گام-08.md`)؛ سپس گام‌های ۹ تا ۱۲.
+گام ۹ — Persian-First: ۱۰ قدم اتمیک (سند `گام-09.md`)؛ سپس گام‌های ۱۰ تا ۱۲.
 
 ---
 

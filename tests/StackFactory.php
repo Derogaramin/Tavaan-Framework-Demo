@@ -129,6 +129,15 @@ function tavaanTestStack(): array
             $engines['engine.rbac'],
         );
     }
+    if (class_exists(Tavaan\Coordination\EventCoordinator::class)) {
+        $engines['coordinator.event'] = new Tavaan\Coordination\EventCoordinator(
+            $engines['engine.event-bus'] ?? new Tavaan\Engines\Event\EventBusEngine(),
+            $engines['engine.event-dispatcher'] ?? new Tavaan\Engines\Event\EventDispatcherEngine(
+                new Tavaan\Engines\Event\EventBusEngine(),
+                new Tavaan\Engines\Event\EventStoreEngine(),
+            ),
+        );
+    }
 
     // رصدپذیری (گام ۶)
     if (class_exists(Tavaan\Engines\Observability\LoggerEngine::class)) {

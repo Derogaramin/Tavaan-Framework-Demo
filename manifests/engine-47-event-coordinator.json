@@ -1,0 +1,16 @@
+{
+    "id": "coordinator.event",
+    "name": "Event Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ رویداد",
+    "contract": "CoordinatorContract",
+    "number": 47,
+    "layer": 3,
+    "phase": 920,
+    "group": "orchestration",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": ["engine.event-bus", "engine.event-dispatcher"],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

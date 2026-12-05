@@ -15,10 +15,11 @@
       4,
       5,
       6,
-      7
+      7,
+      8
     ],
-    "current_step": 8,
-    "current_step_name": "Cache، Queue، Event — گام بعدی",
+    "current_step": 9,
+    "current_step_name": "Persian-First — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -73,5 +74,12 @@
     "validation": "done (۸ قاعده + کیسهٔ خطا)",
     "security_xss": "done (escape در قالب و فرم)",
     "integration": "done (بوت پشتهٔ کامل MVP عمودی — ۶۷ موتور)"
+  },
+  "step8_dod": {
+    "cache_queue_event_engines": "done (۱۳ موتور: Cache درایورها ۶۳-۶۶ + Queue ۶۷ + Worker ۶۸ + Scheduler ۶۹ + Outbox ۷۰ + Event Bus ۷۱ + Dispatcher ۷۲ + Event Store ۷۳ + Event Coordinator ۴۷)",
+    "cache_multidriver_fallback": "done (Memory/File/APCu/Redis + زنجیرهٔ Memory→File fallback در StackFactory)",
+    "queue_worker_retry": "done (retry با backoff نمایی ADR-020 ۰.۱/۰.۴/۱.۶ ثانیه + jitter ±۲۰٪ + dead-letter)",
+    "event_bus_ordering_idempotency": "done (ترتیب ثبت شنوندگان + idempotency با شناسهٔ رخداد + ثبت پایدار در Event Store)",
+    "integration": "done (بوت پشتهٔ کامل گام ۸ — ۱۰۹/۱۰۹ سبز، ۸۳۴ سنجش)"
   }
 }
