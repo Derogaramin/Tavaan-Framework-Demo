@@ -1,0 +1,28 @@
+{
+  "name": "tavaan/framework",
+  "persian_name": "فریمورک توان",
+  "version": "0.1.0",
+  "strategy": "semver",
+  "description": "فریمورک PHP 8.4 فارسی‌محور، موتورمحور و بدون وابستگی خارجی — پیاده‌سازی مرجع گام ۱ نقشهٔ راه اتمیک (Foundation)",
+  "php": ">=8.4",
+  "license": "CC-BY-SA-4.0-docs / MIT-code",
+  "roadmap": {
+    "total_steps": 12,
+    "completed_steps": [],
+    "current_step": 1,
+    "current_step_name": "Foundation (پایه)",
+    "total_atomic_steps": 166
+  },
+  "founder": "Amin Derogar (Derogaramin)",
+  "official_target": "https://github.com/TavaanOfficial",
+  "docs_source": "https://github.com/Derogaramin/Tavaan-Docs",
+  "adrs": ["ADR-001", "ADR-002"],
+  "step1_dod": {
+    "tavaan_exception": "done",
+    "base_contracts": "done",
+    "manifest_schema": "done",
+    "version_json": "done",
+    "adr_registered": "docs (Tavaan-Docs/tavaan/18-adr)"
+  },
+  "created": "2026-12-05"
+}
