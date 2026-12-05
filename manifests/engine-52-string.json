@@ -1,0 +1,19 @@
+{
+    "id": "engine.string",
+    "name": "String",
+    "persian_name": "رشته",
+    "contract": "EngineContract",
+    "number": 52,
+    "layer": 0,
+    "phase": 150,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

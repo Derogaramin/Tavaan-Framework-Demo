@@ -1,0 +1,19 @@
+{
+    "id": "engine.array",
+    "name": "Array",
+    "persian_name": "آرایه",
+    "contract": "EngineContract",
+    "number": 53,
+    "layer": 0,
+    "phase": 160,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

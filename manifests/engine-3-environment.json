@@ -1,0 +1,21 @@
+{
+    "id": "engine.environment",
+    "name": "Environment",
+    "persian_name": "محیط",
+    "contract": "EnvironmentContract",
+    "number": 3,
+    "layer": 0,
+    "phase": 20,
+    "group": "kernel",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.errorhandler"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

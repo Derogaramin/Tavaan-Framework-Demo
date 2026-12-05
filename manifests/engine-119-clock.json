@@ -1,0 +1,19 @@
+{
+    "id": "engine.clock",
+    "name": "Clock",
+    "persian_name": "ساعت",
+    "contract": "EngineContract",
+    "number": 119,
+    "layer": 0,
+    "phase": 185,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

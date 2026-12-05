@@ -1,0 +1,21 @@
+{
+    "id": "engine.container",
+    "name": "Container",
+    "persian_name": "ظرف تزریق وابستگی",
+    "contract": "ContainerContract",
+    "number": 5,
+    "layer": 0,
+    "phase": 40,
+    "group": "kernel",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.config"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,21 @@
+{
+    "id": "engine.date",
+    "name": "Date",
+    "persian_name": "تاریخ",
+    "contract": "EngineContract",
+    "number": 55,
+    "layer": 0,
+    "phase": 180,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.clock"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

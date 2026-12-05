@@ -1,0 +1,19 @@
+{
+    "id": "engine.json",
+    "name": "JSON",
+    "persian_name": "جیسون",
+    "contract": "EngineContract",
+    "number": 60,
+    "layer": 0,
+    "phase": 201,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

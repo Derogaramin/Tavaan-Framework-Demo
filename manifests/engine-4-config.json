@@ -1,0 +1,21 @@
+{
+    "id": "engine.config",
+    "name": "Config",
+    "persian_name": "پیکربندی",
+    "contract": "ConfigContract",
+    "number": 4,
+    "layer": 1,
+    "phase": 30,
+    "group": "kernel",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.environment"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

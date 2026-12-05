@@ -1,0 +1,21 @@
+{
+    "id": "engine.autoloader",
+    "name": "Autoloader",
+    "persian_name": "بارگذار خودکار",
+    "contract": "AutoloaderContract",
+    "number": 2,
+    "layer": 0,
+    "phase": 10,
+    "group": "kernel",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.errorhandler"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

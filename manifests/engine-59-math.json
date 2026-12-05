@@ -1,0 +1,19 @@
+{
+    "id": "engine.math",
+    "name": "Math",
+    "persian_name": "ریاضیات",
+    "contract": "EngineContract",
+    "number": 59,
+    "layer": 0,
+    "phase": 199,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

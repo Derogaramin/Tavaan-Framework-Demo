@@ -1,0 +1,19 @@
+{
+    "id": "engine.errorhandler",
+    "name": "ErrorHandler",
+    "persian_name": "مدیریت خطا",
+    "contract": "ErrorhandlerContract",
+    "number": 1,
+    "layer": 0,
+    "phase": 0,
+    "group": "kernel",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}
