@@ -44,6 +44,7 @@ $suites = [
     'RouterAttributeScannerUnitTest' => __DIR__ . '/../app/Plugins/router-attribute-scanner/tests/RouterAttributeScannerTest.php',
     'OfficialThemeUnitTest' => __DIR__ . '/../app/Themes/official/tests/OfficialTest.php',
     'CmsKitUnitTest'       => __DIR__ . '/../app/Kits/cms-kit/tests/CmsKitTest.php',
+    'UuidUnitTest'         => __DIR__ . '/../src/Engines/uuid/tests/UuidTest.php',
 ];
 
 foreach ($suites as $suiteFile) {

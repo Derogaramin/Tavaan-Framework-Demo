@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Engines\Io;
+namespace Tavaan\Engines\Uuid;
 
-use Tavaan\Contracts\Manifest;
+use Tavaan\Core\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
 
 /**
  * موتور ۵۶ — UUID: شناسهٔ یکتای جهانی نسخهٔ ۴ (phase 190، utility).
+ * واحد چندفایلی (مهاجرت‌شده از src/Engines/Io/UuidEngine.php).
  */
-final class UuidEngine extends AbstractEngine
+final class UuidEngine extends AbstractEngine implements UuidContract
 {
     public function v4(): string
     {
@@ -29,6 +30,15 @@ final class UuidEngine extends AbstractEngine
 
     public function manifest(): Manifest
     {
-        return new Manifest(id: 'engine.uuid', version: '0.1.0', name: 'UUID', persianName: 'شناسهٔ یکتای جهانی', layer: 0, phase: 190, group: 'utility', dependsOn: []);
+        return new Manifest(
+            id: 'engine.uuid',
+            version: '0.1.0',
+            name: 'UUID',
+            persianName: 'شناسهٔ یکتا',
+            contract: 'EngineContract',
+            layer: 0,
+            phase: 190,
+            group: 'utility',
+        );
     }
 }

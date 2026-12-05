@@ -17,7 +17,7 @@
 | گام | اقدام | وضعیت | کامیت |
 |---|---|---|---|
 | **۰** | `src/Core/` با شش قرارداد پایه + `contracts.lock.json` + `ContractResolver` + `ContractMismatchException` + `MissingDependencyException` (با BC shim) | ✅ انجام شد | step0 |
-| **۱** | بازآرایی موتورها به چندفایلی؛ انتقال به `src/Engines/<name>/`؛ تغییر نام `manifest.json`→`engine.json` هم‌محل | ✅ الگوی کانونی (errorhandler) | step1-3 |
+| **۱** | بازآرایی موتورها به چندفایلی؛ انتقال به `src/Engines/<name>/`؛ تغییر نام `manifest.json`→`engine.json` هم‌محل | ✅ ۲ موتور مهاجرت‌شده (errorhandler، uuid) + الگو | step1-3 |
 | **۲** | انتقال قراردادهای اختصاصی به `contracts/` هر موتور؛ انتقال تست‌های اختصاصی به `tests/` هر موتور | ✅ الگوی کانونی (errorhandler) | step1-3 |
 | **۳** | افزودن `init.php` پنج‌مرحله‌ای به هر موتور + `standalone.init` در `engine.json` | ✅ الگوی کانونی (errorhandler) + StandaloneInitTest | step1-3 |
 | **۴** | استخراج پلاگین‌ها به `app/Plugins/<name>/` چندفایلی | ✅ کانونی (router-attribute-scanner) | step4-8 |

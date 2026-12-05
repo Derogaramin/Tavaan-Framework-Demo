@@ -1,0 +1,17 @@
+{
+  "kind": "engine",
+  "id": "engine.uuid",
+  "contract": "Tavaan\\Core\\Contracts\\EngineContract",
+  "contract_version": "^2.0",
+  "custom_contracts": { "UuidContract": "1.0.0" },
+  "standalone": { "init": "init.php" },
+  "layer": 0,
+  "phase": 190,
+  "number": 56,
+  "profile": ["shared", "full"],
+  "survival": "vital",
+  "depends_on": [],
+  "swappable": false,
+  "min_implementations": 1,
+  "version": "0.1.0"
+}

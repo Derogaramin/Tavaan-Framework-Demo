@@ -13,7 +13,7 @@ use Tavaan\Engines\Io\StreamEngine;
 use Tavaan\Engines\Io\UploadEngine;
 use Tavaan\Engines\Io\UrlEngine;
 use Tavaan\Engines\Io\UlidEngine;
-use Tavaan\Engines\Io\UuidEngine;
+use Tavaan\Engines\Uuid\UuidEngine;
 use Tavaan\Engines\Presentation\RequestEngine;
 use Tavaan\Engines\Presentation\ResponseEngine;
 use Tavaan\Exception\Infrastructure\PathTraversal;
