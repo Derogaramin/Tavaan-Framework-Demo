@@ -23,13 +23,14 @@ final class RegistrarSampleController
 }
 
 return static function (\Tavaan\Tests\TestRunner $t): void {
-    $t->run('RouteRegistrar: ثبت ۵ مسیر اولیه + شمارش', function () use ($t): void {
+    $t->run('RouteRegistrar: ثبت ۶ مسیر اولیه + شمارش', function () use ($t): void {
         $router = new \Tavaan\Engines\Router\RouterEngine();
         $router->register();
         $router->boot();
         $reg = new \Tavaan\Plugins\RouterAttributeScanner\RouteRegistrar($router);
         $reg->registerDefaults();
-        $t->assertSame(5, $reg->routeCount());
+        $t->assertSame(6, $reg->routeCount());
+        $t->assertSame(6, count($reg->registeredRoutes()));
     });
 
     $t->run('RouteRegistrar: تطبیق مسیر با پارامتر {slug}', function () use ($t): void {
@@ -68,7 +69,7 @@ return static function (\Tavaan\Tests\TestRunner $t): void {
         $plugin = \Tavaan\Plugins\RouterAttributeScanner\RouterAttributeScannerFactory::create();
         $reg = $plugin->registrar();
         $reg->registerDefaults();
-        $t->assertSame(5, $reg->routeCount());
+        $t->assertSame(6, $reg->routeCount());
         $t->assertTrue($reg->router() instanceof \Tavaan\Engines\Router\RouterEngine);
     });
 };

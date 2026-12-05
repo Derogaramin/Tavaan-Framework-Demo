@@ -16,5 +16,6 @@ if [ -z "$PHP" ]; then
 fi
 
 echo "Tavaan dev server → http://127.0.0.1:${PORT}  ($($PHP -v | head -1))"
-echo "پایان با Ctrl+C. سلامت: curl -sS http://127.0.0.1:${PORT}/"
-exec "$PHP" -S 127.0.0.1:"$PORT" -t public
+echo "پایان با Ctrl+C. مسیرها: / /posts /posts/{slug} /about /admin /routes /health"
+echo "سلامت: curl -sS http://127.0.0.1:${PORT}/health"
+exec "$PHP" -S 127.0.0.1:"$PORT" -t public public/index.php
