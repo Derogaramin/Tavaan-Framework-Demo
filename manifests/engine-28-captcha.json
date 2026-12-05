@@ -1,0 +1,21 @@
+{
+    "id": "engine.captcha",
+    "name": "Captcha",
+    "persian_name": "کپچا",
+    "contract": "EngineContract",
+    "number": 28,
+    "layer": 2,
+    "phase": 370,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.request"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

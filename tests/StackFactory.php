@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * کارخانهٔ پشتهٔ موتورها برای تست‌های یکپارچهٔ گام‌ها.
+ *
+ * با class_exists محافظت شده است تا هم‌زمان با رشد پیاده‌سازی گام‌ها،
+ * پشتهٔ کامل به‌طور خودکار شکل بگیرد (بدون ویرایش مکرر).
+ */
+
+function tavaanTestStack(): array
+{
+    $engines = [];
+
+    // هسته (گام ۲)
+    if (class_exists(Tavaan\Engines\ErrorHandler::class)) {
+        $engines['engine.errorhandler'] = new Tavaan\Engines\ErrorHandler();
+        $engines['engine.autoloader'] = new Tavaan\Engines\Autoloader();
+        $engines['engine.environment'] = new Tavaan\Engines\Environment();
+        $engines['engine.config'] = new Tavaan\Engines\Config();
+        $engines['engine.container'] = new Tavaan\Engines\Container();
+        $engines['engine.string'] = new Tavaan\Engines\Utility\StringEngine();
+        $engines['engine.array'] = new Tavaan\Engines\Utility\ArrayEngine();
+        $engines['engine.number'] = new Tavaan\Engines\Utility\NumberEngine();
+        $engines['engine.json'] = new Tavaan\Engines\Utility\JsonEngine();
+        $engines['engine.math'] = new Tavaan\Engines\Utility\MathEngine();
+        $clock = new Tavaan\Engines\Utility\ClockEngine();
+        $engines['engine.clock'] = $clock;
+        $engines['engine.date'] = new Tavaan\Engines\Utility\DateEngine();
+    }
+
+    // IO (گام ۳) + درخواست/پاسخ (وابستگی کوکی)
+    if (class_exists(Tavaan\Engines\Io\FileEngine::class)) {
+        $file = new Tavaan\Engines\Io\FileEngine();
+        $engines['engine.file'] = $file;
+        $engines['engine.stream'] = new Tavaan\Engines\Io\StreamEngine($file);
+        $engines['engine.http-client'] = new Tavaan\Engines\Io\HttpClientEngine();
+        $engines['engine.process'] = new Tavaan\Engines\Io\ProcessEngine();
+        $engines['engine.archive'] = new Tavaan\Engines\Io\ArchiveEngine($file);
+        $engines['engine.image'] = new Tavaan\Engines\Io\ImageEngine();
+        $engines['engine.upload'] = new Tavaan\Engines\Io\UploadEngine($file);
+        $engines['engine.slug'] = new Tavaan\Engines\Io\SlugEngine();
+        $engines['engine.url'] = new Tavaan\Engines\Io\UrlEngine();
+        $engines['engine.uuid'] = new Tavaan\Engines\Io\UuidEngine();
+        $engines['engine.ulid'] = new Tavaan\Engines\Io\UlidEngine();
+        $engines['engine.request'] = new Tavaan\Engines\Presentation\RequestEngine();
+        $engines['engine.response'] = new Tavaan\Engines\Presentation\ResponseEngine();
+        $engines['engine.cookie'] = new Tavaan\Engines\Io\CookieEngine();
+    }
+
+    // حافظهٔ نهان (وابستگی session/rate-limit/metrics؛ کامل در گام ۸)
+    if (class_exists(Tavaan\Engines\CacheEngine::class)) {
+        $engines['engine.cache'] = new Tavaan\Engines\CacheEngine();
+    }
+
+    // امنیت (گام ۵)
+    if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
+        $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();
+        $engines['engine.hashing'] = new Tavaan\Engines\Security\HashingEngine();
+        $engines['engine.password'] = new Tavaan\Engines\Security\PasswordEngine();
+        $engines['engine.secret'] = new Tavaan\Engines\Security\SecretEngine();
+        $engines['engine.session'] = new Tavaan\Engines\Security\SessionEngine();
+        $engines['engine.session.file-driver'] = new Tavaan\Engines\Security\FileSessionDriverEngine(
+            $engines['engine.session'],
+            $engines['engine.file'] ?? null,
+        );
+        $engines['engine.csrf'] = new Tavaan\Engines\Security\CsrfEngine();
+        $engines['engine.auth'] = new Tavaan\Engines\Security\AuthEngine();
+        $engines['engine.rbac'] = new Tavaan\Engines\Security\RbacEngine();
+        $engines['engine.rate-limit'] = new Tavaan\Engines\Security\RateLimitEngine();
+        $engines['engine.captcha'] = new Tavaan\Engines\Security\CaptchaEngine();
+        $engines['engine.honeypot'] = new Tavaan\Engines\Security\HoneypotEngine();
+        $engines['engine.audit'] = new Tavaan\Engines\Security\AuditEngine();
+        $engines['engine.security-monitor'] = new Tavaan\Engines\Security\SecurityMonitorEngine();
+    }
+    if (class_exists(Tavaan\Coordination\RoleLevelCoordinator::class)) {
+        $engines['coordinator.role-level'] = new Tavaan\Coordination\RoleLevelCoordinator(
+            $engines['engine.rbac'],
+        );
+    }
+
+    // رصدپذیری (گام ۶)
+    if (class_exists(Tavaan\Engines\Observability\LoggerEngine::class)) {
+        $logger = new Tavaan\Engines\Observability\LoggerEngine($engines['engine.file'] ?? null);
+        $engines['engine.logger'] = $logger;
+        $engines['engine.metrics'] = new Tavaan\Engines\Observability\MetricsEngine();
+        $engines['engine.tracer'] = new Tavaan\Engines\Observability\TracerEngine();
+        $engines['engine.audit-trail'] = new Tavaan\Engines\Observability\AuditTrailEngine();
+    }
+
+    // نمایش و اعتبارسنجی (گام ۷)
+    if (class_exists(Tavaan\Engines\Presentation\ValidatorEngine::class)) {
+        $engines['engine.error-bag'] = new Tavaan\Engines\Presentation\ErrorBagEngine();
+        $engines['engine.validator'] = new Tavaan\Engines\Presentation\ValidatorEngine();
+        $engines['engine.router'] = new Tavaan\Engines\Presentation\RouterEngine();
+        $engines['engine.url-generator'] = new Tavaan\Engines\Presentation\UrlGeneratorEngine($engines['engine.router']);
+        $engines['engine.template-compiler'] = new Tavaan\Engines\Presentation\TemplateCompilerEngine();
+        $engines['engine.view'] = new Tavaan\Engines\Presentation\ViewEngine($engines['engine.template-compiler']);
+        $engines['engine.theme'] = new Tavaan\Engines\Presentation\ThemeEngine();
+        $engines['engine.asset'] = new Tavaan\Engines\Presentation\AssetEngine();
+        $engines['engine.view-composer'] = new Tavaan\Engines\Presentation\ViewComposerEngine();
+        $engines['engine.form-builder'] = new Tavaan\Engines\Presentation\FormBuilderEngine();
+        $engines['engine.flash-messages'] = new Tavaan\Engines\Presentation\FlashMessagesEngine();
+        $engines['engine.template-helper'] = new Tavaan\Engines\Presentation\TemplateHelperEngine();
+        $engines['engine.localization'] = new Tavaan\Engines\Presentation\LocalizationEngine();
+        $engines['engine.translation'] = new Tavaan\Engines\Presentation\TranslationEngine();
+        $engines['engine.middleware'] = new Tavaan\Engines\Presentation\MiddlewareEngine();
+    }
+
+    // ماندگاری و ORM (گام ۴)
+    if (class_exists(Tavaan\Engines\Persistence\DatabaseEngine::class)) {
+        $database = new Tavaan\Engines\Persistence\DatabaseEngine();
+        $engines['engine.database'] = $database;
+        $engines['engine.query-builder'] = new Tavaan\Engines\Persistence\QueryBuilderEngine();
+        $engines['engine.schema-builder'] = new Tavaan\Engines\Persistence\SchemaBuilderEngine($database);
+        $engines['engine.transaction'] = new Tavaan\Engines\Persistence\TransactionEngine($database);
+        $engines['engine.migration'] = new Tavaan\Engines\Persistence\MigrationEngine($database);
+        $engines['engine.connection-pool'] = new Tavaan\Engines\Persistence\ConnectionPoolEngine();
+        $engines['engine.seeder'] = new Tavaan\Engines\Persistence\SeederEngine($database);
+        $engines['engine.orm-core'] = new Tavaan\Engines\Orm\OrmCoreEngine($database);
+        $engines['engine.hydrator'] = new Tavaan\Engines\Orm\HydratorEngine();
+        $engines['engine.identity-map'] = new Tavaan\Engines\Orm\IdentityMapEngine();
+        $engines['engine.unit-of-work'] = new Tavaan\Engines\Orm\UnitOfWorkEngine(
+            $engines['engine.transaction'],
+            $engines['engine.identity-map'],
+        );
+        $engines['engine.relationship-manager'] = new Tavaan\Engines\Orm\RelationshipManagerEngine($engines['engine.orm-core']);
+        $engines['engine.lazy-proxy'] = new Tavaan\Engines\Orm\LazyProxyEngine();
+        $engines['engine.soft-delete'] = new Tavaan\Engines\Orm\SoftDeleteEngine();
+        $engines['engine.timestampable'] = new Tavaan\Engines\Orm\TimestampableEngine();
+        $engines['engine.collection'] = new Tavaan\Engines\Orm\CollectionEngine();
+        $engines['engine.pagination'] = new Tavaan\Engines\Orm\PaginationEngine();
+        $engines['engine.dto'] = new Tavaan\Engines\Orm\DtoEngine();
+        $engines['engine.entity-factory'] = new Tavaan\Engines\Orm\EntityFactoryEngine();
+        $engines['engine.repository'] = new Tavaan\Engines\Persistence\RepositoryEngine($engines['engine.orm-core']);
+    }
+
+    return $engines;
+}

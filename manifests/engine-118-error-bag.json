@@ -1,0 +1,19 @@
+{
+    "id": "engine.error-bag",
+    "name": "Error Bag",
+    "persian_name": "کیسهٔ خطا",
+    "contract": "EngineContract",
+    "number": 118,
+    "layer": 1,
+    "phase": 400,
+    "group": "validation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

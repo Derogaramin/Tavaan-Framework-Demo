@@ -1,0 +1,19 @@
+{
+    "id": "engine.response",
+    "name": "Response",
+    "persian_name": "پاسخ",
+    "contract": "EngineContract",
+    "number": 39,
+    "layer": 2,
+    "phase": 510,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

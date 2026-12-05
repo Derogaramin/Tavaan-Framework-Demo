@@ -1,0 +1,21 @@
+{
+    "id": "engine.rate-limit",
+    "name": "Rate Limit",
+    "persian_name": "محدودیت نرخ",
+    "contract": "EngineContract",
+    "number": 27,
+    "layer": 2,
+    "phase": 360,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.cache"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

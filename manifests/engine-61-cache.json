@@ -1,0 +1,19 @@
+{
+    "id": "engine.cache",
+    "name": "Cache",
+    "persian_name": "حافظهٔ نهان",
+    "contract": "EngineContract",
+    "number": 61,
+    "layer": 1,
+    "phase": 240,
+    "group": "cache",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

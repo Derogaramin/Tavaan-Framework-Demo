@@ -1,0 +1,22 @@
+{
+    "id": "engine.cookie",
+    "name": "Cookie",
+    "persian_name": "کوکی",
+    "contract": "EngineContract",
+    "number": 13,
+    "layer": 2,
+    "phase": 120,
+    "group": "io",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.request",
+        "engine.response"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

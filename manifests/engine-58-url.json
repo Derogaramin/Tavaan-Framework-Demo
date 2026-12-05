@@ -1,0 +1,21 @@
+{
+    "id": "engine.url",
+    "name": "URL",
+    "persian_name": "URL",
+    "contract": "EngineContract",
+    "number": 58,
+    "layer": 1,
+    "phase": 198,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.string"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,21 @@
+{
+    "id": "engine.slug",
+    "name": "Slug",
+    "persian_name": "اسلاگ",
+    "contract": "EngineContract",
+    "number": 57,
+    "layer": 1,
+    "phase": 195,
+    "group": "utility",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.string"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

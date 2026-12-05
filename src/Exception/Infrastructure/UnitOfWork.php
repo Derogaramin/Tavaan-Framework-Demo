@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2208 · شناسهٔ پیام: ERR_DB_UNIT_OF_WORK
  */
-final class UnitOfWork extends DatabaseException
+final class UnitOfWork extends Database
 {
     protected const CODE = 2208;
 

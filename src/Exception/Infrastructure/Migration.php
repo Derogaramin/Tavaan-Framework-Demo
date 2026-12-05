@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2204 · شناسهٔ پیام: ERR_DB_MIGRATION
  */
-final class Migration extends DatabaseException
+final class Migration extends Database
 {
     protected const CODE = 2204;
 

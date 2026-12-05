@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2206 · شناسهٔ پیام: ERR_DB_HYDRATION
  */
-final class Hydration extends DatabaseException
+final class Hydration extends Database
 {
     protected const CODE = 2206;
 

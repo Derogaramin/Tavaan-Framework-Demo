@@ -1,0 +1,21 @@
+{
+    "id": "engine.honeypot",
+    "name": "Honeypot",
+    "persian_name": "تلهٔ عسل",
+    "contract": "EngineContract",
+    "number": 121,
+    "layer": 2,
+    "phase": 375,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.request"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2203 · شناسهٔ پیام: ERR_DB_TRANSACTION
  */
-final class Transaction extends DatabaseException
+final class Transaction extends Database
 {
     protected const CODE = 2203;
 

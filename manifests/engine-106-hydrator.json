@@ -1,0 +1,21 @@
+{
+    "id": "engine.hydrator",
+    "name": "Hydrator",
+    "persian_name": "هیدراتور",
+    "contract": "EngineContract",
+    "number": 106,
+    "layer": 2,
+    "phase": 280,
+    "group": "orm",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.orm-core"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,21 @@
+{
+    "id": "engine.logger",
+    "name": "Logger",
+    "persian_name": "ثبت‌گر",
+    "contract": "EngineContract",
+    "number": 33,
+    "layer": 1,
+    "phase": 450,
+    "group": "observability",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.file"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

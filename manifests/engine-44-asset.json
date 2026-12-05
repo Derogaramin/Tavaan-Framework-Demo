@@ -1,0 +1,21 @@
+{
+    "id": "engine.asset",
+    "name": "Asset",
+    "persian_name": "منابع",
+    "contract": "EngineContract",
+    "number": 44,
+    "layer": 2,
+    "phase": 560,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.file"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

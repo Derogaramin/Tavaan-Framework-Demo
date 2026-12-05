@@ -1,0 +1,19 @@
+{
+    "id": "engine.localization",
+    "name": "Localization",
+    "persian_name": "بومی‌سازی",
+    "contract": "EngineContract",
+    "number": 95,
+    "layer": 1,
+    "phase": 1100,
+    "group": "localization",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

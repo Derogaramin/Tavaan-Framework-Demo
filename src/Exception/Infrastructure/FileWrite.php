@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\File;
  *
  * کد یکتا: 2302 · شناسهٔ پیام: ERR_FILE_WRITE
  */
-final class FileWrite extends FileException
+final class FileWrite extends File
 {
     protected const CODE = 2302;
 

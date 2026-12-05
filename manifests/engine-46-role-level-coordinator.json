@@ -1,0 +1,21 @@
+{
+    "id": "coordinator.role-level",
+    "name": "Role & Level Coordinator",
+    "persian_name": "هماهنگ‌کنندهٔ نقش و سطح",
+    "contract": "CoordinatorContract",
+    "number": 46,
+    "layer": 2,
+    "phase": 495,
+    "group": "coordination",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.rbac"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

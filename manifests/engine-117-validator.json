@@ -1,0 +1,21 @@
+{
+    "id": "engine.validator",
+    "name": "Validator",
+    "persian_name": "اعتبارسنج",
+    "contract": "EngineContract",
+    "number": 117,
+    "layer": 2,
+    "phase": 390,
+    "group": "validation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.error-bag"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

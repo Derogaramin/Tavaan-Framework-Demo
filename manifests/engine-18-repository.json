@@ -1,0 +1,22 @@
+{
+    "id": "engine.repository",
+    "name": "Repository",
+    "persian_name": "مخزن",
+    "contract": "EngineContract",
+    "number": 18,
+    "layer": 2,
+    "phase": 240,
+    "group": "persistence",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.query-builder",
+        "engine.orm-core"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

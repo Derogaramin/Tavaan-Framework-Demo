@@ -1,0 +1,19 @@
+{
+    "id": "engine.encryption",
+    "name": "Encryption",
+    "persian_name": "رمزنگاری",
+    "contract": "EngineContract",
+    "number": 21,
+    "layer": 1,
+    "phase": 300,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

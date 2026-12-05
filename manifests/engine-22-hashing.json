@@ -1,0 +1,19 @@
+{
+    "id": "engine.hashing",
+    "name": "Hashing",
+    "persian_name": "هش",
+    "contract": "EngineContract",
+    "number": 22,
+    "layer": 1,
+    "phase": 310,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

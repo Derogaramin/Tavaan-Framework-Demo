@@ -1,0 +1,21 @@
+{
+    "id": "engine.tracer",
+    "name": "Tracer",
+    "persian_name": "ردیاب",
+    "contract": "EngineContract",
+    "number": 35,
+    "layer": 2,
+    "phase": 470,
+    "group": "observability",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.logger"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

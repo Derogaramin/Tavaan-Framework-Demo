@@ -1,0 +1,21 @@
+{
+    "id": "engine.security-monitor",
+    "name": "Security Monitor",
+    "persian_name": "پایش امنیت",
+    "contract": "EngineContract",
+    "number": 37,
+    "layer": 2,
+    "phase": 490,
+    "group": "observability",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.config"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

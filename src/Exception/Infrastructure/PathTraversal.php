@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\File;
  *
  * کد یکتا: 2303 · شناسهٔ پیام: ERR_PATH_TRAVERSAL
  */
-final class PathTraversal extends FileException
+final class PathTraversal extends File
 {
     protected const CODE = 2303;
 

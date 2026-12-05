@@ -1,0 +1,21 @@
+{
+    "id": "engine.theme",
+    "name": "Theme",
+    "persian_name": "تم",
+    "contract": "EngineContract",
+    "number": 43,
+    "layer": 2,
+    "phase": 550,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.view"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

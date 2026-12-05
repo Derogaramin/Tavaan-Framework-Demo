@@ -1,0 +1,21 @@
+{
+    "id": "engine.seeder",
+    "name": "Seeder",
+    "persian_name": "دادهٔ اولیه",
+    "contract": "EngineContract",
+    "number": 20,
+    "layer": 2,
+    "phase": 260,
+    "group": "persistence",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.database"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

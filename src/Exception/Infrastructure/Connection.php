@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2201 · شناسهٔ پیام: ERR_DB_CONNECTION
  */
-final class Connection extends DatabaseException
+final class Connection extends Database
 {
     protected const CODE = 2201;
 

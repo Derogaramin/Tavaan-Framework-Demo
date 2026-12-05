@@ -1,0 +1,22 @@
+{
+    "id": "engine.orm-core",
+    "name": "ORM Core",
+    "persian_name": "هستهٔ ORM",
+    "contract": "EngineContract",
+    "number": 105,
+    "layer": 2,
+    "phase": 270,
+    "group": "orm",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.database",
+        "engine.query-builder"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

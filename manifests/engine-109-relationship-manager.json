@@ -1,0 +1,21 @@
+{
+    "id": "engine.relationship-manager",
+    "name": "Relationship Manager",
+    "persian_name": "مدیر رابطه",
+    "contract": "EngineContract",
+    "number": 109,
+    "layer": 2,
+    "phase": 310,
+    "group": "orm",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.orm-core"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

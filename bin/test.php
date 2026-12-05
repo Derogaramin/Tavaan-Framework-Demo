@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../bootstrap.php';
 require __DIR__ . '/../tests/TestRunner.php';
+require __DIR__ . '/../tests/StackFactory.php';
 
 use Tavaan\Tests\TestRunner;
 
@@ -20,6 +21,7 @@ $suites = [
     'ContractsTest'        => __DIR__ . '/../tests/ContractsTest.php',
     'ManifestCheckTest'    => __DIR__ . '/../tests/ManifestCheckTest.php',
     'VersionTest'          => __DIR__ . '/../tests/VersionTest.php',
+    'IoEnginesTest'        => __DIR__ . '/../tests/IoEnginesTest.php',
     'KernelEnginesTest'    => __DIR__ . '/../tests/KernelEnginesTest.php',
     'UtilityEnginesTest'   => __DIR__ . '/../tests/UtilityEnginesTest.php',
     'KernelBootTest'       => __DIR__ . '/../tests/KernelBootTest.php',

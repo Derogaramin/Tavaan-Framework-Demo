@@ -1,0 +1,21 @@
+{
+    "id": "engine.pagination",
+    "name": "Pagination",
+    "persian_name": "صفحه‌بندی",
+    "contract": "EngineContract",
+    "number": 114,
+    "layer": 2,
+    "phase": 360,
+    "group": "orm",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.query-builder"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

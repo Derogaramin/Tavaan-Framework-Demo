@@ -1,0 +1,21 @@
+{
+    "id": "engine.database",
+    "name": "Database",
+    "persian_name": "پایگاه داده",
+    "contract": "EngineContract",
+    "number": 14,
+    "layer": 2,
+    "phase": 200,
+    "group": "persistence",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.config"
+    ],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

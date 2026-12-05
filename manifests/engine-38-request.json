@@ -1,0 +1,19 @@
+{
+    "id": "engine.request",
+    "name": "Request",
+    "persian_name": "درخواست",
+    "contract": "EngineContract",
+    "number": 38,
+    "layer": 2,
+    "phase": 500,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

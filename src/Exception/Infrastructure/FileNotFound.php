@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\File;
  *
  * کد یکتا: 2301 · شناسهٔ پیام: ERR_FILE_NOT_FOUND
  */
-final class FileNotFound extends FileException
+final class FileNotFound extends File
 {
     protected const CODE = 2301;
 

@@ -1,0 +1,21 @@
+{
+    "id": "engine.timestampable",
+    "name": "Timestampable",
+    "persian_name": "زمان‌سنج",
+    "contract": "EngineContract",
+    "number": 112,
+    "layer": 2,
+    "phase": 340,
+    "group": "orm",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.orm-core"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

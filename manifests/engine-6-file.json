@@ -1,0 +1,21 @@
+{
+    "id": "engine.file",
+    "name": "File",
+    "persian_name": "فایل",
+    "contract": "EngineContract",
+    "number": 6,
+    "layer": 1,
+    "phase": 50,
+    "group": "io",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.config"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

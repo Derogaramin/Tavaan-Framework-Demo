@@ -1,0 +1,21 @@
+{
+    "id": "engine.transaction",
+    "name": "Transaction",
+    "persian_name": "تراکنش",
+    "contract": "EngineContract",
+    "number": 17,
+    "layer": 2,
+    "phase": 230,
+    "group": "persistence",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.database"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

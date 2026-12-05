@@ -1,0 +1,22 @@
+{
+    "id": "engine.auth",
+    "name": "Auth",
+    "persian_name": "احراز هویت",
+    "contract": "EngineContract",
+    "number": 24,
+    "layer": 2,
+    "phase": 330,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.password",
+        "engine.session"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,21 @@
+{
+    "id": "engine.session.file-driver",
+    "name": "File Session Driver",
+    "persian_name": "راه‌انداز جلسهٔ فایلی",
+    "contract": "EngineContract",
+    "number": 32,
+    "layer": 2,
+    "phase": 410,
+    "group": "security",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.session"
+    ],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

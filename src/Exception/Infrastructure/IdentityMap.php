@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2207 · شناسهٔ پیام: ERR_DB_IDENTITY_MAP
  */
-final class IdentityMap extends DatabaseException
+final class IdentityMap extends Database
 {
     protected const CODE = 2207;
 

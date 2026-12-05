@@ -8,16 +8,23 @@
   "license": "CC-BY-SA-4.0-docs / MIT-code",
   "roadmap": {
     "total_steps": 12,
-    "completed_steps": [1, 2],
-    "current_step": 3,
-    "current_step_name": "IO — گام بعدی",
+    "completed_steps": [
+      1,
+      2,
+      3
+    ],
+    "current_step": 4,
+    "current_step_name": "Persistence و ORM — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
   "official_target": "https://github.com/TavaanOfficial",
   "docs_source": "https://github.com/Derogaramin/Tavaan-Docs",
   "demo_repo": "https://github.com/Derogaramin/Tavaan-Framework-Demo",
-  "adrs": ["ADR-001", "ADR-002"],
+  "adrs": [
+    "ADR-001",
+    "ADR-002"
+  ],
   "step1_dod": {
     "tavaan_exception": "done",
     "base_contracts": "done",
@@ -33,5 +40,11 @@
     "manifests_validated": "done (۱۲ مانیفست رسمی + هم‌خوانی کد/دیسک)",
     "kernel_boot": "done (توپولوژیک + بازگشت مهارشده)"
   },
-  "created": "2026-12-05"
+  "created": "2026-12-05",
+  "step3_dod": {
+    "io_engines": "done (12 موتور: File/Stream/Http/Process/Archive/Image/Upload/Cookie/Slug/URL/UUID/ULID)",
+    "request_response": "done (وابستگی کوکی)",
+    "security": "done (حفاظت PathTraversal و اعتبارسنجی Upload)",
+    "integration": "done (بوت توپولوژیک پشتهٔ ۳۱ موتور)"
+  }
 }

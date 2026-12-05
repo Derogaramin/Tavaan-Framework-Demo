@@ -1,0 +1,21 @@
+{
+    "id": "engine.template-helper",
+    "name": "Template Helper",
+    "persian_name": "کمکی قالب",
+    "contract": "EngineContract",
+    "number": 100,
+    "layer": 2,
+    "phase": 1150,
+    "group": "template",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.view"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,19 @@
+{
+    "id": "engine.collection",
+    "name": "Collection",
+    "persian_name": "مجموعه",
+    "contract": "EngineContract",
+    "number": 113,
+    "layer": 0,
+    "phase": 350,
+    "group": "orm",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

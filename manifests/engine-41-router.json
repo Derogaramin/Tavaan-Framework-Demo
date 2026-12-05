@@ -1,0 +1,21 @@
+{
+    "id": "engine.router",
+    "name": "Router",
+    "persian_name": "مسیریاب",
+    "contract": "EngineContract",
+    "number": 41,
+    "layer": 2,
+    "phase": 530,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.request"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

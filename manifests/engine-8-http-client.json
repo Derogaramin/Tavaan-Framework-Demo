@@ -1,0 +1,21 @@
+{
+    "id": "engine.http-client",
+    "name": "Http Client",
+    "persian_name": "کلاینت HTTP",
+    "contract": "EngineContract",
+    "number": 8,
+    "layer": 2,
+    "phase": 70,
+    "group": "io",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.stream"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2205 · شناسهٔ پیام: ERR_DB_SEEDER
  */
-final class Seeder extends DatabaseException
+final class Seeder extends Database
 {
     protected const CODE = 2205;
 

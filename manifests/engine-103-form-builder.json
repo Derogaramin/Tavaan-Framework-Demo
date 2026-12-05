@@ -1,0 +1,22 @@
+{
+    "id": "engine.form-builder",
+    "name": "Form Builder",
+    "persian_name": "سازندهٔ فرم",
+    "contract": "EngineContract",
+    "number": 103,
+    "layer": 2,
+    "phase": 565,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.view",
+        "engine.validator"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

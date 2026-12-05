@@ -39,8 +39,8 @@ final class Environment implements EnvironmentContract
         if ($this->state !== LifecycleContract::STATE_REGISTERED) {
             EngineBoot::raise('بوت بدون register مجاز نیست — boot before register', ['state' => $this->state]);
         }
-        // بارگذاری اولیه از متغیرهای واقعی محیط (اسنپ‌شات؛ تغییر خارجی بعدی اثر ندارد)
-        $this->vars = array_map('strval', $_ENV);
+        // بارگذاری متغیرهای واقعی محیط به‌عنوان پایه؛ مقادیر از پیش‌تنظیم‌شده (setMany) حفظ می‌شوند
+        $this->vars += array_map('strval', $_ENV);
         $this->state = LifecycleContract::STATE_BOOTED;
     }
 

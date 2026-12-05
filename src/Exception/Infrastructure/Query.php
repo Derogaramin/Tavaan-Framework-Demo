@@ -11,7 +11,7 @@ use Tavaan\Exception\Infrastructure\Database;
  *
  * کد یکتا: 2202 · شناسهٔ پیام: ERR_DB_QUERY
  */
-final class Query extends DatabaseException
+final class Query extends Database
 {
     protected const CODE = 2202;
 

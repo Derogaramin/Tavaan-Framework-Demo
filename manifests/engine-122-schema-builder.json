@@ -1,0 +1,21 @@
+{
+    "id": "engine.schema-builder",
+    "name": "Schema Builder",
+    "persian_name": "سازندهٔ طرح‌واره",
+    "contract": "EngineContract",
+    "number": 122,
+    "layer": 2,
+    "phase": 205,
+    "group": "persistence",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.database"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

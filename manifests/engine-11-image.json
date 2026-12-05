@@ -1,0 +1,21 @@
+{
+    "id": "engine.image",
+    "name": "Image",
+    "persian_name": "تصویر",
+    "contract": "EngineContract",
+    "number": 11,
+    "layer": 2,
+    "phase": 100,
+    "group": "io",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.file"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,21 @@
+{
+    "id": "engine.template-compiler",
+    "name": "Template Compiler",
+    "persian_name": "کامپایلر قالب",
+    "contract": "EngineContract",
+    "number": 99,
+    "layer": 2,
+    "phase": 1140,
+    "group": "template",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.file"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

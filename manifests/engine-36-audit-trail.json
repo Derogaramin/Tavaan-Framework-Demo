@@ -1,0 +1,22 @@
+{
+    "id": "engine.audit-trail",
+    "name": "Audit Trail",
+    "persian_name": "رد ممیزی",
+    "contract": "EngineContract",
+    "number": 36,
+    "layer": 2,
+    "phase": 480,
+    "group": "observability",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.logger",
+        "engine.audit"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,22 @@
+{
+    "id": "engine.middleware",
+    "name": "Middleware",
+    "persian_name": "میان‌افزار",
+    "contract": "EngineContract",
+    "number": 40,
+    "layer": 2,
+    "phase": 520,
+    "group": "presentation",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.request",
+        "engine.response"
+    ],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}
