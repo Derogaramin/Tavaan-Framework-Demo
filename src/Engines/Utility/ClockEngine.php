@@ -20,7 +20,12 @@ final class ClockEngine implements EngineContract
 
     private ?\DateTimeImmutable $frozenAt = null;
 
-    private \DateTimeZone $timezone = new \DateTimeZone('Asia/Tehran');
+    private \DateTimeZone $timezone;
+
+    public function __construct()
+    {
+        $this->timezone = new \DateTimeZone('Asia/Tehran');
+    }
 
     public function register(): void
     {
