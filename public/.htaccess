@@ -1,0 +1,10 @@
+# ریشهٔ وب — همهٔ درخواست‌ها به index.php هدایت می‌شوند (ساختار جدید.md، بخش ۱۰.۸).
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
+
+# امنیت: دسترسی مستقیم به فایل‌های پیکربندی
+<FilesMatch "\.(json|php)$">
+    Require all denied
+</FilesMatch>

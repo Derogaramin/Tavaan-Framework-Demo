@@ -25,11 +25,11 @@
 | **۶** | استخراج سرویس‌ها به `app/Services/<name>/` چندفایلی | ✅ کانونی (payment-gateway) | step4-8 |
 | **۷** | انتقال تم‌ها به `app/Themes/<name>/` با `resources/` | ⚠️ کانونی پایه (official، بدون resources/) | step4-8 |
 | **۸** | ساخت کیت‌ها در `app/Kits/<name>/` چندفایلی | ✅ کانونی (cms-kit) | step4-8 |
-| **۹** | تغییر نام `manifest.json` ریشه به `app.json` + `contracts_lock` | ⏳ در انتظار | — |
-| **۱۰** | پاکسازی `tests/` ریشه → فقط Integration/Acceptance + `StandaloneInitTest.php` | ⏳ در انتظار | — |
+| **۹** | تغییر نام `manifest.json` ریشه به `app.json` + `contracts_lock` | ✅ انجام شد (app.json + contracts.lock.json) | step9-10 |
+| **۱۰** | پاکسازی `tests/` ریشه → فقط Integration/Acceptance + `StandaloneInitTest.php` | ⚠️ جزئی (Integration/ + Acceptance/ + Fixtures/ + bootstrap.php افزوده؛ سوئیت‌های ریشه به‌عنوان integration نگه‌داری شدند) | step9-10 |
 | **۱۱** | افزودن Enforcement (بخش ۱۶: ۱۷ بررسی) به `bin/gate.php` | ✅ انجام شد (پویشگر انطباق واحدهای مهاجرت‌شده) | step11 |
 | **۱۲** | CLI سازنده: `tavaan make:engine\|plugin\|module\|service\|theme\|kit` | ✅ انجام شد (Scaffolder + make: دستورات) | step12 |
-| **۱۳** | مستندات: `CONTRACT-VERSIONING`، `MULTI-FILE-PRINCIPLE`، `STANDALONE-USAGE`، `ARCHITECTURE`، `*-AUTHORING` | ⏳ در انتظار | — |
+| **۱۳** | مستندات: `CONTRACT-VERSIONING`، `MULTI-FILE-PRINCIPLE`، `STANDALONE-USAGE`، `ARCHITECTURE`، `*-AUTHORING` | ✅ انجام شد (۵ سند) | step13 |
 
 ## دامنه و واقع‌بینی
 

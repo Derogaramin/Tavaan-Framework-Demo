@@ -1,0 +1,11 @@
+{
+  "kind": "app",
+  "name": "TavaanDemoApp",
+  "kit": "kit.cms-kit",
+  "profile": "full",
+  "contracts_lock": "contracts.lock.json",
+  "overrides": {
+    "theme": "theme.official",
+    "engines_disabled": []
+  }
+}
