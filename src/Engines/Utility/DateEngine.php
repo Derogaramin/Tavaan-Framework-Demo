@@ -7,6 +7,7 @@ namespace Tavaan\Engines\Utility;
 use Tavaan\Contracts\EngineContract;
 use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
+use Tavaan\Engines\Clock\ClockEngine;
 
 /**
  * موتور 55 — Date: تاریخ (group utility، phase 180).

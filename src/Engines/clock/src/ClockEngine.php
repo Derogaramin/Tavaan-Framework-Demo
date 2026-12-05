@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Engines\Utility;
+namespace Tavaan\Engines\Clock;
 
 use Tavaan\Contracts\EngineContract;
 use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
 
 /**
- * موتور 119 — Clock: ساعت (group utility، phase 185).
+ * موتور ۱۱۹ — Clock: ساعت (group utility، phase 185).
  *
  * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown.
- * مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
+ * زمان قابل‌کنترل برای تست (freeze/unfreeze). مهاجرت‌شده به ساختار چندفایلی.
  */
-final class ClockEngine implements EngineContract
+final class ClockEngine implements EngineContract, ClockOptionsContract
 {
     private string $state = LifecycleContract::STATE_NEW;
 

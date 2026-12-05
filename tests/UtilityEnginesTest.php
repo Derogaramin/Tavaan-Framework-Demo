@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Tavaan\Engines\Utility\ArrayEngine;
-use Tavaan\Engines\Utility\ClockEngine;
+use Tavaan\Engines\Clock\ClockEngine;
 use Tavaan\Engines\Utility\DateEngine;
 use Tavaan\Engines\Utility\JsonEngine;
 use Tavaan\Engines\Utility\MathEngine;
