@@ -45,6 +45,10 @@ $suites = [
     'OfficialThemeUnitTest' => __DIR__ . '/../app/Themes/official/tests/OfficialTest.php',
     'CmsKitUnitTest'       => __DIR__ . '/../app/Kits/cms-kit/tests/CmsKitTest.php',
     'UuidUnitTest'         => __DIR__ . '/../src/Engines/uuid/tests/UuidTest.php',
+    'ClockUnitTest'        => __DIR__ . '/../src/Engines/clock/tests/ClockEngineTest.php',
+    'ClockInitTest'        => __DIR__ . '/../src/Engines/clock/tests/InitTest.php',
+    'MathUnitTest'         => __DIR__ . '/../src/Engines/math/tests/MathEngineTest.php',
+    'MathInitTest'         => __DIR__ . '/../src/Engines/math/tests/InitTest.php',
 ];
 
 foreach ($suites as $suiteFile) {
