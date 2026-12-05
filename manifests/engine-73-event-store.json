@@ -1,0 +1,16 @@
+{
+    "id": "engine.event-store",
+    "name": "Event Store",
+    "persian_name": "ذخیرهٔ رویداد",
+    "contract": "EngineContract",
+    "number": 73,
+    "layer": 2,
+    "phase": 720,
+    "group": "event",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,16 @@
+{
+    "id": "engine.event-dispatcher",
+    "name": "Event Dispatcher",
+    "persian_name": "توزیع‌کنندهٔ رویداد",
+    "contract": "EngineContract",
+    "number": 72,
+    "layer": 2,
+    "phase": 710,
+    "group": "event",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": ["engine.event-bus", "engine.event-store"],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

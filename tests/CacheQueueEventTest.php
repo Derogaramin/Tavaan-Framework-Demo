@@ -262,4 +262,69 @@ return static function (TestRunner $t): void {
         $t->assertSame(1, count($o->pending()), 'فقط پیام‌های ارسال‌نشده باید pending باشند');
         $o->shutdown();
     });
+
+    // ۱۵) Event Store: append/all/since
+    $t->run('موتور Event Store append/all/since را رعایت می‌کند', function () use ($t): void {
+        $s = new \Tavaan\Engines\Event\EventStoreEngine();
+        $s->register();
+        $s->boot();
+        $s->append('user.created', ['user' => 'امیر']);
+        $s->append('user.login', ['user' => 'امیر']);
+        $t->assertSame(2, $s->count());
+        $all = $s->all();
+        $t->assertSame('user.created', $all[0]['type']);
+        $t->assertSame('user.login', $all[1]['type']);
+        $since = $s->since(1);
+        $t->assertSame(1, count($since), 'since(1) باید فقط رخدادهای بعد از seq 1 برگرداند');
+        $t->assertSame('user.login', $since[0]['type']);
+        $s->shutdown();
+    });
+
+    // ۱۶) Event Bus: ترتیب شنوندگان + idempotency (DoD #۴)
+    $t->run('Event Bus شنوندگان را با ترتیب و idempotency اجرا می‌کند', function () use ($t): void {
+        $bus = new \Tavaan\Engines\Event\EventBusEngine();
+        $bus->register();
+        $bus->boot();
+        $order = [];
+        $bus->listen('user.created', static function () use (&$order): void { $order[] = 'A'; });
+        $bus->listen('user.created', static function () use (&$order): void { $order[] = 'B'; });
+        $bus->listen('user.created', static function () use (&$order): void { $order[] = 'C'; });
+        $bus->dispatch(['id' => 1, 'type' => 'user.created', 'payload' => ['user' => 'امیر']]);
+        $t->assertSame(['A', 'B', 'C'], $order, 'شنوندگان باید به ترتیب ثبت اجرا شوند');
+        // idempotency: بازارسال همان شناسه نباید دوباره اجرا کند
+        $bus->dispatch(['id' => 1, 'type' => 'user.created', 'payload' => ['user' => 'امیر']]);
+        $t->assertSame(['A', 'B', 'C'], $order, 'بازارسال همان شناسه باید idempotent باشد');
+        // شناسهٔ متفاوت → اجرای دوباره
+        $bus->dispatch(['id' => 2, 'type' => 'user.created', 'payload' => ['user' => 'سارا']]);
+        $t->assertSame(['A', 'B', 'C', 'A', 'B', 'C'], $order);
+        $bus->shutdown();
+    });
+
+    // ۱۷) Dispatcher: ثبت در Store + انتشار در Bus
+    $t->run('Event Dispatcher رخداد را در Store ثبت و در Bus انتشار می‌دهد', function () use ($t): void {
+        $store = new \Tavaan\Engines\Event\EventStoreEngine();
+        $bus = new \Tavaan\Engines\Event\EventBusEngine();
+        $disp = new \Tavaan\Engines\Event\EventDispatcherEngine($bus, $store);
+        $store->register(); $store->boot();
+        $bus->register(); $bus->boot();
+        $disp->register(); $disp->boot();
+        $received = [];
+        $bus->listen('order.placed', static function (array $e) use (&$received): void {
+            $received[] = $e['payload']['order'];
+        });
+        $id = $disp->dispatch('order.placed', ['order' => 1001]);
+        $t->assertSame(1, $store->count(), 'رخداد باید در Store ثبت شود');
+        $t->assertSame([1001], $received, 'شنونده باید از طریق Bus فراخوانی شود');
+        $t->assertTrue($id >= 1);
+        $disp->shutdown(); $bus->shutdown(); $store->shutdown();
+    });
+
+    // ۱۸) بوت یکپارچهٔ پشته با موتورهای رویداد
+    $t->run('بوت یکپارچهٔ پشته با موتورهای رویداد سبز است', function () use ($t): void {
+        $stack = tavaanTestStack();
+        $boot = new \Tavaan\Kernel\Boot($stack);
+        $boot->boot();
+        $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . count($stack) . ' موتوری باید سالم باشد');
+        $boot->shutdown();
+    });
 };

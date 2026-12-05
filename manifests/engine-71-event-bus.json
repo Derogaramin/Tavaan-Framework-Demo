@@ -1,0 +1,16 @@
+{
+    "id": "engine.event-bus",
+    "name": "Event Bus",
+    "persian_name": "گذار رویداد",
+    "contract": "EngineContract",
+    "number": 71,
+    "layer": 2,
+    "phase": 700,
+    "group": "event",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

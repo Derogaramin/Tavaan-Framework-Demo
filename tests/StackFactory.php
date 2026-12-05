@@ -85,6 +85,20 @@ function tavaanTestStack(): array
         $engines['engine.outbox'] = new Tavaan\Engines\Queue\OutboxEngine();
     }
 
+    // موتورهای رویداد (گام ۸)
+    if (class_exists(Tavaan\Engines\Event\EventStoreEngine::class)) {
+        $engines['engine.event-store'] = new Tavaan\Engines\Event\EventStoreEngine();
+    }
+    if (class_exists(Tavaan\Engines\Event\EventBusEngine::class)) {
+        $engines['engine.event-bus'] = new Tavaan\Engines\Event\EventBusEngine();
+    }
+    if (class_exists(Tavaan\Engines\Event\EventDispatcherEngine::class)) {
+        $engines['engine.event-dispatcher'] = new Tavaan\Engines\Event\EventDispatcherEngine(
+            $engines['engine.event-bus'] ?? new Tavaan\Engines\Event\EventBusEngine(),
+            $engines['engine.event-store'] ?? new Tavaan\Engines\Event\EventStoreEngine(),
+        );
+    }
+
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
         $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();
