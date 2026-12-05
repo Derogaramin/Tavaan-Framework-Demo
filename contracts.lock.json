@@ -1,0 +1,14 @@
+{
+  "contracts": {
+    "Tavaan\\Core\\Contracts\\EngineContract": "2.0.0",
+    "Tavaan\\Core\\Contracts\\ModuleContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\PluginContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\ServiceContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\ThemeContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\KitContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\LifecycleContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\CoordinatorContract": "1.0.0",
+    "Tavaan\\Core\\Contracts\\Manifest": "1.0.0"
+  },
+  "updated_at": "2026-12-05"
+}

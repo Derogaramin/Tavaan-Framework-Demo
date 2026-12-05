@@ -16,7 +16,7 @@
 
 | گام | اقدام | وضعیت | کامیت |
 |---|---|---|---|
-| **۰** | `src/Core/` با شش قرارداد پایه + `contracts.lock.json` + `ContractResolver` + `ContractMismatchException` + `MissingDependencyException` (با BC shim) | ⏳ در حال انجام | — |
+| **۰** | `src/Core/` با شش قرارداد پایه + `contracts.lock.json` + `ContractResolver` + `ContractMismatchException` + `MissingDependencyException` (با BC shim) | ✅ انجام شد | step0 |
 | **۱** | بازآرایی موتورها به چندفایلی؛ انتقال به `src/Engines/<name>/`؛ تغییر نام `manifest.json`→`engine.json` هم‌محل | ⏳ در انتظار | — |
 | **۲** | انتقال قراردادهای اختصاصی به `contracts/` هر موتور؛ انتقال تست‌های اختصاصی به `tests/` هر موتور | ⏳ در انتظار | — |
 | **۳** | افزودن `init.php` پنج‌مرحله‌ای به هر موتور + `standalone.init` در `engine.json` | ⏳ در انتظار | — |

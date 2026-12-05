@@ -2,18 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Contracts\Kernel;
-
-use Tavaan\Contracts\EngineContract;
-
-/**
- * قرارداد موتور بارگذار خودکار (002-autoloader).
- *
- * بارگذاری خودکار کلاس‌ها بدون Composer؛ نگاشت PSR-4 بومی + نقشهٔ کلاس.
- * مرجع: tavaan/02-موتورها/01-هسته/002-autoloader/04-public-api.md
- */
-interface AutoloaderContract extends EngineContract
-{
-    /** سلامت موتور پس از بوت (شواهد سبز دروازهٔ CI). */
-    public function isHealthy(): bool;
+// BC shim (مهاجرت به src/Core): Tavaan\Contracts\Kernel\AutoloaderContract → Tavaan\Core\Contracts\Kernel\AutoloaderContract
+// ۱۵۲ فایل ارجاع‌دهنده بدون تغییر کار می‌کنند؛ این فایل فقط alias ثبت می‌کند.
+// نکته: بررسی وجود با autoload=false تا بازفراخوانیِ بازگشتیِ autoloader برای همان نام رخ ندهد.
+require_once __DIR__ . '/../../Core/Contracts/Kernel/AutoloaderContract.php';
+if (!interface_exists('Tavaan\Contracts\Kernel\AutoloaderContract', false) && !class_exists('Tavaan\Contracts\Kernel\AutoloaderContract', false)) {
+    class_alias('Tavaan\Core\Contracts\Kernel\AutoloaderContract', 'Tavaan\Contracts\Kernel\AutoloaderContract');
 }

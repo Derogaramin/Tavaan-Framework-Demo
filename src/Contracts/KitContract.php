@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Contracts;
-
-/**
- * قرارداد کیت (Kit) — نام معنایی Type01xx برای فیلد «contract» مانیفست.
- */
-interface KitContract extends Type0106LifecycleContract
-{
+// BC shim (مهاجرت به src/Core): Tavaan\Contracts\KitContract → Tavaan\Core\Contracts\KitContract
+// ۱۵۲ فایل ارجاع‌دهنده بدون تغییر کار می‌کنند؛ این فایل فقط alias ثبت می‌کند.
+// نکته: بررسی وجود با autoload=false تا بازفراخوانیِ بازگشتیِ autoloader برای همان نام رخ ندهد.
+require_once __DIR__ . '/../Core/Contracts/KitContract.php';
+if (!interface_exists('Tavaan\Contracts\KitContract', false) && !class_exists('Tavaan\Contracts\KitContract', false)) {
+    class_alias('Tavaan\Core\Contracts\KitContract', 'Tavaan\Contracts\KitContract');
 }

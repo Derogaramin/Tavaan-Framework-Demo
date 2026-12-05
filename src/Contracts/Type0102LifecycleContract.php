@@ -2,14 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Contracts;
-
-/**
- * قرارداد چرخهٔ عمر قالب نوع Type0102 (ماژول / Module).
- *
- * ترتیب قطعی register → boot → عملیات → shutdown طبق سند رسمی:
- * tavaan/01-اجزای-ششگانه (۰۱-موتور تا ۰۶-کیت) / 07-contracts.md
- */
-interface Type0102LifecycleContract extends LifecycleContract
-{
+// BC shim (مهاجرت به src/Core): Tavaan\Contracts\Type0102LifecycleContract → Tavaan\Core\Contracts\Type0102LifecycleContract
+// ۱۵۲ فایل ارجاع‌دهنده بدون تغییر کار می‌کنند؛ این فایل فقط alias ثبت می‌کند.
+// نکته: بررسی وجود با autoload=false تا بازفراخوانیِ بازگشتیِ autoloader برای همان نام رخ ندهد.
+require_once __DIR__ . '/../Core/Contracts/Type0102LifecycleContract.php';
+if (!interface_exists('Tavaan\Contracts\Type0102LifecycleContract', false) && !class_exists('Tavaan\Contracts\Type0102LifecycleContract', false)) {
+    class_alias('Tavaan\Core\Contracts\Type0102LifecycleContract', 'Tavaan\Contracts\Type0102LifecycleContract');
 }

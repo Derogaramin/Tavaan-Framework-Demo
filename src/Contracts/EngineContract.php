@@ -2,16 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Contracts;
-
-/**
- * قرارداد موتور (Engine) — جزء اجرایی مستقل، تک‌وظیفه و قابل‌ممیزی.
- *
- * هر موتور مانیفست خود را ارائه می‌دهد و چرخهٔ عمر قطعی دارد.
- * مرجع: README بخش «نمونه قرارداد و کد» + Type0101LifecycleContract.
- */
-interface EngineContract extends Type0101LifecycleContract
-{
-    /** مانیفست ماشین‌خوان موتور. */
-    public function manifest(): Manifest;
+// BC shim (مهاجرت به src/Core): Tavaan\Contracts\EngineContract → Tavaan\Core\Contracts\EngineContract
+// ۱۵۲ فایل ارجاع‌دهنده بدون تغییر کار می‌کنند؛ این فایل فقط alias ثبت می‌کند.
+// نکته: بررسی وجود با autoload=false تا بازفراخوانیِ بازگشتیِ autoloader برای همان نام رخ ندهد.
+require_once __DIR__ . '/../Core/Contracts/EngineContract.php';
+if (!interface_exists('Tavaan\Contracts\EngineContract', false) && !class_exists('Tavaan\Contracts\EngineContract', false)) {
+    class_alias('Tavaan\Core\Contracts\EngineContract', 'Tavaan\Contracts\EngineContract');
 }

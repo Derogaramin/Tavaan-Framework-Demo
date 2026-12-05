@@ -2,18 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Contracts;
-
-/**
- * قرارداد هماهنگ‌کننده (Coordinator) — هماهنگی اجزا در یک حوزهٔ مشخص.
- *
- * مرجع: tavaan/05-هماهنگ‌کننده‌ها (۷ هماهنگ‌کننده) + بخش 14-نقش‌ها.
- */
-interface CoordinatorContract
-{
-    /** مانیفست ماشین‌خوان هماهنگ‌کننده. */
-    public function manifest(): Manifest;
-
-    /** اجرای چرخهٔ هماهنگی؛ بدون silent failure (هر خطا = TavaanException). */
-    public function coordinate(): void;
+// BC shim (مهاجرت به src/Core): Tavaan\Contracts\CoordinatorContract → Tavaan\Core\Contracts\CoordinatorContract
+// ۱۵۲ فایل ارجاع‌دهنده بدون تغییر کار می‌کنند؛ این فایل فقط alias ثبت می‌کند.
+// نکته: بررسی وجود با autoload=false تا بازفراخوانیِ بازگشتیِ autoloader برای همان نام رخ ندهد.
+require_once __DIR__ . '/../Core/Contracts/CoordinatorContract.php';
+if (!interface_exists('Tavaan\Contracts\CoordinatorContract', false) && !class_exists('Tavaan\Contracts\CoordinatorContract', false)) {
+    class_alias('Tavaan\Core\Contracts\CoordinatorContract', 'Tavaan\Contracts\CoordinatorContract');
 }

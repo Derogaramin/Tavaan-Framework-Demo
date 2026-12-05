@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-use Tavaan\Contracts\CoordinatorContract;
-use Tavaan\Contracts\EngineContract;
-use Tavaan\Contracts\KitContract;
-use Tavaan\Contracts\LifecycleContract;
-use Tavaan\Contracts\Manifest;
-use Tavaan\Contracts\ModuleContract;
-use Tavaan\Contracts\PluginContract;
-use Tavaan\Contracts\ServiceContract;
-use Tavaan\Contracts\ThemeContract;
-use Tavaan\Contracts\Type0101LifecycleContract;
-use Tavaan\Contracts\Type0102LifecycleContract;
-use Tavaan\Contracts\Type0103LifecycleContract;
-use Tavaan\Contracts\Type0104LifecycleContract;
-use Tavaan\Contracts\Type0105LifecycleContract;
-use Tavaan\Contracts\Type0106LifecycleContract;
+use Tavaan\Core\Contracts\CoordinatorContract;
+use Tavaan\Core\Contracts\EngineContract;
+use Tavaan\Core\Contracts\KitContract;
+use Tavaan\Core\Contracts\LifecycleContract;
+use Tavaan\Core\Contracts\Manifest;
+use Tavaan\Core\Contracts\ModuleContract;
+use Tavaan\Core\Contracts\PluginContract;
+use Tavaan\Core\Contracts\ServiceContract;
+use Tavaan\Core\Contracts\ThemeContract;
+use Tavaan\Core\Contracts\Type0101LifecycleContract;
+use Tavaan\Core\Contracts\Type0102LifecycleContract;
+use Tavaan\Core\Contracts\Type0103LifecycleContract;
+use Tavaan\Core\Contracts\Type0104LifecycleContract;
+use Tavaan\Core\Contracts\Type0105LifecycleContract;
+use Tavaan\Core\Contracts\Type0106LifecycleContract;
 use Tavaan\Tests\TestRunner;
 
 /**

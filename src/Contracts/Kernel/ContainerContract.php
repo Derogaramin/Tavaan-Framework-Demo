@@ -2,18 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Contracts\Kernel;
-
-use Tavaan\Contracts\EngineContract;
-
-/**
- * قرارداد موتور ظرف تزریق وابستگی (005-container).
- *
- * اتصال/حل‌وفصل متقارن با singleton و خود-سیم‌کشی سازنده.
- * مرجع: tavaan/02-موتورها/01-هسته/005-container/04-public-api.md
- */
-interface ContainerContract extends EngineContract
-{
-    /** سلامت موتور پس از بوت (شواهد سبز دروازهٔ CI). */
-    public function isHealthy(): bool;
+// BC shim (مهاجرت به src/Core): Tavaan\Contracts\Kernel\ContainerContract → Tavaan\Core\Contracts\Kernel\ContainerContract
+// ۱۵۲ فایل ارجاع‌دهنده بدون تغییر کار می‌کنند؛ این فایل فقط alias ثبت می‌کند.
+// نکته: بررسی وجود با autoload=false تا بازفراخوانیِ بازگشتیِ autoloader برای همان نام رخ ندهد.
+require_once __DIR__ . '/../../Core/Contracts/Kernel/ContainerContract.php';
+if (!interface_exists('Tavaan\Contracts\Kernel\ContainerContract', false) && !class_exists('Tavaan\Contracts\Kernel\ContainerContract', false)) {
+    class_alias('Tavaan\Core\Contracts\Kernel\ContainerContract', 'Tavaan\Contracts\Kernel\ContainerContract');
 }
