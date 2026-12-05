@@ -66,6 +66,16 @@ return static function (TestRunner $t): void {
         $t->assertSame($a->id, $found->id);
     });
 
+    $t->run('Blog: به‌روزرسانی عنوان و حذف نوشته', function () use ($t): void {
+        $u = new Blog(clock: fn () => 5000.0);
+        $p = $u->createPost('اصلی', 'x');
+        $updated = $u->updatePostTitle($p->id, 'عنوان جدید');
+        $t->assertSame('عنوان-جدید', $updated->slug);
+        $t->assertTrue($u->useCase()->findBySlug('عنوان-جدید') !== null);
+        $u->deletePost($p->id);
+        $t->assertTrue($u->useCase()->findBySlug('عنوان-جدید') === null);
+    });
+
     $t->run('Blog: تغییرناپذیری BlogEntity و slug خالی', function () use ($t): void {
         $e = new BlogEntity(1, 'عنوان', 'عنوان', 'بدنه', 'خلاصه', BlogStatus::Draft, 'admin', 1.0, null, 1.0);
         $e2 = $e->withTitle('عنوان جدید', 2.0);

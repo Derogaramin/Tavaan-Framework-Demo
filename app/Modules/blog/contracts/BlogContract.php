@@ -19,4 +19,10 @@ interface BlogContract
 
     /** انتشار فوری یک نوشته (draft → published). */
     public function publishPost(int $id): BlogEntity;
+
+    /** حذف یک نوشته. */
+    public function deletePost(int $id): void;
+
+    /** به‌روزرسانی عنوان نوشته (slug نیز به‌روز می‌شود). */
+    public function updatePostTitle(int $id, string $title): BlogEntity;
 }

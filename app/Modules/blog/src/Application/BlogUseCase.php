@@ -63,6 +63,21 @@ final class BlogUseCase
         return $this->repository->save($post->withStatus(BlogStatus::Archived, $this->now()));
     }
 
+    /** حذف یک نوشته (وجود آن را پیش از حذف تأیید می‌کند). */
+    public function delete(int $id): void
+    {
+        $this->repository->find($id);
+        $this->repository->delete($id);
+    }
+
+    /** به‌روزرسانی عنوان نوشته (slug نیز از روی عنوان جدید بازسازی می‌شود). */
+    public function updateTitle(int $id, string $title): BlogEntity
+    {
+        $post = $this->repository->find($id);
+
+        return $this->repository->save($post->withTitle($title, $this->now()));
+    }
+
     public function find(int $id): BlogEntity
     {
         return $this->repository->find($id);

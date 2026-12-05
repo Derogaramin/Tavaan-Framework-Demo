@@ -77,4 +77,14 @@ final class Blog implements ModuleContract, BlogContract
     {
         return $this->useCase->publish($id);
     }
+
+    public function deletePost(int $id): void
+    {
+        $this->useCase->delete($id);
+    }
+
+    public function updatePostTitle(int $id, string $title): BlogEntity
+    {
+        return $this->useCase->updateTitle($id, $title);
+    }
 }
