@@ -25,7 +25,7 @@ function tavaanTestStack(): array
         $engines['engine.number'] = new Tavaan\Engines\Utility\NumberEngine();
         $engines['engine.json'] = new Tavaan\Engines\Utility\JsonEngine();
         $engines['engine.xml'] = new Tavaan\Engines\Utility\XmlEngine();
-        $engines['engine.math'] = new Tavaan\Engines\Utility\MathEngine();
+        $engines['engine.math'] = new Tavaan\Engines\Math\MathEngine();
         $clock = new Tavaan\Engines\Clock\ClockEngine();
         $engines['engine.clock'] = $clock;
         $engines['engine.date'] = new Tavaan\Engines\Utility\DateEngine();

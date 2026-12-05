@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Engines\Utility;
+namespace Tavaan\Engines\Math;
 
 use Tavaan\Contracts\EngineContract;
 use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
 
 /**
- * موتور 59 — Math: ریاضیات (group utility، phase 199).
+ * موتور ۵۹ — Math: ریاضیات (group utility، phase ۱۹۹).
  *
  * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown.
- * مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
+ * مهاجرت‌شده به ساختار چندفایلی.
  */
-final class MathEngine implements EngineContract
+final class MathEngine implements EngineContract, MathOptionsContract
 {
     private string $state = LifecycleContract::STATE_NEW;
 

@@ -6,7 +6,7 @@ use Tavaan\Engines\Utility\ArrayEngine;
 use Tavaan\Engines\Clock\ClockEngine;
 use Tavaan\Engines\Utility\DateEngine;
 use Tavaan\Engines\Utility\JsonEngine;
-use Tavaan\Engines\Utility\MathEngine;
+use Tavaan\Engines\Math\MathEngine;
 use Tavaan\Engines\Utility\NumberEngine;
 use Tavaan\Engines\Utility\StringEngine;
 use Tavaan\Exception\Infrastructure\Json as JsonError;
