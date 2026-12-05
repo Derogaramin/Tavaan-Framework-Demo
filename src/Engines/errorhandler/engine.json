@@ -1,0 +1,17 @@
+{
+  "kind": "engine",
+  "id": "engine.errorhandler",
+  "contract": "Tavaan\\Core\\Contracts\\Kernel\\ErrorhandlerContract",
+  "contract_version": "^1.0",
+  "custom_contracts": { "ErrorHandlerOptionsContract": "1.0.0" },
+  "standalone": { "init": "init.php" },
+  "layer": 0,
+  "phase": 0,
+  "number": 1,
+  "profile": ["shared", "full"],
+  "survival": "vital",
+  "depends_on": [],
+  "swappable": false,
+  "min_implementations": 1,
+  "version": "0.1.0"
+}

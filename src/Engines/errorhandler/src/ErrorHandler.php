@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Engines;
+namespace Tavaan\Engines\ErrorHandler;
 
-use Tavaan\Contracts\Kernel\ErrorhandlerContract;
-use Tavaan\Contracts\LifecycleContract;
-use Tavaan\Contracts\Manifest;
+use Tavaan\Core\Contracts\Kernel\ErrorhandlerContract;
+use Tavaan\Core\Contracts\LifecycleContract;
+use Tavaan\Core\Contracts\Manifest;
+use Tavaan\Engines\ErrorHandler\Enums\ErrorSeverity;
 use Tavaan\Exception\Engine\Boot as EngineBoot;
 use Tavaan\Exception\Engine\Shutdown as EngineShutdown;
 use Tavaan\Exception\Runtime\PhpError;
@@ -18,12 +19,18 @@ use Tavaan\Exception\TavaanException;
  * رفتار (طبق 05-behavior + قاعدهٔ «هیچ silent failure مجاز نیست»):
  * خطاهای خام PHP (warning/notice/error) به TavaanException ترجمه و پرتاب
  * می‌شوند؛ خطای خام هرگز به لایهٔ بالا نمی‌رسد.
+ *
+ * این نسخهٔ چندفایلیِ کانونی موتور است (مرجع ساختار جدید.md، بخش ۱۰.۲).
  */
 final class ErrorHandler implements ErrorhandlerContract
 {
     private string $state = LifecycleContract::STATE_NEW;
     private bool $installed = false;
     private ?TavaanException $lastException = null;
+
+    public function __construct(
+        private readonly ErrorHandlerOptions $options = new ErrorHandlerOptions(),
+    ) {}
 
     public function register(): void
     {
@@ -38,7 +45,7 @@ final class ErrorHandler implements ErrorhandlerContract
         if ($this->state !== LifecycleContract::STATE_REGISTERED) {
             EngineBoot::raise('بوت بدون register مجاز نیست — boot before register', ['state' => $this->state]);
         }
-        if (!$this->installed) {
+        if (!$this->installed && $this->options->convertErrors()) {
             set_error_handler($this->errorHandler(...));
             $this->installed = true;
         }
@@ -87,25 +94,15 @@ final class ErrorHandler implements ErrorhandlerContract
         return $this->lastException;
     }
 
-    /** تبدیل خطای خام PHP به استثنا نوع‌دار Tavaan (هرگز خاموش نیست). */
+    /** تبدیل خطای خام PHP به استثنای نوع‌دار Tavaan (هرگز خاموش نیست). */
     private function errorHandler(int $severity, string $message, string $file = '', int $line = 0): never
     {
+        $label = ErrorSeverity::fromInt($severity)->label();
         $translated = new PhpError(
-            sprintf('%s در %s:%d — %s', $this->severityName($severity), $file !== '' ? basename($file) : '?', $line, $message),
+            sprintf('%s در %s:%d — %s', $label, $file !== '' ? basename($file) : '?', $line, $message),
             ['severity' => $severity, 'file' => $file, 'line' => $line],
         );
         $this->lastException = $translated;
         throw $translated;
-    }
-
-    private function severityName(int $severity): string
-    {
-        return match (true) {
-            ($severity & \E_ERROR) !== 0      => 'خطا (error)',
-            ($severity & \E_WARNING) !== 0    => 'هشدار (warning)',
-            ($severity & \E_NOTICE) !== 0     => 'توجه (notice)',
-            ($severity & \E_DEPRECATED) !== 0 => 'منسوخ (deprecated)',
-            default                           => 'خطای ناشناخته',
-        };
     }
 }

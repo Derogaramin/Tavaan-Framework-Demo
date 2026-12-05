@@ -14,8 +14,8 @@ function tavaanTestStack(): array
     $engines = [];
 
     // هسته (گام ۲)
-    if (class_exists(Tavaan\Engines\ErrorHandler::class)) {
-        $engines['engine.errorhandler'] = new Tavaan\Engines\ErrorHandler();
+    if (class_exists(Tavaan\Engines\ErrorHandler\ErrorHandler::class)) {
+        $engines['engine.errorhandler'] = new Tavaan\Engines\ErrorHandler\ErrorHandler();
         $engines['engine.autoloader'] = new Tavaan\Engines\Autoloader();
         $engines['engine.environment'] = new Tavaan\Engines\Environment();
         $engines['engine.config'] = new Tavaan\Engines\Config();

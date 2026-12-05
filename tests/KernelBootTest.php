@@ -8,7 +8,7 @@ use Tavaan\Engines\Autoloader;
 use Tavaan\Engines\Config;
 use Tavaan\Engines\Container;
 use Tavaan\Engines\Environment;
-use Tavaan\Engines\ErrorHandler;
+use Tavaan\Engines\ErrorHandler\ErrorHandler;
 use Tavaan\Engines\Utility\ArrayEngine;
 use Tavaan\Engines\Utility\ClockEngine;
 use Tavaan\Engines\Utility\DateEngine;

@@ -7,7 +7,7 @@ use Tavaan\Engines\Autoloader;
 use Tavaan\Engines\Config;
 use Tavaan\Engines\Container;
 use Tavaan\Engines\Environment;
-use Tavaan\Engines\ErrorHandler;
+use Tavaan\Engines\ErrorHandler\ErrorHandler;
 use Tavaan\Exception\Autoloader\ClassNotFound;
 use Tavaan\Exception\Configuration\ConfigInvalid;
 use Tavaan\Exception\Configuration\ConfigNotFound;
