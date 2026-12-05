@@ -49,14 +49,26 @@ function tavaanTestStack(): array
         $engines['engine.cookie'] = new Tavaan\Engines\Io\CookieEngine();
     }
 
-    // حافظهٔ نهان (وابستگی session/rate-limit/metrics؛ کامل در گام ۸)
+    // حافظهٔ نهان + درایورها (گام ۸) — زنجیرهٔ Memory→File با fallback در StackFactory
     if (class_exists(Tavaan\Engines\CacheEngine::class)) {
-        $engines['engine.cache'] = new Tavaan\Engines\CacheEngine();
-    }
-
-    // درایورهای کش (گام ۸) — ثبت مستقل برای اعتبارسنجی مانیفست و تست مستقیم
-    if (class_exists(Tavaan\Engines\Cache\MemoryCacheDriverEngine::class)) {
-        $engines['engine.cache.memory'] = new Tavaan\Engines\Cache\MemoryCacheDriverEngine();
+        $cacheDrivers = [];
+        if (class_exists(Tavaan\Engines\Cache\MemoryCacheDriverEngine::class)) {
+            $mem = new Tavaan\Engines\Cache\MemoryCacheDriverEngine();
+            $engines['engine.cache.memory'] = $mem;
+            $cacheDrivers[] = $mem;
+        }
+        if (class_exists(Tavaan\Engines\Cache\FileCacheDriverEngine::class)) {
+            $fc = new Tavaan\Engines\Cache\FileCacheDriverEngine($engines['engine.file'] ?? null);
+            $engines['engine.cache.file'] = $fc;
+            $cacheDrivers[] = $fc;
+        }
+        if (class_exists(Tavaan\Engines\Cache\ApcuCacheDriverEngine::class)) {
+            $engines['engine.cache.apcu'] = new Tavaan\Engines\Cache\ApcuCacheDriverEngine();
+        }
+        if (class_exists(Tavaan\Engines\Cache\RedisCacheDriverEngine::class)) {
+            $engines['engine.cache.redis'] = new Tavaan\Engines\Cache\RedisCacheDriverEngine();
+        }
+        $engines['engine.cache'] = new Tavaan\Engines\CacheEngine(...$cacheDrivers);
     }
 
     // امنیت (گام ۵)

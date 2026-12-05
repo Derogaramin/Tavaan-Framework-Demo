@@ -1,0 +1,16 @@
+{
+    "id": "engine.cache.file",
+    "name": "File Cache Driver",
+    "persian_name": "درایور کش فایل",
+    "contract": "EngineContract",
+    "number": 63,
+    "layer": 1,
+    "phase": 610,
+    "group": "cache",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": ["engine.cache", "engine.file"],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

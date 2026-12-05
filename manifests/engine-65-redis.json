@@ -1,0 +1,16 @@
+{
+    "id": "engine.cache.redis",
+    "name": "Redis Cache Driver",
+    "persian_name": "درایور کش Redis",
+    "contract": "EngineContract",
+    "number": 65,
+    "layer": 2,
+    "phase": 630,
+    "group": "cache",
+    "profile": ["full"],
+    "survival": "non-vital",
+    "depends_on": ["engine.cache"],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,16 @@
+{
+    "id": "engine.cache.apcu",
+    "name": "APCu Cache Driver",
+    "persian_name": "درایور کش APCu",
+    "contract": "EngineContract",
+    "number": 64,
+    "layer": 1,
+    "phase": 620,
+    "group": "cache",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": ["engine.cache"],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -91,4 +91,61 @@ return static function (TestRunner $t): void {
         $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . count($stack) . ' موتوری باید سالم باشد');
         $boot->shutdown();
     });
+
+    // ۵) درایور کش فایل: رفت‌وبرگشت واقعی روی FileEngine
+    $t->run('درایور کش فایل set/get/has/delete/flush روی FileEngine را رعایت می‌کند', function () use ($t): void {
+        $file = new \Tavaan\Engines\Io\FileEngine();
+        $tmp = sys_get_temp_dir() . '/tavaan-cache-file-' . bin2hex(random_bytes(4));
+        $file->useRoot($tmp);
+        $file->register();
+        $file->boot();
+        $d = new \Tavaan\Engines\Cache\FileCacheDriverEngine($file);
+        $d->register();
+        $d->boot();
+        $d->set('user:1', ['name' => 'امیر'], 60);
+        $t->assertTrue($d->has('user:1'));
+        $got = $d->get('user:1');
+        $t->assertSame('امیر', $got['name'] ?? null);
+        $d->delete('user:1');
+        $t->assertFalse($d->has('user:1'));
+        $d->set('a', '1', 60);
+        $d->set('b', '2', 60);
+        $d->flush();
+        $t->assertFalse($d->has('a'));
+        $t->assertFalse($d->has('b'));
+        $d->shutdown();
+        $file->shutdown();
+        array_map('unlink', glob($tmp . '/cache/*') ?: []);
+        @rmdir($tmp . '/cache');
+        @rmdir($tmp);
+    });
+
+    // ۶) درایور کش APCu: در نبود backend با استثنای Cache شکست می‌خورد (graceful)
+    $t->run('درایور کش APCu در نبود backend با استثنای Cache شکست می‌خورد', function () use ($t): void {
+        $d = new \Tavaan\Engines\Cache\ApcuCacheDriverEngine();
+        $d->register();
+        $d->boot();
+        if (function_exists('apcu_enabled') && apcu_enabled()) {
+            $d->set('k', 'v', 60);
+            $t->assertSame('v', $d->get('k'));
+            $d->delete('k');
+            $t->assertFalse($d->has('k'));
+        } else {
+            $t->expectException(\Tavaan\Exception\Infrastructure\Cache::class, static function () use ($d): void {
+                $d->set('k', 'v', 60);
+            }, 'نبود APCu باید استثنای نوع‌دار Cache بدهد');
+        }
+        $d->shutdown();
+    });
+
+    // ۷) درایور کش Redis (full profile): نبود سرور → استثنای Cache
+    $t->run('درایور کش Redis در نبود سرور با استثنای Cache شکست می‌خورد', function () use ($t): void {
+        $d = new \Tavaan\Engines\Cache\RedisCacheDriverEngine('127.0.0.1', 16379);
+        $d->register();
+        $d->boot();
+        $t->expectException(\Tavaan\Exception\Infrastructure\Cache::class, static function () use ($d): void {
+            $d->set('k', 'v', 60);
+        }, 'نبود سرور Redis باید استثنای نوع‌دار Cache بدهد');
+        $d->shutdown();
+    });
 };
