@@ -10,6 +10,7 @@ declare(strict_types=1);
 require __DIR__ . '/../bootstrap.php';
 require __DIR__ . '/../tests/TestRunner.php';
 require __DIR__ . '/../tests/StackFactory.php';
+require __DIR__ . '/../tests/DemoSeeder.php';
 
 use Tavaan\Tests\TestRunner;
 
@@ -51,6 +52,7 @@ $suites = [
     'MathInitTest'         => __DIR__ . '/../src/Engines/math/tests/InitTest.php',
     'BlogCmsBridgeTest'    => __DIR__ . '/../app/Modules/blog/tests/BlogCmsBridgeTest.php',
     'CmsBlockAdapterTest'  => __DIR__ . '/../app/Themes/official/tests/CmsBlockAdapterTest.php',
+    'DemoSeedTest'         => __DIR__ . '/../tests/DemoSeedTest.php',
 ];
 
 foreach ($suites as $suiteFile) {
