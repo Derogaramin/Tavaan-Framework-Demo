@@ -104,9 +104,47 @@ php bin/test.php     # دروازهٔ تست — ALL GREEN = خروج ۰
 
 - **دروازهٔ تست گام ۸: ۱۰۹/۱۰۹ سبز (۸۳۴ سنجش)** — همهٔ ۴ DoD سبز (چنددرایوره+fallback، retry، Event Bus با ترتیب+idempotency).
 
+## گام ۹ — Persian-First — کامل شد
+
+| موتور | تحویل |
+|---|---|
+| ۷۷ Persian Date | تقویم جلالی (الگوریتم jdf) + کبیسهٔ ۳۳ساله + تبدیل دوطرفه |
+| ۷۸/۷۹ Persian Number/String | ارقام فارسی↔انگلیسی، قالب货币، آشکارسازی/جهت/نرمال‌سازی |
+| ۸۰ Persian Validation | کدملی (چک‌سام)، شبا (mod 97)، موبایل، کدپستی |
+| ۸۱/۸۲/۸۳ Persian Payment/SMS/Post | درایورهای ایرانی (زرین‌پال/سامان، کاوه‌نگار/فراپیامک، پست ایران) |
+| ۸۴ Persian Address | قالب‌بندی + اعتبارسنجی کدپستی |
+
+- **دروازهٔ تست گام ۹: ۱۱۸/۱۱۸ سبز (۸۷۶ سنجش).**
+
+## گام ۱۰ — Orchestration — کامل شد
+
+| مؤلفه | تحویل |
+|---|---|
+| ۴۵/۴۸/۴۹/۵۰/۵۱ Coordinators | معماری (قاعدهٔ لایه با تحمل ±۱)، سرویس، مانیفست (اعتبارسنجی کامل + چرخه)، منابع (سقف حافظه)، Runtime (تأیید بوت + حالت بقا) |
+| ۷۴/۷۵/۷۶ Server Port/Preload/CLI | پورت سرور توسعه، فهرست preload، خط فرمان |
+| ۱۲۳ Integration & Webhook | امضا/راستی‌آزمایی HMAC |
+
+- **تغییر بنیادین:** `Boot.boot` هماهنگ‌کننده‌ها را پس از بوت کامل همهٔ موتورها اجرا می‌کند (تعویق `coordinate`).
+- **دروازهٔ تست گام ۱۰: ۱۲۹/۱۲۹ سبز (۸۹۵ سنجش).**
+
+## گام ۱۱ — Testing و Code Quality — کامل شد
+
+| موتور | تحویل |
+|---|---|
+| ۸۵/۸۶/۸۷/۸۸ Test Runner/Assertion/Mock/Fixture | ابزار تست بومی بدون PHPUnit |
+| ۸۹/۹۰ Static Analyzer/Code Style | تحلیل eval/exit/var_dump/unserialize + سبک طول/tab |
+| ۹۱ Deprecation Guard | رد mysql_*/create_function/ereg/each |
+| ۹۲/۹۳/۹۴ Debug/Profiler/Event Emitter | ابزار توسعه (full-only) |
+| ۹۷/۹۸ Domain Event/Value Object | رخداد دامنه + شیء مقدار تغییرناپذیر |
+| ۱۲۴ Deployment & CI/CD | دروازهٔ استقرار با قدم‌های قابل‌اجرا |
+
+- **دروازهٔ تست گام ۱۱: ۱۴۳/۱۴۳ سبز (۹۲۹ سنجش).**
+
+**مجموع تا پایان گام ۱۱: ~۹۸ موتور + ۷ هماهنگ‌کننده، ۱۴۳ تست سبز (۹۲۹ سنجش)، ۱۰۶+ مانیفست رسمی.**
+
 ## گام بعدی (طبق نقشهٔ راه — ترتیب اجباری)
 
-گام ۹ — Persian-First: ۱۰ قدم اتمیک (سند `گام-09.md`)؛ سپس گام‌های ۱۰ تا ۱۲.
+گام ۱۲ — Ecosystem: انتشار Tavaan-Contracts/Runtime/SDK/Docs/Distribution، Tavaan-Store، ماژول‌های Blog/Shop، سرویس‌های CMS/E-Commerce/Media، تم‌های رسمی (سند `گام-12.md`).
 
 ---
 

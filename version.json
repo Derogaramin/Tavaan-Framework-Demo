@@ -16,10 +16,13 @@
       5,
       6,
       7,
-      8
+      8,
+      9,
+      10,
+      11
     ],
-    "current_step": 9,
-    "current_step_name": "Persian-First — گام بعدی",
+    "current_step": 12,
+    "current_step_name": "Ecosystem — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -81,5 +84,25 @@
     "queue_worker_retry": "done (retry با backoff نمایی ADR-020 ۰.۱/۰.۴/۱.۶ ثانیه + jitter ±۲۰٪ + dead-letter)",
     "event_bus_ordering_idempotency": "done (ترتیب ثبت شنوندگان + idempotency با شناسهٔ رخداد + ثبت پایدار در Event Store)",
     "integration": "done (بوت پشتهٔ کامل گام ۸ — ۱۰۹/۱۰۹ سبز، ۸۳۴ سنجش)"
+  },
+  "step9_dod": {
+    "persian_engines": "done (۸ موتور: Persian Date ۷۷ + Number ۷۸ + String ۷۹ + Validation ۸۰ + Payment ۸۱ + SMS ۸۲ + Post ۸۳ + Address ۸۴)",
+    "jalali_calendar": "done (الگوریتم jdf دقیق + کبیسهٔ ۳۳ساله + تبدیل دوطرفه)",
+    "native_validation": "done (کدملی چک‌سام، شبا mod 97، موبایل، کدپستی)",
+    "iranian_drivers": "done (پرداخت زرین‌پال/سامان، پیامک کاوه‌نگار/فراپیامک، پست ایران — انتزاع درایور ≥۲ پیاده‌سازی)",
+    "integration": "done (بوت پشتهٔ کامل گام ۹ — ۱۱۸/۱۱۸ سبز، ۸۷۶ سنجش)"
+  },
+  "step10_dod": {
+    "orchestration_engines": "done (هماهنگ‌کننده‌های ۴۵ معماری/۴۸ سرویس/۴۹ مانیفست/۵۰ منابع/۵۱ Runtime + Server Port ۷۴ + Preload ۷۵ + CLI ۷۶ + Webhook ۱۲۳)",
+    "manifest_coordinator": "done (اعتبارسنجی کامل Check::validate + تشخیص چرخه در بوت)",
+    "runtime_coordinator": "done (تأیید بوت همهٔ موتورها + vitalEngines برای حالت بقا + تعویق coordinate در Boot)",
+    "integration": "done (بوت پشتهٔ کامل گام ۱۰ — ۱۲۹/۱۲۹ سبز، ۸۹۵ سنجش)"
+  },
+  "step11_dod": {
+    "testing_quality_engines": "done (۱۳ موتور: Test Runner ۸۵/Assertion ۸۶/Mock ۸۷/Fixture ۸۸/Static Analyzer ۸۹/Code Style ۹۰/Deprecation Guard ۹۱/Debug ۹۲/Profiler ۹۳/Event Emitter ۹۴/Domain Event ۹۷/Value Object ۹۸/Deployment ۱۲۴)",
+    "test_runner_without_phpunit": "done (TestRunnerEngine بومی با run/assertSame/assertTrue/report)",
+    "static_analyzer_code_style_ci": "done (تحلیل eval/exit/var_dump/unserialize + سبک طول/tab/فاصلهٔ پایانی)",
+    "deprecation_guard": "done (رد mysql_*/create_function/ereg/each و موارد مشابه)",
+    "integration": "done (بوت پشتهٔ کامل گام ۱۱ — ۱۴۳/۱۴۳ سبز، ۹۲۹ سنجش)"
   }
 }
