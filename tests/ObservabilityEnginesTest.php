@@ -63,7 +63,8 @@ return static function (TestRunner $t): void {
         $tr->boot();
         $root = $tr->startSpan('request');
         $child = $tr->startSpan('db.query', $root);
-        usleep(3000);
+        // ۲۰ms — روی ویندوز دقت تایمر ~۱۵ms است؛ ۳ms در لبه می‌افتاد. ۲۰ms تضمین‌شده.
+        usleep(20000);
         $childMs = $tr->endSpan($child);
         $rootMs = $tr->endSpan($root);
 
@@ -71,7 +72,7 @@ return static function (TestRunner $t): void {
         $t->assertSame(2, count($spans));
         $t->assertSame('request', $spans[0]['name']);
         $t->assertSame('db.query', $spans[1]['name']);
-        $t->assertTrue($childMs >= 2, 'span فرزند باید مدت ≥ ۳ms تقریبی داشته باشد');
+        $t->assertTrue($childMs >= 5, 'span فرزند باید مدت ≥ ۵ms تقریبی داشته باشد');
         $t->expectException(\Tavaan\Exception\Infrastructure\Process::class, static function () use ($tr, $root): void {
             $tr->endSpan($root);
         }, 'پایان‌دادن دوباره باید رد شود');
