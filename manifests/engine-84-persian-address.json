@@ -1,0 +1,16 @@
+{
+    "id": "engine.persian-address",
+    "name": "Persian Address",
+    "persian_name": "آدرس فارسی",
+    "contract": "EngineContract",
+    "number": 84,
+    "layer": 1,
+    "phase": 870,
+    "group": "persian-first",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": ["engine.persian-validation"],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

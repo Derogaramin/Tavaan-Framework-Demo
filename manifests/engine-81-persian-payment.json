@@ -1,0 +1,16 @@
+{
+    "id": "engine.persian-payment",
+    "name": "Persian Payment",
+    "persian_name": "پرداخت فارسی",
+    "contract": "EngineContract",
+    "number": 81,
+    "layer": 2,
+    "phase": 840,
+    "group": "persian-first",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -30,6 +30,7 @@ $suites = [
     'UtilityEnginesTest'   => __DIR__ . '/../tests/UtilityEnginesTest.php',
     'KernelBootTest'       => __DIR__ . '/../tests/KernelBootTest.php',
     'CacheQueueEventTest'  => __DIR__ . '/../tests/CacheQueueEventTest.php',
+    'PersianEnginesTest'   => __DIR__ . '/../tests/PersianEnginesTest.php',
 ];
 
 foreach ($suites as $suiteFile) {

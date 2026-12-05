@@ -1,0 +1,16 @@
+{
+    "id": "engine.persian-validation",
+    "name": "Persian Validation",
+    "persian_name": "اعتبارسنجی فارسی",
+    "contract": "EngineContract",
+    "number": 80,
+    "layer": 1,
+    "phase": 830,
+    "group": "persian-first",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -1,0 +1,16 @@
+{
+    "id": "engine.persian-string",
+    "name": "Persian String",
+    "persian_name": "رشتهٔ فارسی",
+    "contract": "EngineContract",
+    "number": 79,
+    "layer": 0,
+    "phase": 820,
+    "group": "persian-first",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

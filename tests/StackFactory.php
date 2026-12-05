@@ -99,6 +99,34 @@ function tavaanTestStack(): array
         );
     }
 
+    // موتورهای فارسی‌محور (گام ۹)
+    if (class_exists(Tavaan\Engines\Persian\PersianNumberEngine::class)) {
+        $engines['engine.persian-number'] = new Tavaan\Engines\Persian\PersianNumberEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianStringEngine::class)) {
+        $engines['engine.persian-string'] = new Tavaan\Engines\Persian\PersianStringEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianDateEngine::class)) {
+        $engines['engine.persian-date'] = new Tavaan\Engines\Persian\PersianDateEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianValidationEngine::class)) {
+        $engines['engine.persian-validation'] = new Tavaan\Engines\Persian\PersianValidationEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianPaymentEngine::class)) {
+        $engines['engine.persian-payment'] = new Tavaan\Engines\Persian\PersianPaymentEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianSmsEngine::class)) {
+        $engines['engine.persian-sms'] = new Tavaan\Engines\Persian\PersianSmsEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianPostEngine::class)) {
+        $engines['engine.persian-post'] = new Tavaan\Engines\Persian\PersianPostEngine();
+    }
+    if (class_exists(Tavaan\Engines\Persian\PersianAddressEngine::class)) {
+        $engines['engine.persian-address'] = new Tavaan\Engines\Persian\PersianAddressEngine(
+            $engines['engine.persian-validation'] ?? null,
+        );
+    }
+
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
         $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();

@@ -1,0 +1,16 @@
+{
+    "id": "engine.persian-number",
+    "name": "Persian Number",
+    "persian_name": "اعداد فارسی",
+    "contract": "EngineContract",
+    "number": 78,
+    "layer": 0,
+    "phase": 810,
+    "group": "persian-first",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}
