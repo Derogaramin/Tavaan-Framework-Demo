@@ -35,8 +35,8 @@ return static function (TestRunner $t): void {
     $t->run('وضعیت نقشهٔ راه در version.json ثبت شده است', function () use ($t, $path): void {
         $data = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         $t->assertSame(12, $data['roadmap']['total_steps'] ?? 0, 'نقشهٔ راه باید ۱۲ گام باشد');
-        $t->assertSame([1, 2, 3, 4], $data['roadmap']['completed_steps'] ?? [], 'گام‌های ۱ تا ۴ باید تکمیل‌شده ثبت شده باشند');
-        $t->assertSame(5, $data['roadmap']['current_step'] ?? 0, 'گام جاری باید ۵ (Security) باشد');
+        $t->assertSame([1, 2, 3, 4, 5, 6], $data['roadmap']['completed_steps'] ?? [], 'گام‌های ۱ تا ۶ باید تکمیل‌شده ثبت شده باشند');
+        $t->assertSame(7, $data['roadmap']['current_step'] ?? 0, 'گام جاری باید ۷ (Presentation) باشد');
         $t->assertSame(166, $data['roadmap']['total_atomic_steps'] ?? 0, 'مجموع قدم‌های اتمیک باید ۱۶۶ باشد');
     });
 

@@ -104,8 +104,13 @@ final class Boot
         foreach ($this->resolveOrder() as $id) {
             $engine = $this->engines[$id];
             try {
-                $engine->register();
-                $engine->boot();
+                if ($engine instanceof \Tavaan\Contracts\CoordinatorContract) {
+                    // هماهنگ‌کننده: چرخهٔ هماهنگی به‌جای register/boot
+                    $engine->coordinate();
+                } else {
+                    $engine->register();
+                    $engine->boot();
+                }
             } catch (\Throwable $e) {
                 // بازگشت مهارشده: خاموشی موتورهای بوت‌شده به ترتیب معکوس
                 $this->shutdown();
@@ -124,8 +129,8 @@ final class Boot
     public function shutdown(): void
     {
         foreach (array_reverse($this->bootedOrder) as $engine) {
-            if ($engine->state() !== LifecycleContract::STATE_BOOTED) {
-                continue; // موتورِ بوت‌نشده خاموشی نمی‌گیرد (ایدیومپوتنت)
+            if (!$engine instanceof EngineContract || $engine->state() !== LifecycleContract::STATE_BOOTED) {
+                continue; // هماهنگ‌کننده خاموشی Engine ندارد؛ موتور بوت‌نشده هم رد می‌شود (ایدیومپوتنت)
             }
             $engine->shutdown();
         }
@@ -140,8 +145,10 @@ final class Boot
             return false;
         }
         foreach ($this->engines as $engine) {
-            $healthy = method_exists($engine, 'isHealthy') ? $engine->isHealthy() : true;
-            if (!$healthy || $engine->state() !== 'booted') {
+            if ($engine instanceof \Tavaan\Contracts\CoordinatorContract) {
+                continue; // سلامت هماهنگ‌کننده = اجرای موفق coordinate در بوت
+            }
+            if (!$engine->isHealthy() || $engine->state() !== 'booted') {
                 return false;
             }
         }

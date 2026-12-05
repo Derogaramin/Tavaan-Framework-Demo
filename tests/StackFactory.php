@@ -60,18 +60,23 @@ function tavaanTestStack(): array
         $engines['engine.hashing'] = new Tavaan\Engines\Security\HashingEngine();
         $engines['engine.password'] = new Tavaan\Engines\Security\PasswordEngine();
         $engines['engine.secret'] = new Tavaan\Engines\Security\SecretEngine();
-        $engines['engine.session'] = new Tavaan\Engines\Security\SessionEngine();
+        $session = new Tavaan\Engines\Security\SessionEngine();
+        $engines['engine.session'] = $session;
         $engines['engine.session.file-driver'] = new Tavaan\Engines\Security\FileSessionDriverEngine(
-            $engines['engine.session'],
+            $session,
             $engines['engine.file'] ?? null,
         );
-        $engines['engine.csrf'] = new Tavaan\Engines\Security\CsrfEngine();
-        $engines['engine.auth'] = new Tavaan\Engines\Security\AuthEngine();
-        $engines['engine.rbac'] = new Tavaan\Engines\Security\RbacEngine();
-        $engines['engine.rate-limit'] = new Tavaan\Engines\Security\RateLimitEngine();
-        $engines['engine.captcha'] = new Tavaan\Engines\Security\CaptchaEngine();
+        $engines['engine.csrf'] = new Tavaan\Engines\Security\CsrfEngine($session);
+        $auth = new Tavaan\Engines\Security\AuthEngine(
+            $engines['engine.password'],
+            $session,
+        );
+        $engines['engine.auth'] = $auth;
+        $engines['engine.rbac'] = new Tavaan\Engines\Security\RbacEngine($auth);
+        $engines['engine.rate-limit'] = new Tavaan\Engines\Security\RateLimitEngine($engines['engine.cache']);
+        $engines['engine.captcha'] = new Tavaan\Engines\Security\CaptchaEngine($engines['engine.hashing']);
         $engines['engine.honeypot'] = new Tavaan\Engines\Security\HoneypotEngine();
-        $engines['engine.audit'] = new Tavaan\Engines\Security\AuditEngine();
+        $engines['engine.audit'] = new Tavaan\Engines\Security\AuditEngine(null);
         $engines['engine.security-monitor'] = new Tavaan\Engines\Security\SecurityMonitorEngine();
     }
     if (class_exists(Tavaan\Coordination\RoleLevelCoordinator::class)) {

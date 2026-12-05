@@ -78,9 +78,18 @@ Tavaan-Framework/
 php bin/test.php     # دروازهٔ تست — ALL GREEN = خروج ۰
 ```
 
+## گام‌های ۳ تا ۶ — کامل شد
+
+| گام | موتورها | شواهد |
+|---|---|---|
+| ۳ — IO | File امن (PathTraversal)، Stream، Http Client، Process، Archive، Image، Upload، Cookie، Slug، URL، UUID، ULID (+ Request/Response به‌عنوان وابستگی کوکی) | ۵۷/۵۷ سبز |
+| ۴ — Persistence/ORM | Database (SQLite واقعی)، Query Builder، Schema Builder، Transaction، Migration، Repository، Seeder، Connection Pool + OrmCore، Hydrator، IdentityMap، UnitOfWork، RelationshipManager، LazyProxy، SoftDelete، Timestampable، Collection، Pagination، DTO، EntityFactory | ۶۸/۶۸ سبز |
+| ۵ — Security | Encryption (AES-256-GCM)، Hashing، Password، Secret، Session + File Driver، CSRF، Auth، RBAC، Rate Limit، Captcha، Honeypot، Audit، Security Monitor + Cache (وابستگی؛ تکمیل در گام ۸) + هماهنگ‌کنندهٔ Role-Level | دروازهٔ CI امنیتی سبز |
+| ۶ — Observability | Logger، Metrics، Tracer، Audit Trail (زنجیرهٔ هش ضد دستکاری) | ۸۳/۸۳ سبز |
+
 ## گام بعدی (طبق نقشهٔ راه — ترتیب اجباری)
 
-گام ۳ — IO: ۱۲ قدم اتمیک (سند `گام-03.md`) بر پایهٔ هستهٔ همین گام.
+گام ۷ — Presentation و Validation: ۱۶ قدم اتمیک (سند `گام-07.md`).
 
 ---
 

@@ -12,10 +12,12 @@
       1,
       2,
       3,
-      4
+      4,
+      5,
+      6
     ],
-    "current_step": 5,
-    "current_step_name": "Security — گام بعدی",
+    "current_step": 7,
+    "current_step_name": "Presentation و Validation — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -53,5 +55,16 @@
     "orm_engines": "done (12 موتور: OrmCore/Hydrator/IdentityMap/UnitOfWork/RelationshipManager/LazyProxy/SoftDelete/Timestampable/Collection/Pagination/DTO/EntityFactory)",
     "real_sqlite": "done (PDO pdo_sqlite واقعی با تراکنش و بازگردانی)",
     "integration": "done (بوت پشتهٔ ۴۶ موتوری سبز)"
+  },
+  "step5_dod": {
+    "security_engines": "done (14 موتور: Encryption/Hashing/Password/Secret/Session+FileDriver/CSRF/Auth/RBAC/RateLimit/Captcha/Honeypot/Audit/SecurityMonitor)",
+    "cache_dependency": "done (حداقلی — تکمیل در گام ۸)",
+    "coordinator": "done (RoleLevel با CoordinatorContract)",
+    "security_ci_gate": "done (بوت پشتهٔ کامل + اعتبارسنجی ۱۶ مانیفست امنیتی)"
+  },
+  "step6_dod": {
+    "observability_engines": "done (Logger/Metrics/Tracer/AuditTrail زنجیره‌شده)",
+    "tamper_evident": "done (کشف دستکاری زنجیرهٔ هش)",
+    "integration": "done"
   }
 }
