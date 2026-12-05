@@ -10,7 +10,7 @@ use Tavaan\Engines\AbstractEngine;
 use Tavaan\Engines\Cache\MemoryCacheDriverEngine;
 
 /**
- * موتور ۶۱ — Cache: نمایهٔ کش با زنجیرهٔ درایور و fallback (phase 240).
+ * موتور ۶۲ — Cache: نمایهٔ کش با زنجیرهٔ درایور و fallback (phase 240).
  *
  * درایورها به‌ترتیب اولویت خوانده می‌شوند؛ شکست درایور اول → fallback به بعدی.
  * نوشتن write-through به همهٔ درایورها (best-effort) تا fallback در خواندن همگرا بماند.

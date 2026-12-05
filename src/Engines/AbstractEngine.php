@@ -69,5 +69,14 @@ abstract class AbstractEngine implements EngineContract
     {
     }
 
+    /**
+     * شناسهٔ DOC یکتای مستندات (DOC-ENG-NNN) — از عدد مانیفست رسمی.
+     * پلِ ردیابی میان id موتور و شناسهٔ مستندات Tavaan.
+     */
+    public function docId(): string
+    {
+        return \Tavaan\Manifest\DocId::forEngineId($this->manifest()->id);
+    }
+
     abstract public function manifest(): Manifest;
 }

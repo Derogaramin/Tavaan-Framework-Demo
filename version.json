@@ -111,8 +111,28 @@
     "tavaan_store": "done (Store + ماژول‌های Blog/Shop + تم رسمی OfficialTheme)",
     "localization_translation_native": "done (Localization ۹۵ + Translation ۹۶ بومی)",
     "integration_webhook_deployment": "done (Webhook ۱۲۳ HMAC + Deployment ۱۲۴ دروازهٔ استقرار)",
-    "ci_gate_native": "done (StaticAnalyzer=0 + DeprecationGuard=0 روی ۲۳۶ فایل src)",
+    "ci_gate_native": "done (StaticAnalyzer=0 + DeprecationGuard=0 روی ۲۴۴ فایل src)",
     "docs": "done (docs/INSTALL + USAGE + REPORT + CHANGELOG + composer.json)",
-    "integration": "done (بوت پشتهٔ کامل اکوسیستم — ۱۵۳/۱۵۳ سبز، ۹۵۷ سنجش)"
+    "integration": "done (بوت پشتهٔ کامل اکوسیستم — ۱۵۹/۱۵۹ سبز، ۹۹۸ سنجش)"
+  },
+  "catalog": {
+    "engines": 124,
+    "coordinators": 7,
+    "services": 3,
+    "type_templates": 6,
+    "manifests": 124,
+    "doc_ids": true,
+    "coverage": "124/124 (DOC-ENG-001..124)"
+  },
+  "alignment_dod": {
+    "xml_engine_61": "done (src/Engines/Utility/XmlEngine.php + manifests/engine-61-xml.json)",
+    "cache_renumber_62": "done (manifests/engine-62-cache.json، رفع تصادم با XML)",
+    "doc_id_registry": "done (src/Manifest/DocId.php + AbstractEngine::docId())",
+    "three_services": "done (src/Services/CmsService + EcommerceService + MediaLibraryService)",
+    "six_type_samples": "done (Engine/Module/Plugin/Service/Theme/Kit همگی نمونه)",
+    "docs_sections_aligned": "done (ROLES + RISK-ANALYSIS + APP-MATRIX + APPENDICES + SKILLS + CONTRIBUTING + LICENSES)",
+    "license_clarification": "done (تفکیک CC-BY-SA-docs/MIT-code در LICENSES.md)",
+    "comparison_report": "done (docs/COMPARISON-MY-REPORT.md)",
+    "integration": "done (tests/AlignmentTest.php — پوشش کامل کاتالوگ ۱..۱۲۴)"
   }
 }
