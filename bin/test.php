@@ -49,6 +49,8 @@ $suites = [
     'ClockInitTest'        => __DIR__ . '/../src/Engines/clock/tests/InitTest.php',
     'MathUnitTest'         => __DIR__ . '/../src/Engines/math/tests/MathEngineTest.php',
     'MathInitTest'         => __DIR__ . '/../src/Engines/math/tests/InitTest.php',
+    'BlogCmsBridgeTest'    => __DIR__ . '/../app/Modules/blog/tests/BlogCmsBridgeTest.php',
+    'CmsBlockAdapterTest'  => __DIR__ . '/../app/Themes/official/tests/CmsBlockAdapterTest.php',
 ];
 
 foreach ($suites as $suiteFile) {
