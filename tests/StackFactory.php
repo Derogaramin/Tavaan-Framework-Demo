@@ -54,6 +54,11 @@ function tavaanTestStack(): array
         $engines['engine.cache'] = new Tavaan\Engines\CacheEngine();
     }
 
+    // درایورهای کش (گام ۸) — ثبت مستقل برای اعتبارسنجی مانیفست و تست مستقیم
+    if (class_exists(Tavaan\Engines\Cache\MemoryCacheDriverEngine::class)) {
+        $engines['engine.cache.memory'] = new Tavaan\Engines\Cache\MemoryCacheDriverEngine();
+    }
+
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
         $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();

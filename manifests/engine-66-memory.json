@@ -1,0 +1,21 @@
+{
+    "id": "engine.cache.memory",
+    "name": "Memory Cache Driver",
+    "persian_name": "درایور کش حافظه",
+    "contract": "EngineContract",
+    "number": 66,
+    "layer": 1,
+    "phase": 640,
+    "group": "cache",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "vital",
+    "depends_on": [
+        "engine.cache"
+    ],
+    "swappable": true,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

@@ -4,54 +4,91 @@ declare(strict_types=1);
 
 namespace Tavaan\Engines;
 
+use Tavaan\Contracts\CacheDriverContract;
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
+use Tavaan\Engines\Cache\MemoryCacheDriverEngine;
 
 /**
- * موتور ۶۱ — Cache: حافظهٔ نهان درون‌حافظه‌ای با TTL (phase 240).
+ * موتور ۶۱ — Cache: نمایهٔ کش با زنجیرهٔ درایور و fallback (phase 240).
  *
- * نسخهٔ حداقلی برای وابستگی‌های session/rate-limit/metrics؛ تکمیل در گام ۸.
+ * درایورها به‌ترتیب اولویت خوانده می‌شوند؛ شکست درایور اول → fallback به بعدی.
+ * نوشتن write-through به همهٔ درایورها (best-effort) تا fallback در خواندن همگرا بماند.
+ * پیش‌فرض (بدون درایور): درایور حافظه (Memory). تکمیل درایورها در گام ۸.
  * swappable = true (طبق مانیفست رسمی).
  */
 final class CacheEngine extends AbstractEngine
 {
-    /** @var array<string, array{value:mixed, expires:int}> */
-    private array $items = [];
+    /** نشانگر غیبت برای تمایز null ذخیره‌شده از missing. */
+    public const MISS = "\x00tavaan-cache-miss\x00";
+
     private int $hits = 0;
     private int $misses = 0;
 
+    /** @var list<CacheDriverContract> به‌ترتیب اولویت */
+    private readonly array $drivers;
+
+    public function __construct(CacheDriverContract ...$drivers)
+    {
+        $this->drivers = $drivers === [] ? [new MemoryCacheDriverEngine()] : $drivers;
+    }
+
     public function set(string $key, mixed $value, int $ttlSeconds = 300): void
     {
-        $this->items[$key] = ['value' => $value, 'expires' => time() + $ttlSeconds];
+        foreach ($this->drivers as $driver) {
+            try {
+                $driver->set($key, $value, $ttlSeconds);
+            } catch (\Throwable) {
+                // write-through best-effort: شکست یک درایور نوشتن بقیه را متوقف نمی‌کند
+            }
+        }
     }
 
     public function get(string $key, mixed $default = null): mixed
     {
-        $item = $this->items[$key] ?? null;
-        if ($item === null || $item['expires'] < time()) {
-            $this->misses++;
-            unset($this->items[$key]);
+        foreach ($this->drivers as $driver) {
+            try {
+                if ($driver->has($key)) {
+                    $this->hits++;
 
-            return $default;
+                    return $driver->get($key);
+                }
+            } catch (\Throwable) {
+                // fallback به درایور بعدی
+            }
         }
-        $this->hits++;
+        $this->misses++;
 
-        return $item['value'];
+        return $default;
     }
 
     public function has(string $key): bool
     {
-        return $this->get($key, \Tavaan\Engines\CacheEngine::MISS) !== self::MISS;
+        return $this->get($key, self::MISS) !== self::MISS;
     }
 
     public function delete(string $key): void
     {
-        unset($this->items[$key]);
+        foreach ($this->drivers as $driver) {
+            try {
+                $driver->delete($key);
+            } catch (\Throwable) {
+                // best-effort
+            }
+        }
     }
 
     public function flush(): void
     {
-        $this->items = [];
+        foreach ($this->drivers as $driver) {
+            try {
+                $driver->flush();
+            } catch (\Throwable) {
+                // best-effort
+            }
+        }
+        $this->hits = 0;
+        $this->misses = 0;
     }
 
     /** @return array{hits:int, misses:int} */
@@ -59,8 +96,6 @@ final class CacheEngine extends AbstractEngine
     {
         return ['hits' => $this->hits, 'misses' => $this->misses];
     }
-
-    public const MISS = "\x00tavaan-cache-miss\x00";
 
     public function manifest(): Manifest
     {
