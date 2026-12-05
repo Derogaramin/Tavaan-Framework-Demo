@@ -1,0 +1,16 @@
+{
+    "id": "engine.queue",
+    "name": "Queue",
+    "persian_name": "صف",
+    "contract": "EngineContract",
+    "number": 67,
+    "layer": 2,
+    "phase": 650,
+    "group": "queue",
+    "profile": ["shared", "full"],
+    "survival": "vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

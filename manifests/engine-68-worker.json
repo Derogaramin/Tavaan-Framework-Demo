@@ -1,0 +1,16 @@
+{
+    "id": "engine.worker",
+    "name": "Worker",
+    "persian_name": "کارگر",
+    "contract": "EngineContract",
+    "number": 68,
+    "layer": 3,
+    "phase": 660,
+    "group": "queue",
+    "profile": ["full"],
+    "survival": "non-vital",
+    "depends_on": ["engine.queue"],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

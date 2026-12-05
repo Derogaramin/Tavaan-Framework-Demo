@@ -71,6 +71,14 @@ function tavaanTestStack(): array
         $engines['engine.cache'] = new Tavaan\Engines\CacheEngine(...$cacheDrivers);
     }
 
+    // صف و کارگر (گام ۸)
+    if (class_exists(Tavaan\Engines\Queue\QueueEngine::class)) {
+        $engines['engine.queue'] = new Tavaan\Engines\Queue\QueueEngine();
+    }
+    if (class_exists(Tavaan\Engines\Queue\WorkerEngine::class)) {
+        $engines['engine.worker'] = new Tavaan\Engines\Queue\WorkerEngine();
+    }
+
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {
         $engines['engine.encryption'] = new Tavaan\Engines\Security\EncryptionEngine();

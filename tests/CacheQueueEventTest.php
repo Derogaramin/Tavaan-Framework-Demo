@@ -148,4 +148,83 @@ return static function (TestRunner $t): void {
         }, 'نبود سرور Redis باید استثنای نوع‌دار Cache بدهد');
         $d->shutdown();
     });
+
+    // ۸) Queue: push/pop/ack/retry/size
+    $t->run('موتور Queue push/pop/ack/retry/size را رعایت می‌کند', function () use ($t): void {
+        $q = new \Tavaan\Engines\Queue\QueueEngine();
+        $q->register();
+        $q->boot();
+        $id = $q->push('job-1');
+        $t->assertSame(1, $q->size());
+        $job = $q->pop();
+        $t->assertSame($id, $job['id'] ?? null);
+        $t->assertSame('job-1', $job['payload'] ?? null);
+        $q->ack($id);
+        $t->assertSame(0, $q->size());
+        $t->assertNull($q->pop());
+        $id2 = $q->push('job-2');
+        $q->retry($id2, 0.0);
+        $t->assertSame(1, $q->attempts($id2), 'retry باید attempts را افزایش دهد');
+        $q->shutdown();
+    });
+
+    // ۹) Worker: retry تا موفقیت (DoD #۳)
+    $t->run('Worker کارِ شکست‌خورده را با retry تا موفقیت دوباره اجرا می‌کند', function () use ($t): void {
+        $q = new \Tavaan\Engines\Queue\QueueEngine();
+        $q->register();
+        $q->boot();
+        $w = new \Tavaan\Engines\Queue\WorkerEngine(static fn (int $a): float => 0.0); // backoff فوری برای تست قطعی
+        $w->register();
+        $w->boot();
+        $calls = 0;
+        $q->push('flaky', 0.0, 3);
+        $w->work($q, static function (mixed $p) use (&$calls): void {
+            $calls++;
+            if ($calls < 3) {
+                throw new \RuntimeException('fail');
+            }
+        });
+        $t->assertSame(0, $q->size(), 'صف باید پس از موفقیت خالی شود');
+        $t->assertSame(3, $calls, 'دو retry + یک موفقیت = ۳ فراخوانی');
+        $t->assertSame(1, $w->processedCount());
+        $q->shutdown();
+        $w->shutdown();
+    });
+
+    // ۱۰) Worker: dead-letter پس از maxAttempts (DoD #۳)
+    $t->run('Worker پس از maxAttempts کار را به dead-letter می‌برد', function () use ($t): void {
+        $q = new \Tavaan\Engines\Queue\QueueEngine();
+        $q->register();
+        $q->boot();
+        $w = new \Tavaan\Engines\Queue\WorkerEngine(static fn (int $a): float => 0.0);
+        $w->register();
+        $w->boot();
+        $q->push('always-fail', 0.0, 3);
+        $w->work($q, static function (): void {
+            throw new \RuntimeException('nope');
+        });
+        $t->assertSame(0, $q->size(), 'کار dead-letter باید از صف حذف شود');
+        $t->assertSame(0, $w->processedCount());
+        $t->assertSame(1, count($w->deadLetters()));
+        $q->shutdown();
+        $w->shutdown();
+    });
+
+    // ۱۱) Worker backoff نمایی ADR-020: ۰.۱/۰.۴/۱.۶ ± jitter ۲۰٪
+    $t->run('Worker backoff نمایی ۰.۱/۰.۴/۱.۶ ثانیه با jitter ±۲۰٪ رعایت می‌کند', function () use ($t): void {
+        $w = new \Tavaan\Engines\Queue\WorkerEngine();
+        foreach ([1 => [0.08, 0.12], 2 => [0.32, 0.48], 3 => [1.28, 1.92]] as $attempt => [$lo, $hi]) {
+            $v = $w->backoffSeconds($attempt);
+            $t->assertTrue($v >= $lo && $v <= $hi, sprintf('backoff(%d)=%.3f باید در [%g,%g] باشد', $attempt, $v, $lo, $hi));
+        }
+    });
+
+    // ۱۲) بوت یکپارچهٔ پشته با Queue و Worker
+    $t->run('بوت یکپارچهٔ پشته با Queue و Worker سبز است', function () use ($t): void {
+        $stack = tavaanTestStack();
+        $boot = new \Tavaan\Kernel\Boot($stack);
+        $boot->boot();
+        $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . count($stack) . ' موتوری باید سالم باشد');
+        $boot->shutdown();
+    });
 };
