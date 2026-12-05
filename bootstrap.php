@@ -62,11 +62,22 @@ spl_autoload_register(static function (string $class): void {
         ];
         foreach ($dirCandidates as $dirName) {
             $base = $baseDir . $dirName;
-            foreach (['src', 'contracts', 'exceptions'] as $sub) {
-                $file = $base . '/' . $sub . '/' . $restPath . '.php';
-                if (is_file($file)) {
-                    require $file;
-                    return;
+            // فایل‌های exceptions در فضانام <Unit>\Exceptions و contracts در فضانام
+            // <Unit> قرار دارند (ساختار جدید.md ۱۰.۷). وقتی rest با پیشوند فضانام
+            // متناظر آغاز شود، نسخهٔ بدون پیشوند نیز امتحان می‌شود تا
+            // Tavaan\..\Unit\Exceptions\X → exceptions/X.php حل شود.
+            $subPrefixes = ['src' => null, 'contracts' => 'Contracts', 'exceptions' => 'Exceptions'];
+            foreach ($subPrefixes as $sub => $prefix) {
+                $candidates = [$restPath];
+                if ($prefix !== null && str_starts_with($restPath, $prefix . '/')) {
+                    $candidates[] = substr($restPath, strlen($prefix) + 1);
+                }
+                foreach ($candidates as $rp) {
+                    $file = $base . '/' . $sub . '/' . $rp . '.php';
+                    if (is_file($file)) {
+                        require $file;
+                        return;
+                    }
                 }
             }
         }
