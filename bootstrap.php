@@ -30,29 +30,47 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
-// مهاجرت چندفایلی (ساختار جدید.md، بخش ۱۰.۲): بارگذاری موتورهای مستقل در
-// src/Engines/<name>/{src,contracts,exceptions}/. قاعده:
-//   Tavaan\Engines\<Unit>\<rest>  →  src/Engines/<strtolower(Unit)>/{src|contracts|exceptions}/<rest>.php
-// موتورهای تک‌فایلی قدیمی (بدون زیربخش) همچنان توسط PSR-4 بالا حل می‌شوند.
+// مهاجرت چندفایلی (ساختار جدید.md، بخش ۱۰.۲/۱۰.۳-۱۰.۷): بارگذاری واحدهای مستقل در
+// src/Engines/<name>/ و app/<Kind>s/<name>/ با زیرپوشه‌های {src,contracts,exceptions}.
+// قاعده: Tavaan\<Prefix>\<Unit>\<rest> → <baseDir>/<strtolower(Unit)>/{src|contracts|exceptions}/<rest>.php
+// واحدهای تک‌فایلی قدیمی (بدون زیربخش) همچنان توسط PSR-4 بالا حل می‌شوند.
 spl_autoload_register(static function (string $class): void {
-    $prefix = 'Tavaan\\Engines\\';
-    if (!str_starts_with($class, $prefix)) {
-        return;
-    }
-    $relative = substr($class, strlen($prefix));
-    $pos = strpos($relative, '\\');
-    if ($pos === false) {
-        return; // تک‌فایلی قدیمی (مثل Tavaan\Engines\Cache) → PSR-4
-    }
-    $unit = substr($relative, 0, $pos);
-    $rest = substr($relative, $pos + 1);
-    $restPath = str_replace('\\', '/', $rest);
-    $base = __DIR__ . '/src/Engines/' . strtolower($unit);
-    foreach (['src', 'contracts', 'exceptions'] as $sub) {
-        $file = $base . '/' . $sub . '/' . $restPath . '.php';
-        if (is_file($file)) {
-            require $file;
-            return;
+    $prefixMap = [
+        'Tavaan\\Engines\\'  => __DIR__ . '/src/Engines/',
+        'Tavaan\\Plugins\\'  => __DIR__ . '/app/Plugins/',
+        'Tavaan\\Modules\\'  => __DIR__ . '/app/Modules/',
+        'Tavaan\\Services\\' => __DIR__ . '/app/Services/',
+        'Tavaan\\Themes\\'   => __DIR__ . '/app/Themes/',
+        'Tavaan\\Kits\\'     => __DIR__ . '/app/Kits/',
+    ];
+    foreach ($prefixMap as $prefix => $baseDir) {
+        if (!str_starts_with($class, $prefix)) {
+            continue;
         }
+        $relative = substr($class, strlen($prefix));
+        $pos = strpos($relative, '\\');
+        if ($pos === false) {
+            return; // تک‌فایلی قدیمی → PSR-4
+        }
+        $unit = substr($relative, 0, $pos);
+        $rest = substr($relative, $pos + 1);
+        $restPath = str_replace('\\', '/', $rest);
+        // نام دایرکتوری ممکن است lowercase ساده (errorhandler) یا خط‌تیره‌دار (sample-demo) باشد.
+        $dirCandidates = [
+            strtolower($unit),
+            strtolower(preg_replace('/([a-z0-9])([A-Z])/', '$1-$2', $unit)),
+        ];
+        foreach ($dirCandidates as $dirName) {
+            $base = $baseDir . $dirName;
+            foreach (['src', 'contracts', 'exceptions'] as $sub) {
+                $file = $base . '/' . $sub . '/' . $restPath . '.php';
+                if (is_file($file)) {
+                    require $file;
+                    return;
+                }
+            }
+        }
+
+        return;
     }
 });

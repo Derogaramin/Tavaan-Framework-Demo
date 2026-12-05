@@ -1,0 +1,11 @@
+{
+  "kind": "service",
+  "id": "service.payment-gateway",
+  "contract": "Tavaan\\Core\\Contracts\\ServiceContract",
+  "contract_version": "^1.0",
+  "standalone": { "init": "init.php" },
+  "profile": ["shared", "full"],
+  "survival": "vital",
+  "depends_on": [],
+  "version": "0.1.0"
+}

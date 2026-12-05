@@ -39,6 +39,11 @@ $suites = [
     'StandaloneInitTest'   => __DIR__ . '/../tests/Integration/StandaloneInitTest.php',
     'ErrorHandlerUnitTest' => __DIR__ . '/../src/Engines/errorhandler/tests/ErrorHandlerTest.php',
     'ErrorHandlerInitTest' => __DIR__ . '/../src/Engines/errorhandler/tests/InitTest.php',
+    'BlogUnitTest'         => __DIR__ . '/../app/Modules/blog/tests/BlogTest.php',
+    'PaymentGatewayUnitTest' => __DIR__ . '/../app/Services/payment-gateway/tests/PaymentGatewayTest.php',
+    'RouterAttributeScannerUnitTest' => __DIR__ . '/../app/Plugins/router-attribute-scanner/tests/RouterAttributeScannerTest.php',
+    'OfficialThemeUnitTest' => __DIR__ . '/../app/Themes/official/tests/OfficialTest.php',
+    'CmsKitUnitTest'       => __DIR__ . '/../app/Kits/cms-kit/tests/CmsKitTest.php',
 ];
 
 foreach ($suites as $suiteFile) {

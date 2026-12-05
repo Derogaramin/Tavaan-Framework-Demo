@@ -1,0 +1,11 @@
+{
+  "kind": "kit",
+  "id": "kit.cms-kit",
+  "contract": "Tavaan\\Core\\Contracts\\KitContract",
+  "contract_version": "^1.0",
+  "standalone": { "init": "init.php" },
+  "profile": ["shared", "full"],
+  "survival": "vital",
+  "depends_on": [],
+  "version": "0.1.0"
+}

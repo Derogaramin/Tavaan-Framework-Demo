@@ -64,8 +64,20 @@ $cli->command('gate', static function () use (&$gateExit): void {
 });
 
 $cli->command('help', static function (): void {
-    fwrite(STDOUT, "tavaan version|engines|gate|help\n");
+    fwrite(STDOUT, "tavaan version|engines|gate|make:engine|make:plugin|make:module|make:service|make:theme|make:kit <name>|help\n");
 });
+
+// ساختار جدید.md، گام ۱۲ — CLI سازندهٔ واحد چندفایلی
+$makeKinds = ['engine', 'plugin', 'module', 'service', 'theme', 'kit'];
+foreach ($makeKinds as $kind) {
+    $cli->command("make:$kind", static function (array $args) use ($kind): void {
+        $name = $args[0] ?? '';
+        $exit = \Tavaan\Core\Support\Scaffolder::create($kind, $name);
+        if ($exit !== 0) {
+            fwrite(STDERR, "مصرف: php bin/tavaan.php make:$kind <name>\n");
+        }
+    });
+}
 
 $exit = $cli->run($argv);
 exit($exit !== 0 ? $exit : $gateExit);

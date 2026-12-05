@@ -1,0 +1,11 @@
+{
+  "kind": "module",
+  "id": "module.blog",
+  "contract": "Tavaan\\Core\\Contracts\\ModuleContract",
+  "contract_version": "^1.0",
+  "standalone": { "init": "init.php" },
+  "profile": ["shared", "full"],
+  "survival": "vital",
+  "depends_on": [],
+  "version": "0.1.0"
+}

@@ -20,15 +20,15 @@
 | **۱** | بازآرایی موتورها به چندفایلی؛ انتقال به `src/Engines/<name>/`؛ تغییر نام `manifest.json`→`engine.json` هم‌محل | ✅ الگوی کانونی (errorhandler) | step1-3 |
 | **۲** | انتقال قراردادهای اختصاصی به `contracts/` هر موتور؛ انتقال تست‌های اختصاصی به `tests/` هر موتور | ✅ الگوی کانونی (errorhandler) | step1-3 |
 | **۳** | افزودن `init.php` پنج‌مرحله‌ای به هر موتور + `standalone.init` در `engine.json` | ✅ الگوی کانونی (errorhandler) + StandaloneInitTest | step1-3 |
-| **۴** | استخراج پلاگین‌ها به `app/Plugins/<name>/` چندفایلی | ⏳ در انتظار | — |
-| **۵** | انتقال ماژول‌ها به `app/Modules/<name>/` با حداقل ۵ فایل | ⏳ در انتظار | — |
-| **۶** | استخراج سرویس‌ها به `app/Services/<name>/` چندفایلی | ⏳ در انتظار | — |
-| **۷** | انتقال تم‌ها به `app/Themes/<name>/` با `resources/` | ⏳ در انتظار | — |
-| **۸** | ساخت کیت‌ها در `app/Kits/<name>/` چندفایلی | ⏳ در انتظار | — |
+| **۴** | استخراج پلاگین‌ها به `app/Plugins/<name>/` چندفایلی | ✅ کانونی (router-attribute-scanner) | step4-8 |
+| **۵** | انتقال ماژول‌ها به `app/Modules/<name>/` با حداقل ۵ فایل | ✅ کانونی (blog، Domain+Application) | step4-8 |
+| **۶** | استخراج سرویس‌ها به `app/Services/<name>/` چندفایلی | ✅ کانونی (payment-gateway) | step4-8 |
+| **۷** | انتقال تم‌ها به `app/Themes/<name>/` با `resources/` | ⚠️ کانونی پایه (official، بدون resources/) | step4-8 |
+| **۸** | ساخت کیت‌ها در `app/Kits/<name>/` چندفایلی | ✅ کانونی (cms-kit) | step4-8 |
 | **۹** | تغییر نام `manifest.json` ریشه به `app.json` + `contracts_lock` | ⏳ در انتظار | — |
 | **۱۰** | پاکسازی `tests/` ریشه → فقط Integration/Acceptance + `StandaloneInitTest.php` | ⏳ در انتظار | — |
 | **۱۱** | افزودن Enforcement (بخش ۱۶: ۱۷ بررسی) به `bin/gate.php` | ✅ انجام شد (پویشگر انطباق واحدهای مهاجرت‌شده) | step11 |
-| **۱۲** | CLI سازنده: `tavaan make:engine\|plugin\|module\|service\|theme\|kit` | ⏳ در انتظار | — |
+| **۱۲** | CLI سازنده: `tavaan make:engine\|plugin\|module\|service\|theme\|kit` | ✅ انجام شد (Scaffolder + make: دستورات) | step12 |
 | **۱۳** | مستندات: `CONTRACT-VERSIONING`، `MULTI-FILE-PRINCIPLE`، `STANDALONE-USAGE`، `ARCHITECTURE`، `*-AUTHORING` | ⏳ در انتظار | — |
 
 ## دامنه و واقع‌بینی
