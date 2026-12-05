@@ -1,10 +1,11 @@
-# Tavaan-Framework — پیاده‌سازی گام ۱ (Foundation)
+# Tavaan-Framework — پیاده‌سازی نقشهٔ راه اتمیک (۱۲ گام کامل)
 
-پیاده‌سازی مرجع **گام ۱ نقشهٔ راه اتمیک Tavaan** بر اساس مستندات رسمی
-[Tavaan-Docs](https://github.com/Derogaramin/Tavaan-Docs) (بخش `15-نقشه-راه-اتمیک/گام-01.md`).
+پیاده‌سازی مرجع **نقشهٔ راه اتمیک Tavaan** (۱۲ گام، ۱۶۶ قدم اتمیک) بر اساس مستندات رسمی
+[Tavaan-Docs](https://github.com/Derogaramin/Tavaan-Docs) (بخش `15-نقشه-راه-اتمیک`).
 
 - **PHP 8.4** · **بدون وابستگی خارجی** (بدون Composer — بارگذار بومی) · **فارسی‌محور** (پیام‌ها دوزبانه، فارسی اول)
-- **وضعیت دروازهٔ تست:** همه سبز — ۲۷/۲۷ تست، ۱۷۳ سنجش (`php bin/test.php`)
+- **وضعیت دروازهٔ تست:** همه سبز — ۱۵۳/۱۵۳ تست، ۹۵۷ سنجش (`php bin/test.php`)
+- **نسخه:** ۱.۰.۰ — اکوسیستم کامل و منتشر شد. مستندات: [نصب](docs/INSTALL.md) · [استفاده](docs/USAGE.md) · [گزارش](docs/REPORT.md)
 
 ## تحویل‌شدنی‌های گام ۱ و معیار انجام قطعی (DoD)
 
@@ -142,9 +143,22 @@ php bin/test.php     # دروازهٔ تست — ALL GREEN = خروج ۰
 
 **مجموع تا پایان گام ۱۱: ~۹۸ موتور + ۷ هماهنگ‌کننده، ۱۴۳ تست سبز (۹۲۹ سنجش)، ۱۰۶+ مانیفست رسمی.**
 
-## گام بعدی (طبق نقشهٔ راه — ترتیب اجباری)
+## گام ۱۲ — Ecosystem — کامل شد
 
-گام ۱۲ — Ecosystem: انتشار Tavaan-Contracts/Runtime/SDK/Docs/Distribution، Tavaan-Store، ماژول‌های Blog/Shop، سرویس‌های CMS/E-Commerce/Media، تم‌های رسمی (سند `گام-12.md`).
+| تحویل‌شدنی | تحویل |
+|---|---|
+| میزبان CLI | `bin/tavaan.php` (version/engines/gate/help) با موتور CLI ۷۶ |
+| میزبان سرور توسعه | `bin/server.php` با موتور Server Port ۷۴ |
+| Tavaan-Store | `src/Ecosystem/Store.php` + ماژول‌های Blog/Shop نمونه |
+| تم رسمی | `src/Ecosystem/Themes/OfficialTheme.php` |
+| دروازهٔ CI بومی | StaticAnalyzer=۰ + Deprecation=۰ روی ۲۳۶ فایل `src/` |
+| مستندات | `docs/INSTALL.md` · `docs/USAGE.md` · `docs/REPORT.md` · `CHANGELOG.md` · `composer.json` |
+
+- **دروازهٔ تست گام ۱۲: ۱۵۳/۱۵۳ سبز (۹۵۷ سنجش).**
+
+## نقشهٔ راه اتمیک — کامل شد
+
+همهٔ ۱۲ گام (۱۶۶ قدم اتمیک) سبز بسته شدند. نسخهٔ توزیع **۱.۰.۰** آمادهٔ انتشار در Tavaan-Store است. برای ادامهٔ توسعهٔ ماژول‌ها/تم‌ها و سرویس‌ها، [گزارش پیاده‌سازی](docs/REPORT.md) را ببینید.
 
 ---
 

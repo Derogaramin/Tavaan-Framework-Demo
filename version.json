@@ -1,9 +1,9 @@
 {
   "name": "tavaan/framework",
   "persian_name": "فریمورک توان",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "strategy": "semver",
-  "description": "فریمورک PHP 8.4 فارسی‌محور، موتورمحور و بدون وابستگی خارجی — پیاده‌سازی مرجع گام ۱ نقشهٔ راه اتمیک (Foundation)",
+  "description": "فریمورک PHP 8.4 فارسی‌محور، موتورمحور و بدون وابستگی خارجی — پیاده‌سازی مرجع نقشهٔ راه اتمیک (۱۲ گام کامل)",
   "php": ">=8.4",
   "license": "CC-BY-SA-4.0-docs / MIT-code",
   "roadmap": {
@@ -19,10 +19,11 @@
       8,
       9,
       10,
-      11
+      11,
+      12
     ],
     "current_step": 12,
-    "current_step_name": "Ecosystem — گام بعدی",
+    "current_step_name": "Ecosystem — کامل و منتشر شد",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -104,5 +105,14 @@
     "static_analyzer_code_style_ci": "done (تحلیل eval/exit/var_dump/unserialize + سبک طول/tab/فاصلهٔ پایانی)",
     "deprecation_guard": "done (رد mysql_*/create_function/ereg/each و موارد مشابه)",
     "integration": "done (بوت پشتهٔ کامل گام ۱۱ — ۱۴۳/۱۴۳ سبز، ۹۲۹ سنجش)"
+  },
+  "step12_dod": {
+    "ecosystem_host": "done (میزبان CLI bin/tavaan.php + سرور توسعه bin/server.php)",
+    "tavaan_store": "done (Store + ماژول‌های Blog/Shop + تم رسمی OfficialTheme)",
+    "localization_translation_native": "done (Localization ۹۵ + Translation ۹۶ بومی)",
+    "integration_webhook_deployment": "done (Webhook ۱۲۳ HMAC + Deployment ۱۲۴ دروازهٔ استقرار)",
+    "ci_gate_native": "done (StaticAnalyzer=0 + DeprecationGuard=0 روی ۲۳۶ فایل src)",
+    "docs": "done (docs/INSTALL + USAGE + REPORT + CHANGELOG + composer.json)",
+    "integration": "done (بوت پشتهٔ کامل اکوسیستم — ۱۵۳/۱۵۳ سبز، ۹۵۷ سنجش)"
   }
 }

@@ -20,9 +20,30 @@ final class CodeStyleEngine extends AbstractEngine
     {
         $issues = [];
         $lines = explode("\n", $source);
+        $inBlock = false;
         foreach ($lines as $i => $line) {
             $num = $i + 1;
-            if (strlen($line) > self::MAX_LINE_LENGTH) {
+            $trimmed = ltrim($line);
+            // خطوط داخل بلوک کامنت نادیده (قاعدهٔ طول برای کد است، نه نثر فارسی)
+            if ($inBlock) {
+                if (str_contains($line, '*/')) {
+                    $inBlock = false;
+                }
+                continue;
+            }
+            if (str_starts_with($trimmed, '/*')) {
+                if (!str_contains($line, '*/')) {
+                    $inBlock = true;
+                }
+                continue;
+            }
+            // کامنت‌های تک‌خطی نادیده
+            if (str_starts_with($trimmed, '//') || str_starts_with($trimmed, '*') || str_starts_with($trimmed, '#')) {
+                continue;
+            }
+            // برای طول، فقط بخش کد قبل از کامنت داخلی تک‌خطی
+            $code = preg_match('/^(.*?)\s*\/\/[^\r\n]*$/', $line, $m) ? $m[1] : $line;
+            if (strlen($code) > self::MAX_LINE_LENGTH) {
                 $issues[] = 'line ' . $num . ': طول > ' . self::MAX_LINE_LENGTH;
             }
             if (preg_match('/\t/', $line)) {

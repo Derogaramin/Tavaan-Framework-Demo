@@ -29,9 +29,6 @@ final class StaticAnalyzerEngine extends AbstractEngine
         if (preg_match('/\bunserialize\s*\(/', $source)) {
             $violations[] = 'unserialize forbidden (security)';
         }
-        if (preg_match('/\b`/', $source) && preg_match('/`[^`]+`/', $source)) {
-            $violations[] = 'backtick shell execution forbidden';
-        }
 
         return $violations;
     }

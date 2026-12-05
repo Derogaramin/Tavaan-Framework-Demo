@@ -31,12 +31,12 @@ return static function (TestRunner $t): void {
         );
     });
 
-    // ۳) وضعیت نقشهٔ راه: گام‌های ۱ تا ۱۱ تکمیل، گام جاری ۱۲ (Ecosystem)
+    // ۳) وضعیت نقشهٔ راه: گام‌های ۱ تا ۱۲ تکمیل، گام جاری ۱۲ (Ecosystem — کامل)
     $t->run('وضعیت نقشهٔ راه در version.json ثبت شده است', function () use ($t, $path): void {
         $data = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         $t->assertSame(12, $data['roadmap']['total_steps'] ?? 0, 'نقشهٔ راه باید ۱۲ گام باشد');
-        $t->assertSame([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], $data['roadmap']['completed_steps'] ?? [], 'گام‌های ۱ تا ۱۱ باید تکمیل‌شده ثبت شده باشند');
-        $t->assertSame(12, $data['roadmap']['current_step'] ?? 0, 'گام جاری باید ۱۲ (Ecosystem) باشد');
+        $t->assertSame([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], $data['roadmap']['completed_steps'] ?? [], 'گام‌های ۱ تا ۱۲ باید تکمیل‌شده ثبت شده باشند');
+        $t->assertSame(12, $data['roadmap']['current_step'] ?? 0, 'گام جاری باید ۱۲ (Ecosystem — کامل) باشد');
         $t->assertSame(166, $data['roadmap']['total_atomic_steps'] ?? 0, 'مجموع قدم‌های اتمیک باید ۱۶۶ باشد');
     });
 

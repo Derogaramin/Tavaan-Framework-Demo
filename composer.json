@@ -1,0 +1,49 @@
+{
+    "name": "tavaan/framework",
+    "type": "framework",
+    "description": "فریمورک PHP 8.4 فارسی‌محور، موتورمحور و بدون وابستگی خارجی — پیاده‌سازی مرجع نقشهٔ راه اتمیک Tavaan (۱۲ گام کامل).",
+    "keywords": ["php", "framework", "persian", "farsi", "jalali", "engine", "zero-dependency", "rtl"],
+    "license": "MIT",
+    "version": "1.0.0",
+    "require": {
+        "php": ">=8.4",
+        "ext-pdo": "*",
+        "ext-mbstring": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {},
+    "suggest": {
+        "ext-pdo_sqlite": "برای موتور پایگاه داده و تست‌های ماندگاری",
+        "ext-apcu": "برای درایور کش APCu",
+        "ext-redis": "برای درایور کش Redis"
+    },
+    "autoload": {
+        "psr-4": {
+            "Tavaan\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tavaan\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/tavaan.php",
+        "bin/server.php",
+        "bin/test.php"
+    ],
+    "scripts": {
+        "test": "@php bin/test.php",
+        "gate": "@php bin/tavaan.php gate"
+    },
+    "support": {
+        "docs": "https://github.com/Derogaramin/Tavaan-Docs",
+        "source": "https://github.com/Derogaramin/Tavaan-Framework-Demo"
+    },
+    "authors": [
+        {
+            "name": "Amin Derogar",
+            "handle": "Derogaramin"
+        }
+    ]
+}
