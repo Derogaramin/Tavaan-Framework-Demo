@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Engines\Utility;
+namespace Tavaan\Engines\Xml;
 
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;

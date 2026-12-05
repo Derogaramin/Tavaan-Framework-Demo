@@ -6,7 +6,7 @@ use Tavaan\Ecosystem\Modules\BlogModule;
 use Tavaan\Ecosystem\SampleKit;
 use Tavaan\Ecosystem\SamplePlugin;
 use Tavaan\Ecosystem\Themes\OfficialTheme;
-use Tavaan\Engines\Utility\XmlEngine;
+use Tavaan\Engines\Xml\XmlEngine;
 use Tavaan\Manifest\DocId;
 use Tavaan\Services\CmsService;
 use Tavaan\Services\EcommerceService;

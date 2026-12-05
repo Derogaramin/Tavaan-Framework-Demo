@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tavaan\Engines\Utility;
+namespace Tavaan\Engines\Date;
 
 use Tavaan\Contracts\EngineContract;
 use Tavaan\Contracts\LifecycleContract;

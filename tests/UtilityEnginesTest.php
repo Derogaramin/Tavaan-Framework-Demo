@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use Tavaan\Engines\Utility\ArrayEngine;
 use Tavaan\Engines\Clock\ClockEngine;
-use Tavaan\Engines\Utility\DateEngine;
-use Tavaan\Engines\Utility\JsonEngine;
+use Tavaan\Engines\Date\DateEngine;
+use Tavaan\Engines\Json\JsonEngine;
 use Tavaan\Engines\Math\MathEngine;
-use Tavaan\Engines\Utility\NumberEngine;
+use Tavaan\Engines\Number\NumberEngine;
 use Tavaan\Engines\Utility\StringEngine;
 use Tavaan\Exception\Infrastructure\Json as JsonError;
 use Tavaan\Tests\TestRunner;

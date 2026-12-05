@@ -53,6 +53,14 @@ $suites = [
     'BlogCmsBridgeTest'    => __DIR__ . '/../app/Modules/blog/tests/BlogCmsBridgeTest.php',
     'CmsBlockAdapterTest'  => __DIR__ . '/../app/Themes/official/tests/CmsBlockAdapterTest.php',
     'DemoSeedTest'         => __DIR__ . '/../tests/DemoSeedTest.php',
+    'JsonUnitTest'         => __DIR__ . '/../src/Engines/json/tests/JsonEngineTest.php',
+    'JsonInitTest'         => __DIR__ . '/../src/Engines/json/tests/InitTest.php',
+    'NumberUnitTest'       => __DIR__ . '/../src/Engines/number/tests/NumberEngineTest.php',
+    'NumberInitTest'       => __DIR__ . '/../src/Engines/number/tests/InitTest.php',
+    'DateUnitTest'         => __DIR__ . '/../src/Engines/date/tests/DateEngineTest.php',
+    'DateInitTest'         => __DIR__ . '/../src/Engines/date/tests/InitTest.php',
+    'XmlUnitTest'          => __DIR__ . '/../src/Engines/xml/tests/XmlEngineTest.php',
+    'XmlInitTest'          => __DIR__ . '/../src/Engines/xml/tests/InitTest.php',
 ];
 
 foreach ($suites as $suiteFile) {

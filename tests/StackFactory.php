@@ -22,13 +22,13 @@ function tavaanTestStack(): array
         $engines['engine.container'] = new Tavaan\Engines\Container();
         $engines['engine.string'] = new Tavaan\Engines\Utility\StringEngine();
         $engines['engine.array'] = new Tavaan\Engines\Utility\ArrayEngine();
-        $engines['engine.number'] = new Tavaan\Engines\Utility\NumberEngine();
-        $engines['engine.json'] = new Tavaan\Engines\Utility\JsonEngine();
-        $engines['engine.xml'] = new Tavaan\Engines\Utility\XmlEngine();
+        $engines['engine.number'] = new Tavaan\Engines\Number\NumberEngine();
+        $engines['engine.json'] = new Tavaan\Engines\Json\JsonEngine();
+        $engines['engine.xml'] = new Tavaan\Engines\Xml\XmlEngine();
         $engines['engine.math'] = new Tavaan\Engines\Math\MathEngine();
         $clock = new Tavaan\Engines\Clock\ClockEngine();
         $engines['engine.clock'] = $clock;
-        $engines['engine.date'] = new Tavaan\Engines\Utility\DateEngine();
+        $engines['engine.date'] = new Tavaan\Engines\Date\DateEngine();
     }
 
     // IO (گام ۳) + درخواست/پاسخ (وابستگی کوکی)
