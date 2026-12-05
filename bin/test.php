@@ -14,12 +14,15 @@ use Tavaan\Tests\TestRunner;
 
 $runner = new TestRunner();
 
-// ترتیب قدم‌های اتمیک گام ۱: استثناها → قراردادها → مانیفست → نسخه
+// ترتیب قدم‌های اتمیک گام‌ها: گام ۱ (Foundation) سپس گام ۲ (Kernel)
 $suites = [
     'TavaanExceptionTest'  => __DIR__ . '/../tests/TavaanExceptionTest.php',
     'ContractsTest'        => __DIR__ . '/../tests/ContractsTest.php',
     'ManifestCheckTest'    => __DIR__ . '/../tests/ManifestCheckTest.php',
     'VersionTest'          => __DIR__ . '/../tests/VersionTest.php',
+    'KernelEnginesTest'    => __DIR__ . '/../tests/KernelEnginesTest.php',
+    'UtilityEnginesTest'   => __DIR__ . '/../tests/UtilityEnginesTest.php',
+    'KernelBootTest'       => __DIR__ . '/../tests/KernelBootTest.php',
 ];
 
 foreach ($suites as $suiteFile) {

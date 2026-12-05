@@ -54,6 +54,24 @@ Tavaan-Framework/
 
 مانیفست مرجع تست: `engine.errorhandler` (سند رسمی `001-errorhandler/17-machine-readable.md`).
 
+## گام ۲ — Kernel (هسته) — کامل شد
+
+نگاشت سند `گام-02.md`: موتورهای 1، 2، 3، 4، 5، 52، 53، 54، 55، 59، 60، 119 + تست یکپارچه.
+
+| موتور | id رسمی | تحویل |
+|---|---|---|
+| 1 ErrorHandler | `engine.errorhandler` | ترجمهٔ خطای خام PHP به `Runtime\PhpError`؛ بدون silent failure |
+| 2 Autoloader | `engine.autoloader` | PSR-4 بومی + classmap، بدون Composer؛ `ClassNotFound` نوع‌دار |
+| 3 Environment | `engine.environment` | دسترسی نوع‌دار (get/getBool/getInt/required) + `appEnv` |
+| 4 Config | `engine.config` | کلید نقطه‌دار، گروه، required، freeze |
+| 5 Container | `engine.container` | bind/unbind/instance/replace متقارن، singleton، خود-سیم‌کشی، تشخیص چرخه |
+| 52/53/54/55/59/60/119 | `engine.string|array|number|date|math|json|clock` | منطق تک‌وظیفه؛ Clock قابل‌قفل برای تست قطعی |
+
+- **۱۲ مانیفست رسمی** در `manifests/` با مقادیر بسط‌یافتهٔ مستندات + سنجش هم‌خوانی کد/دیسک در تست.
+- **`Tavaan\Kernel\Boot`**: اعتبارسنجی شما → تشخیص چرخه → مرتب‌سازی توپولوژیک `depends_on`
+  (تساوی‌شکنی layer/phase/number — قاعدهٔ فاز ADR-002) → register→boot → خاموشی معکوس با بازگشت مهارشده.
+- **دروازهٔ تست گام ۲: ۴۶/۴۶ سبز (۴۲۶ سنجش)**.
+
 ## اجرا
 
 ```bash
@@ -62,8 +80,7 @@ php bin/test.php     # دروازهٔ تست — ALL GREEN = خروج ۰
 
 ## گام بعدی (طبق نقشهٔ راه — ترتیب اجباری)
 
-گام ۲ — Kernel (هسته): ۱۵ قدم اتمیک شامل موتورهای 001-errorhandler، 002-autoloader،
-003-environment، 004-config، 005-container و بقیهٔ هسته، بر پایهٔ قراردادها و مانیفست همین گام.
+گام ۳ — IO: ۱۲ قدم اتمیک (سند `گام-03.md`) بر پایهٔ هستهٔ همین گام.
 
 ---
 

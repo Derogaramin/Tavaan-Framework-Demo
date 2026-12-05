@@ -8,9 +8,9 @@
   "license": "CC-BY-SA-4.0-docs / MIT-code",
   "roadmap": {
     "total_steps": 12,
-    "completed_steps": [1],
-    "current_step": 2,
-    "current_step_name": "Kernel (هسته) — گام بعدی",
+    "completed_steps": [1, 2],
+    "current_step": 3,
+    "current_step_name": "IO — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -24,6 +24,14 @@
     "manifest_schema": "done",
     "version_json": "done",
     "adr_registered": "docs (Tavaan-Docs/tavaan/18-adr)"
+  },
+  "step2_dod": {
+    "kernel_engines": "done (5 موتور هسته + 7 موتور utility)",
+    "container_di": "done (متقارن + خود-سیم‌کشی + تشخیص چرخه)",
+    "native_autoloader": "done (PSR-4 بومی + classmap، بدون Composer)",
+    "central_error_handling": "done (ترجمهٔ خطای خام به TavaanException)",
+    "manifests_validated": "done (۱۲ مانیفست رسمی + هم‌خوانی کد/دیسک)",
+    "kernel_boot": "done (توپولوژیک + بازگشت مهارشده)"
   },
   "created": "2026-12-05"
 }
