@@ -5,7 +5,7 @@ namespace Tavaan\Themes\Official;
 if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     return null;
 }
-\spl_autoload_register(static function (string $class) use (): void {
+\spl_autoload_register(static function (string $class): void {
     $prefix = 'Tavaan\Themes\Official\\';
     if (!\str_starts_with($class, $prefix)) { return; }
     $rest = \str_replace('\\', '/', \substr($class, \strlen($prefix)));
