@@ -14,10 +14,11 @@
       3,
       4,
       5,
-      6
+      6,
+      7
     ],
-    "current_step": 7,
-    "current_step_name": "Presentation و Validation — گام بعدی",
+    "current_step": 8,
+    "current_step_name": "Cache، Queue، Event — گام بعدی",
     "total_atomic_steps": 166
   },
   "founder": "Amin Derogar (Derogaramin)",
@@ -66,5 +67,11 @@
     "observability_engines": "done (Logger/Metrics/Tracer/AuditTrail زنجیره‌شده)",
     "tamper_evident": "done (کشف دستکاری زنجیرهٔ هش)",
     "integration": "done"
+  },
+  "step7_dod": {
+    "presentation_engines": "done (15 موتور: Middleware/Router/UrlGenerator/View/Theme/Asset/ViewComposer/FormBuilder/FlashMessages/TemplateCompiler/TemplateHelper/Validator/ErrorBag/Localization/Translation)",
+    "validation": "done (۸ قاعده + کیسهٔ خطا)",
+    "security_xss": "done (escape در قالب و فرم)",
+    "integration": "done (بوت پشتهٔ کامل MVP عمودی — ۶۷ موتور)"
   }
 }

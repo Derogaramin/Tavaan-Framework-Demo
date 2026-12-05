@@ -103,7 +103,7 @@ function tavaanTestStack(): array
         $engines['engine.template-compiler'] = new Tavaan\Engines\Presentation\TemplateCompilerEngine();
         $engines['engine.view'] = new Tavaan\Engines\Presentation\ViewEngine($engines['engine.template-compiler']);
         $engines['engine.theme'] = new Tavaan\Engines\Presentation\ThemeEngine();
-        $engines['engine.asset'] = new Tavaan\Engines\Presentation\AssetEngine();
+        $engines['engine.asset'] = new Tavaan\Engines\Presentation\AssetEngine($engines['engine.file'] ?? null);
         $engines['engine.view-composer'] = new Tavaan\Engines\Presentation\ViewComposerEngine();
         $engines['engine.form-builder'] = new Tavaan\Engines\Presentation\FormBuilderEngine();
         $engines['engine.flash-messages'] = new Tavaan\Engines\Presentation\FlashMessagesEngine();

@@ -25,6 +25,7 @@ $suites = [
     'PersistenceOrmTest'   => __DIR__ . '/../tests/PersistenceOrmTest.php',
     'SecurityEnginesTest'  => __DIR__ . '/../tests/SecurityEnginesTest.php',
     'ObservabilityEnginesTest' => __DIR__ . '/../tests/ObservabilityEnginesTest.php',
+    'PresentationTest'     => __DIR__ . '/../tests/PresentationTest.php',
     'KernelEnginesTest'    => __DIR__ . '/../tests/KernelEnginesTest.php',
     'UtilityEnginesTest'   => __DIR__ . '/../tests/UtilityEnginesTest.php',
     'KernelBootTest'       => __DIR__ . '/../tests/KernelBootTest.php',

@@ -87,9 +87,13 @@ php bin/test.php     # دروازهٔ تست — ALL GREEN = خروج ۰
 | ۵ — Security | Encryption (AES-256-GCM)، Hashing، Password، Secret، Session + File Driver، CSRF، Auth، RBAC، Rate Limit، Captcha، Honeypot، Audit، Security Monitor + Cache (وابستگی؛ تکمیل در گام ۸) + هماهنگ‌کنندهٔ Role-Level | دروازهٔ CI امنیتی سبز |
 | ۶ — Observability | Logger، Metrics، Tracer، Audit Trail (زنجیرهٔ هش ضد دستکاری) | ۸۳/۸۳ سبز |
 
+| ۷ — Presentation/Validation | Middleware (خط لوله)، Router (+پارامتر)، URL Generator، View، Theme (ارث‌بری)، Asset (نسخه‌دار)، View Composer، Form Builder (escape)، Flash Messages، Template Compiler، Template Helper، Validator (۸ قاعده)، Error Bag، Localization، Translation (+ Request/Response از گام ۳) | ۹۰/۹۰ سبز |
+
+**مجموع تا پایان گام ۷: ~۶۷ موتور، ۹۰ تست سبز (۷۷۱ سنجش)، ۸۱+ مانیفست رسمی اعتبارسنجی‌شده.**
+
 ## گام بعدی (طبق نقشهٔ راه — ترتیب اجباری)
 
-گام ۷ — Presentation و Validation: ۱۶ قدم اتمیک (سند `گام-07.md`).
+گام ۸ — Cache، Queue، Event: ۱۳ قدم اتمیک (سند `گام-08.md`)؛ سپس گام‌های ۹ تا ۱۲.
 
 ---
 
