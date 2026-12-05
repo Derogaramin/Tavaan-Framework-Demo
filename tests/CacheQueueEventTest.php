@@ -227,4 +227,39 @@ return static function (TestRunner $t): void {
         $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . count($stack) . ' موتوری باید سالم باشد');
         $boot->shutdown();
     });
+
+    // ۱۳) Scheduler: زمان‌بندی و tick
+    $t->run('موتور Scheduler کارهای سررسیده را در tick اجرا می‌کند', function () use ($t): void {
+        $s = new \Tavaan\Engines\Queue\SchedulerEngine();
+        $s->register();
+        $s->boot();
+        $runs = 0;
+        $id = $s->schedule('cleanup', static function () use (&$runs): void {
+            $runs++;
+        }, 0);
+        $t->assertSame(1, $s->tick(), 'اولین tick باید اجرا کند');
+        $t->assertSame(1, $runs);
+        $t->assertSame(1, $s->tick(), 'tick دوم با interval 0 باید دوباره اجرا کند');
+        $t->assertSame(2, $runs);
+        $t->assertSame(2, $s->runs($id));
+        $s->cancel($id);
+        $t->assertSame(0, $s->count());
+        $s->shutdown();
+    });
+
+    // ۱۴) Outbox: append/pending/markSent (at-least-once)
+    $t->run('موتور Outbox پیام‌ها را تا markSent نگه می‌دارد (at-least-once)', function () use ($t): void {
+        $o = new \Tavaan\Engines\Queue\OutboxEngine();
+        $o->register();
+        $o->boot();
+        $id1 = $o->append(['type' => 'user.created', 'user' => 'امیر']);
+        $id2 = $o->append(['type' => 'user.created', 'user' => 'سارا']);
+        $t->assertSame(2, $o->size());
+        $t->assertSame(2, count($o->pending()));
+        $o->markSent($id1);
+        $t->assertTrue($o->isSent($id1));
+        $t->assertFalse($o->isSent($id2));
+        $t->assertSame(1, count($o->pending()), 'فقط پیام‌های ارسال‌نشده باید pending باشند');
+        $o->shutdown();
+    });
 };

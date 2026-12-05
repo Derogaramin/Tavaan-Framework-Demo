@@ -78,6 +78,12 @@ function tavaanTestStack(): array
     if (class_exists(Tavaan\Engines\Queue\WorkerEngine::class)) {
         $engines['engine.worker'] = new Tavaan\Engines\Queue\WorkerEngine();
     }
+    if (class_exists(Tavaan\Engines\Queue\SchedulerEngine::class)) {
+        $engines['engine.scheduler'] = new Tavaan\Engines\Queue\SchedulerEngine();
+    }
+    if (class_exists(Tavaan\Engines\Queue\OutboxEngine::class)) {
+        $engines['engine.outbox'] = new Tavaan\Engines\Queue\OutboxEngine();
+    }
 
     // امنیت (گام ۵)
     if (class_exists(Tavaan\Engines\Security\EncryptionEngine::class)) {

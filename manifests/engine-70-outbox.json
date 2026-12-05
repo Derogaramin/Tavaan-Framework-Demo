@@ -1,0 +1,16 @@
+{
+    "id": "engine.outbox",
+    "name": "Outbox",
+    "persian_name": "صندوق خروجی",
+    "contract": "EngineContract",
+    "number": 70,
+    "layer": 2,
+    "phase": 680,
+    "group": "queue",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}

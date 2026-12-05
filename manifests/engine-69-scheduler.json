@@ -1,0 +1,16 @@
+{
+    "id": "engine.scheduler",
+    "name": "Scheduler",
+    "persian_name": "زمان‌بند",
+    "contract": "EngineContract",
+    "number": 69,
+    "layer": 2,
+    "phase": 670,
+    "group": "queue",
+    "profile": ["shared", "full"],
+    "survival": "non-vital",
+    "depends_on": [],
+    "swappable": false,
+    "min_implementations": 1,
+    "version": "0.1.0"
+}
