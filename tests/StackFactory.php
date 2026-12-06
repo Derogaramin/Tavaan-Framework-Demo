@@ -41,7 +41,7 @@ function tavaanTestStack(): array
         $engines['engine.archive'] = new Tavaan\Engines\Archive\ArchiveEngine($file);
         $engines['engine.image'] = new Tavaan\Engines\Image\ImageEngine();
         $engines['engine.upload'] = new Tavaan\Engines\Upload\UploadEngine($file);
-        $engines['engine.slug'] = new Tavaan\Engines\Slug\SlugEngine();
+        $engines['engine.slug'] = new Tavaan\Engines\Slug\SlugEngine($engines['engine.string'] ?? null);
         $engines['engine.url'] = new Tavaan\Engines\Url\UrlEngine();
         $engines['engine.uuid'] = new Tavaan\Engines\Uuid\UuidEngine();
         $engines['engine.ulid'] = new Tavaan\Engines\Ulid\UlidEngine();

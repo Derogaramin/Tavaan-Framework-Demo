@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 use Tavaan\Engines\Archive\ArchiveEngine;
 use Tavaan\Engines\Cookie\CookieEngine;
+use Tavaan\Engines\Cookie\CookieProfile;
 use Tavaan\Engines\File\FileEngine;
 use Tavaan\Engines\HttpClient\HttpClientEngine;
 use Tavaan\Engines\Image\ImageEngine;
 use Tavaan\Engines\Process\ProcessEngine;
 use Tavaan\Engines\Slug\SlugEngine;
 use Tavaan\Engines\Stream\StreamEngine;
+use Tavaan\Engines\Upload\Exceptions\UploadEngineException;
 use Tavaan\Engines\Upload\UploadEngine;
+use Tavaan\Engines\Upload\UploadProfile;
 use Tavaan\Engines\Url\UrlEngine;
 use Tavaan\Engines\Ulid\UlidEngine;
 use Tavaan\Engines\Uuid\UuidEngine;
 use Tavaan\Engines\Request\RequestEngine;
 use Tavaan\Engines\Response\ResponseEngine;
+use Tavaan\Exception\Infrastructure\Network;
 use Tavaan\Exception\Infrastructure\PathTraversal;
 use Tavaan\Kernel\Boot;
 use Tavaan\Manifest\Check;
@@ -73,18 +77,59 @@ return static function (TestRunner $t): void {
         $file->shutdown();
     });
 
-    // ۳) موتور Http Client با URL فایل‌محور (بدون نیاز به شبکه)
-    $t->run('موتور Http Client درخواست GET روی file:// کار می‌کند', function () use ($t, $root): void {
-        $tmp = tempnam(sys_get_temp_dir(), 'tavaan-http');
-        file_put_contents((string) $tmp, 'پاسخ آزمون');
-        $client = new HttpClientEngine();
+    // ۳) موتور Http Client: مهار SSRF + مسیر خوش‌آینگ با سرور محلی و allowLoopback
+    $t->run('موتور Http Client طرح‌ها/میزبان‌های ناامن (file/gopher/loopback/metadata/private) را رد می‌کند', function () use ($t): void {
+        $client = new HttpClientEngine(); // allowLoopback=false (امن برای تولید)
         $client->register();
         $client->boot();
-        $response = $client->get('file://' . $tmp);
-        $t->assertSame(200, $response['status']);
-        $t->assertSame('پاسخ آزمون', $response['body']);
+        $bad = [
+            'file:///etc/passwd',
+            'gopher://127.0.0.1/x',
+            'http://127.0.0.1/',
+            'http://169.254.169.254/latest/meta-data/',
+            'http://10.0.0.1/',
+            'http://0.0.0.0/',
+        ];
+        foreach ($bad as $url) {
+            $t->expectException(Network::class, static function () use ($client, $url): void {
+                $client->get($url);
+            }, 'SSRF باید مسدود شود: ' . $url);
+        }
         $client->shutdown();
-        @unlink((string) $tmp);
+    });
+
+    $t->run('موتور Http Client با allowLoopback و سرور محلی مسیر خوش‌آینگ سبز است', function () use ($t): void {
+        $docRoot = sys_get_temp_dir() . '/tavaan-http-doc-' . bin2hex(random_bytes(3));
+        @mkdir($docRoot, 0755, true);
+        file_put_contents($docRoot . '/hello.txt', 'پاسخ آزمون');
+        $port = 18000 + random_int(0, 999);
+        $server = @proc_open(
+            [\PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $docRoot],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes
+        );
+        try {
+            usleep(300000); // منتظر بایند شدن سرور
+            $client = new HttpClientEngine(allowLoopback: true);
+            $client->register();
+            $client->boot();
+            $response = $client->get("http://127.0.0.1:$port/hello.txt");
+            $t->assertSame(200, $response['status']);
+            $t->assertSame('پاسخ آزمون', $response['body']);
+            $client->shutdown();
+        } finally {
+            if (is_resource($server)) {
+                proc_terminate($server);
+                proc_close($server);
+            }
+            foreach ($pipes as $p) {
+                if (is_resource($p)) {
+                    fclose($p);
+                }
+            }
+            array_map('unlink', glob($docRoot . '/*'));
+            @rmdir($docRoot);
+        }
     });
 
     // ۴) موتور Process
@@ -139,31 +184,52 @@ return static function (TestRunner $t): void {
         $e->shutdown();
     });
 
-    // ۷) موتور Upload: پذیرش معتبر و رد پسوند نامجاز
-    $t->run('موتور Upload پسوند و حجم را اعتبارسنجی و فایل را ذخیره می‌کند', function () use ($t, $root): void {
+    // ۷) موتور Upload: مهار امنیتی (پسوند سیاه، عدم تطابق MIME، tmp_name جعلی)
+    $t->run('موتور Upload پسوندهای خطرناک/MIME نامتطبق/tmp_name جعلی را رد می‌کند', function () use ($t, $root): void {
         $file = new FileEngine();
         $file->useRoot($root);
         $file->register();
         $file->boot();
-        $tmp = tempnam(sys_get_temp_dir(), 'tavaan-up');
-        file_put_contents((string) $tmp, 'PDF آزمون');
         $u = new UploadEngine($file);
         $u->register();
         $u->boot();
 
-        $result = $u->handle(['name' => 'report.pdf', 'tmp_name' => (string) $tmp, 'error' => \UPLOAD_ERR_OK, 'size' => 9], 'uploads');
-        $t->assertTrue($file->exists($result['stored']), 'فایل بارگذاری باید ذخیره شده باشد');
-        $t->assertSame('PDF آزمون', $file->read($result['stored']));
+        // فایل موقت واقعی با محتوای متنی — برای آزمون‌های رد
+        $txt = tempnam(sys_get_temp_dir(), 'tavaan-up');
+        file_put_contents((string) $txt, 'PDF آزمون');
 
-        $t->expectException(\Tavaan\Exception\Infrastructure\FileWrite::class, static function () use ($u, $tmp): void {
-            $u->handle(['name' => 'script.exe', 'tmp_name' => (string) $tmp, 'error' => \UPLOAD_ERR_OK, 'size' => 9], 'uploads');
-        }, 'پسوند نامجاز باید رد شود');
-        $t->expectException(\Tavaan\Exception\Infrastructure\FileWrite::class, static function () use ($u, $tmp): void {
-            $u->handle(['name' => 'x.pdf', 'tmp_name' => (string) $tmp, 'error' => \UPLOAD_ERR_INI_SIZE, 'size' => 9], 'uploads');
+        // پسوند اجرایی (.php) رد می‌شود (پیش از گارد is_uploaded_file)
+        $t->expectException(UploadEngineException::class, static function () use ($u, $txt): void {
+            $u->handle(['name' => 'script.php', 'tmp_name' => (string) $txt, 'error' => \UPLOAD_ERR_OK], 'uploads');
+        }, 'پسوند سیاه باید رد شود');
+
+        // عدم تطابق MIME: پسوند pdf با محتوای text/plain
+        $t->expectException(UploadEngineException::class, static function () use ($u, $txt): void {
+            $u->handle(['name' => 'report.pdf', 'tmp_name' => (string) $txt, 'error' => \UPLOAD_ERR_OK], 'uploads');
+        }, 'MIME نامتطبق باید رد شود');
+
+        // tmp_name جعلی: PNG معتبر با پسوند png از اعتبارسنجی می‌گذرد ولی
+        // is_uploaded_file نادرست → رد (جلوگیری از خواندن /etc/passwd با tmp_name جعلی)
+        $img = imagecreatetruecolor(8, 8);
+        ob_start();
+        imagepng($img, null, 6);
+        $png = (string) ob_get_clean();
+        imagedestroy($img);
+        $pngTmp = tempnam(sys_get_temp_dir(), 'tavaan-up');
+        file_put_contents((string) $pngTmp, $png);
+        $t->expectException(UploadEngineException::class, static function () use ($u, $pngTmp): void {
+            $u->handle(['name' => 'pic.png', 'tmp_name' => (string) $pngTmp, 'error' => \UPLOAD_ERR_OK], 'uploads');
+        }, 'tmp_name جعلی باید رد شود');
+
+        // خطای PHP نیز رد می‌شود
+        $t->expectException(UploadEngineException::class, static function () use ($u, $txt): void {
+            $u->handle(['name' => 'x.pdf', 'tmp_name' => (string) $txt, 'error' => \UPLOAD_ERR_INI_SIZE], 'uploads');
         }, 'خطای PHP باید رد شود');
+
         $u->shutdown();
         $file->shutdown();
-        @unlink((string) $tmp);
+        @unlink((string) $txt);
+        @unlink((string) $pngTmp);
     });
 
     // ۸) کوکی + درخواست/پاسخ
@@ -171,7 +237,7 @@ return static function (TestRunner $t): void {
         $c = new CookieEngine();
         $c->register();
         $c->boot();
-        $header = $c->build('session', 'شناسه/۱۲۳', maxAge: 120);
+        $header = $c->build('session', 'شناسه/۱۲۳', new CookieProfile(maxAge: 120));
         $t->assertTrue(str_contains($header, 'session=%D8%B4'));
         $t->assertTrue(str_contains($header, 'Secure'));
         $t->assertTrue(str_contains($header, 'HttpOnly'));

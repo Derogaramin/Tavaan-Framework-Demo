@@ -4,59 +4,58 @@ declare(strict_types=1);
 
 namespace Tavaan\Engines\File;
 
-use Tavaan\Contracts\EngineContract;
-use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
-use Tavaan\Exception\Engine\Boot as EngineBoot;
-use Tavaan\Exception\Engine\Shutdown as EngineShutdown;
+use Tavaan\Engines\AbstractEngine;
+use Tavaan\Engines\File\Exceptions\FileEngineException;
 use Tavaan\Exception\Infrastructure\FileNotFound;
-use Tavaan\Exception\Infrastructure\FileWrite;
 use Tavaan\Exception\Infrastructure\PathTraversal;
 
 /**
  * موتور ۶ — File: ورودی/خروجی امن فایل (layer 1، phase 50، group io).
  *
- * هر مسیر نسبی باید درون ریشهٔ مجاز بماند (حفاظت PathTraversal)؛
- * هیچ شکست سکوتی مجاز نیست — همهٔ خطاها استثنای نوع‌دار.
- * وابستگی: engine.config.
+ * حل مسیر امن به PathGuard سپرده شده است: مسیرهای نسبی درون ریشهٔ مجاز
+ * می‌مانند و سیم‌لینک‌های فرار با realpath رد می‌شوند. نوشتن اتمیک است
+ * (tmp در همان دایرکتوری + rename + بازبینی realpath) و شکست سکوتی ممنون.
+ * وابستگی: engine.config (کارخانه فایل پیکربندی ایستا می‌خواند).
  */
-final class FileEngine implements EngineContract
+final class FileEngine extends AbstractEngine
 {
-    private string $state = LifecycleContract::STATE_NEW;
-    private string $root = '/tmp';
+    private string $root;
+    private ?PathGuard $guard = null;
 
-    public function register(): void
-    {
-        $this->state = LifecycleContract::STATE_REGISTERED;
+    /**
+     * @param int<0, 0777> $dirMode
+     */
+    public function __construct(
+        ?string $root = null,
+        private readonly int $dirMode = 0755,
+        private readonly bool $allowSymlinks = false,
+    ) {
+        $this->root = $root ?? sys_get_temp_dir() . '/tavaan-file';
     }
 
-    public function boot(): void
+    protected function doBoot(): void
     {
-        if ($this->state !== LifecycleContract::STATE_REGISTERED) {
-            EngineBoot::raise('بوت بدون register مجاز نیست — boot before register', ['state' => $this->state]);
-        }
         if (!is_dir($this->root)) {
-            @mkdir($this->root, 0777, true);
+            if (!@mkdir($this->root, $this->dirMode, true) && !is_dir($this->root)) {
+                FileEngineException::raise('شکست ساخت ریشه — root mkdir failure: ' . $this->root, ['root' => $this->root]);
+            }
         }
-        $this->state = LifecycleContract::STATE_BOOTED;
-    }
-
-    public function shutdown(): void
-    {
-        if ($this->state !== LifecycleContract::STATE_BOOTED) {
-            EngineShutdown::raise('خاموشی فقط از حالت booted مجاز است — shutdown only from booted', ['state' => $this->state]);
+        $real = realpath($this->root);
+        if ($real === false || !is_dir($real)) {
+            FileEngineException::raise('ریشهٔ مجاز قابل دسترس نیست — root not accessible: ' . $this->root, ['root' => $this->root]);
         }
-        $this->state = LifecycleContract::STATE_SHUTDOWN;
+        $this->root = rtrim($real, '/');
     }
 
-    public function state(): string
+    protected function doShutdown(): void
     {
-        return $this->state;
+        // بدون عارضهٔ جانبی — فایل‌ها روی دیسک می‌مانند.
     }
 
-    public function isHealthy(): bool
+    protected function isHealthyCheck(): bool
     {
-        return $this->state === LifecycleContract::STATE_BOOTED && is_dir($this->root);
+        return is_dir($this->root);
     }
 
     public function manifest(): Manifest
@@ -74,42 +73,34 @@ final class FileEngine implements EngineContract
         );
     }
 
-    /** تنظیم ریشهٔ مجاز. */
+    /** تنظیم ریشهٔ مجاز (می‌توان پیش از بوت فراخواند). */
     public function useRoot(string $root): void
     {
         if (!is_dir($root)) {
-            @mkdir($root, 0777, true);
+            @mkdir($root, $this->dirMode, true);
         }
         $real = realpath($root);
         if ($real === false) {
-            FileWrite::raise('ریشهٔ مجاز قابل ساخت نیست — root not creatable: ' . $root, ['root' => $root]);
+            FileEngineException::raise('ریشهٔ مجاز قابل ساخت نیست — root not creatable: ' . $root, ['root' => $root]);
         }
         $this->root = rtrim($real, '/');
+        $this->guard = null;
     }
 
-    /** حل مسیر امن؛ خروج از ریشه = استثنای PathTraversal. */
+    public function root(): string
+    {
+        return $this->root;
+    }
+
+    public function allowSymlinks(): bool
+    {
+        return $this->allowSymlinks;
+    }
+
+    /** حل مسیر امن؛ خروج از ریشه یا سیم‌لینکِ فرار = PathTraversal. */
     public function safePath(string $relative): string
     {
-        $parts = [];
-        foreach (explode('/', str_replace('\\', '/', $relative)) as $segment) {
-            if ($segment === '' || $segment === '.') {
-                continue;
-            }
-            if ($segment === '..') {
-                if ($parts === []) {
-                    PathTraversal::raise('خروج از ریشهٔ مجاز — path traversal: ' . $relative, ['relative' => $relative]);
-                }
-                array_pop($parts);
-                continue;
-            }
-            $parts[] = $segment;
-        }
-        $candidate = $this->root . '/' . implode('/', $parts);
-        if ($candidate !== $this->root && !str_starts_with($candidate, $this->root . '/')) {
-            PathTraversal::raise('خروج از ریشهٔ مجاز — path traversal: ' . $relative, ['relative' => $relative]);
-        }
-
-        return $candidate;
+        return $this->guard()->safePath($relative);
     }
 
     public function exists(string $relative): bool
@@ -126,22 +117,27 @@ final class FileEngine implements EngineContract
         }
         $content = file_get_contents($path);
         if ($content === false) {
-            FileWrite::raise('شکست خواندن فایل — file read failure: ' . $relative, ['path' => $relative]);
+            FileEngineException::raise('شکست خواندن فایل — file read failure: ' . $relative, ['path' => $relative]);
         }
 
         return $content;
     }
 
-    /** نوشتن اتمیک (نوشتن موقت + rename). */
+    /** نوشتن اتمیک: tmp در همان دایرکتوری + rename + بازبینی realpath. */
     public function write(string $relative, string $content): void
     {
         $path = $this->safePath($relative);
         $this->ensureDirectory(dirname($relative));
-        $tmp = $path . '.tmp' . bin2hex(random_bytes(4));
-        if (file_put_contents($tmp, $content) === false || !rename($tmp, $path)) {
+        $tmp = dirname($path) . '/.' . bin2hex(random_bytes(8)) . '.tmp';
+        if (file_put_contents($tmp, $content) === false) {
             @unlink($tmp);
-            FileWrite::raise('شکست نوشتن فایل — file write failure: ' . $relative, ['path' => $relative]);
+            FileEngineException::raise('شکست نوشتن فایل — file write failure: ' . $relative, ['path' => $relative]);
         }
+        if (!rename($tmp, $path)) {
+            @unlink($tmp);
+            FileEngineException::raise('شکست انتقال فایل — file rename failure: ' . $relative, ['path' => $relative]);
+        }
+        $this->assertWithinRoot($path, $relative);
     }
 
     public function append(string $relative, string $content): void
@@ -149,7 +145,7 @@ final class FileEngine implements EngineContract
         $path = $this->safePath($relative);
         $this->ensureDirectory(dirname($relative));
         if (file_put_contents($path, $content, \FILE_APPEND) === false) {
-            FileWrite::raise('شکست افزودن به فایل — file append failure: ' . $relative, ['path' => $relative]);
+            FileEngineException::raise('شکست افزودن به فایل — file append failure: ' . $relative, ['path' => $relative]);
         }
     }
 
@@ -157,16 +153,19 @@ final class FileEngine implements EngineContract
     {
         $path = $this->safePath($relative);
         if (is_file($path) && !unlink($path)) {
-            FileWrite::raise('شکست حذف فایل — file delete failure: ' . $relative, ['path' => $relative]);
+            FileEngineException::raise('شکست حذف فایل — file delete failure: ' . $relative, ['path' => $relative]);
         }
     }
 
     /** ساخت دایرکتوری بازگشتی درون ریشهٔ مجاز. */
     public function ensureDirectory(string $relative): void
     {
+        if ($relative === '' || $relative === '.' || $relative === '/') {
+            return;
+        }
         $path = $this->safePath($relative);
-        if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
-            FileWrite::raise('شکست ساخت دایرکتوری — mkdir failure: ' . $relative, ['path' => $relative]);
+        if (!is_dir($path) && !@mkdir($path, $this->dirMode, true) && !is_dir($path)) {
+            FileEngineException::raise('شکست ساخت دایرکتوری — mkdir failure: ' . $relative, ['path' => $relative]);
         }
     }
 
@@ -177,8 +176,12 @@ final class FileEngine implements EngineContract
         if (!is_dir($path)) {
             FileNotFound::raise('دایرکتوری یافت نشد — directory not found: ' . $relative, ['path' => $relative]);
         }
+        $entries = scandir($path);
+        if ($entries === false) {
+            FileEngineException::raise('شکست خواندن دایرکتوری — scandir failure: ' . $relative, ['path' => $relative]);
+        }
         $files = [];
-        foreach (scandir($path) ?: [] as $entry) {
+        foreach ($entries as $entry) {
             if ($entry !== '.' && $entry !== '..' && is_file($path . '/' . $entry)) {
                 $files[] = $entry;
             }
@@ -186,5 +189,18 @@ final class FileEngine implements EngineContract
         sort($files);
 
         return $files;
+    }
+
+    private function guard(): PathGuard
+    {
+        return $this->guard ??= new PathGuard($this->root, $this->allowSymlinks);
+    }
+
+    private function assertWithinRoot(string $path, string $relative): void
+    {
+        $real = realpath($path);
+        if ($real === false || !$this->guard()->isWithinRoot($real)) {
+            FileEngineException::raise('نوشته خارج ریشه ماند — write escaped root: ' . $relative, ['path' => $relative]);
+        }
     }
 }

@@ -6,15 +6,17 @@ namespace Tavaan\Engines\Ulid;
 
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
+use Tavaan\Engines\Ulid\Exceptions\UlidEngineException;
 
 /**
  * موتور ۱۲۰ — ULID: شناسهٔ یکتای مرتب زمانی (phase 192، utility).
  *
  * ۴۸ بیت زمان (میلی‌ثانیه) + ۸۰ بیت تصادفی با الفبای Crockford Base32.
+ * کاراکتر نامعتبر در timestampMs = UlidEngineException (نه ۰ خاموش).
  */
 final class UlidEngine extends AbstractEngine
 {
-    private const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    private const string ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
     public function generate(): string
     {
@@ -34,11 +36,15 @@ final class UlidEngine extends AbstractEngine
     {
         $ulid = strtoupper($ulid);
         if (!$this->isValid($ulid)) {
-            \Tavaan\Exception\Infrastructure\FileWrite::raise('ULID نامعتبر است — invalid ULID: ' . $ulid, ['ulid' => $ulid]);
+            UlidEngineException::raise('ULID نامعتبر است — invalid ULID: ' . $ulid, ['ulid' => $ulid]);
         }
         $value = 0;
         foreach (str_split(substr($ulid, 0, 10)) as $char) {
-            $value = $value * 32 + (int) strpos(self::ALPHABET, $char);
+            $pos = strpos(self::ALPHABET, $char);
+            if ($pos === false) {
+                UlidEngineException::raise('کاراکتر نامعتبر در ULID — invalid ULID char: ' . $char, ['ulid' => $ulid, 'char' => $char]);
+            }
+            $value = $value * 32 + (int) $pos;
         }
 
         return $value;
@@ -69,6 +75,16 @@ final class UlidEngine extends AbstractEngine
 
     public function manifest(): Manifest
     {
-        return new Manifest(id: 'engine.ulid', version: '0.1.0', name: 'ULID', persianName: 'شناسهٔ مرتب زمانی', layer: 0, phase: 192, group: 'utility', dependsOn: []);
+        return new Manifest(
+            id: 'engine.ulid',
+            version: '0.1.0',
+            name: 'ULID',
+            persianName: 'شناسهٔ مرتب زمانی',
+            contract: 'EngineContract',
+            layer: 0,
+            phase: 192,
+            group: 'utility',
+            dependsOn: [],
+        );
     }
 }

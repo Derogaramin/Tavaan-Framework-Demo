@@ -23,6 +23,7 @@ $suites = [
     'ManifestCheckTest'    => __DIR__ . '/../tests/ManifestCheckTest.php',
     'VersionTest'          => __DIR__ . '/../tests/VersionTest.php',
     'IoEnginesTest'        => __DIR__ . '/../tests/IoEnginesTest.php',
+    'IoSecurityEdgeCasesTest' => __DIR__ . '/../tests/IoSecurityEdgeCasesTest.php',
     'PersistenceOrmTest'   => __DIR__ . '/../tests/PersistenceOrmTest.php',
     'SecurityEnginesTest'  => __DIR__ . '/../tests/SecurityEnginesTest.php',
     'ObservabilityEnginesTest' => __DIR__ . '/../tests/ObservabilityEnginesTest.php',
