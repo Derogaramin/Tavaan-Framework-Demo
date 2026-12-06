@@ -9,6 +9,7 @@ use Tavaan\Engines\Cookie\CookieProfile;
 use Tavaan\Engines\Cookie\Exceptions\CookieEngineException;
 use Tavaan\Engines\File\FileEngine;
 use Tavaan\Engines\HttpClient\HttpClientEngine;
+use Tavaan\Engines\HttpClient\NetworkGuard;
 use Tavaan\Engines\HttpClient\Exceptions\HttpClientEngineException;
 use Tavaan\Engines\Image\ImageEngine;
 use Tavaan\Engines\Image\Exceptions\ImageEngineException;
@@ -333,5 +334,180 @@ return static function (TestRunner $t): void {
         $t->assertSame('tavaan-framework', $slug->make('Tavaan Framework'));
         $t->assertSame('slam-dnya', $slug->make('سلام دنیا!'));
         $slug->shutdown();
+    });
+
+    // ───────── دور ۲ — CRIT-1: NetworkGuard اعتبارسنجی A+AAAA + پین CURLOPT_RESOLVE
+    $t->run('NetworkGuard: اعتبارسنجی نشانی — رد لوکال/خصوصی/لینک‌محلی IPv4 و IPv6 (شامل دورزدن AAAA)', function () use ($t): void {
+        $g = new NetworkGuard(false);
+        // هر نشانی ناامن (IPv4 + IPv6) باید fail-closed رد شود — این همان
+        // اعتبارسنجی per-IP است که روی فهرست A+AAAA حل‌شده اجرا می‌شود، پس
+        // یک AAAA خصوصی (مثلاً fc00::1) نیز رد می‌شود.
+        $rejected = ['fc00::1', 'fe80::1', '::1', '::ffff:127.0.0.1', '0.0.0.0', '127.0.0.1', '10.0.0.1', '169.254.169.254', '172.16.0.1', '192.168.1.1'];
+        foreach ($rejected as $ip) {
+            $t->expectException(Network::class, static function () use ($g, $ip): void {
+                $g->resolveAndValidateHost($ip, 'http://example.invalid/');
+            }, 'نشانی ناامن باید رد شود: ' . $ip);
+        }
+        // نشانی عمومی مجاز است و در فهرست پین برمی‌گردد.
+        $info = $g->validateUrl('http://8.8.8.8/path');
+        $t->assertSame(['8.8.8.8'], $info['ips']);
+        $t->assertSame('8.8.8.8', $info['host']);
+        $t->assertNull($info['port']);
+        // خطوط CURLOPT_RESOLVE برای پین کردن curl به نشانی‌های امن.
+        $lines = $g->buildResolveLines('8.8.8.8', $info['ips'], null);
+        $t->assertSame(['8.8.8.8:80:8.8.8.8', '8.8.8.8:443:8.8.8.8'], $lines);
+        // با port صریح فقط همان port پین می‌شود.
+        $infoPort = $g->validateUrl('http://8.8.8.8:8080/x');
+        $t->assertSame(8080, $infoPort['port']);
+        $t->assertSame(['8.8.8.8:8080:8.8.8.8'], $g->buildResolveLines('8.8.8.8', $infoPort['ips'], $infoPort['port']));
+        // allowLoopback = حل/اعتبارسنجی را نادیده می‌گیرد و فهرست خالی برمی‌گردد.
+        $loopG = new NetworkGuard(true);
+        $loopInfo = $loopG->validateUrl('http://127.0.0.1/');
+        $t->assertSame([], $loopInfo['ips']);
+    });
+
+    // ───────── دور ۲ — MED-1: redact URL در استثنا (نشتی اعتبار/توکن)
+    $t->run('NetworkGuard: redactUrl/redactedContext نشت user:pass@ و query را می‌بندند', function () use ($t): void {
+        $redacted = NetworkGuard::redactUrl('https://user:pass@host.example/path?token=secret#frag');
+        $t->assertFalse(str_contains($redacted, 'pass'), 'رمز نباید نشت کند');
+        $t->assertFalse(str_contains($redacted, 'token'), 'کلید پرسش نباید نشت کند');
+        $t->assertFalse(str_contains($redacted, 'secret'), 'مقدار پرسش نباید نشت کند');
+        $t->assertTrue(str_contains($redacted, 'host.example'), 'میزبان باید باقی بماند');
+        $ctx = NetworkGuard::redactedContext('https://u:p@h.example/x?k=v', ['scheme' => 'https']);
+        $blob = json_encode($ctx);
+        $t->assertFalse(str_contains($blob, ':p@'), 'اعتبار نباید در زمینه باشد');
+        $t->assertTrue(str_contains($blob, 'h.example'), 'میزبان باید در زمینه باشد');
+        // URL بدون بخش حساس دست‌نخورده برمی‌گردد.
+        $t->assertSame('http://example.com/x', NetworkGuard::redactUrl('http://example.com/x'));
+    });
+
+    // ───────── دور ۲ — HIGH-1: گارد is_uploaded_file پیش از خوانش tmp_name
+    $t->run('UploadEngine: گارد is_uploaded_file پیش از assertSize/assertMime اجرا می‌شود (نشتی size/MIME نیست)', function () use ($t, $root): void {
+        $file = new FileEngine();
+        $file->useRoot($root);
+        $file->register();
+        $file->boot();
+        $u = new UploadEngine($file);
+        $u->register();
+        $u->boot();
+        // یک فایل موقتِ واقعی (غیر آپلودی) با محتوای PNG و حجم متمایز.
+        $tmp = tempnam(sys_get_temp_dir(), 'tavaan-up');
+        $content = str_repeat('Z', 4242);
+        file_put_contents((string) $tmp, $content);
+        $e = $t->expectException(UploadEngineException::class, static function () use ($u, $tmp): void {
+            $u->handle(['name' => 'pic.png', 'tmp_name' => (string) $tmp, 'error' => \UPLOAD_ERR_OK], 'uploads');
+        }, 'tmp_name جعلی باید رد شود');
+        // چون گارد پیش از assertSize/assertMime اجرا می‌شود، زمینه نباید کلیدهای
+        // size/detected/expected را داشته باشد — یعنی خوانش tmp_name انجام نشده.
+        $ctx = $e->context();
+        $t->assertFalse(array_key_exists('size', $ctx), 'زمینه نباید شامل size باشد');
+        $t->assertFalse(array_key_exists('detected', $ctx), 'زمینه نباید شامل MIME شناسایی‌شده باشد');
+        $t->assertFalse(array_key_exists('expected', $ctx), 'زمینه نباید شامل MIME مورد انتظار باشد');
+        $blob = $e->getMessage() . json_encode($ctx);
+        $t->assertFalse(str_contains($blob, '4242'), 'حجم نباید در استثنا نشت کند');
+        $t->assertFalse(str_contains($blob, 'image/png'), 'MIME نباید در استثنا نشت کند');
+        $u->shutdown();
+        $file->shutdown();
+        @unlink((string) $tmp);
+    });
+
+    // ───────── دور ۲ — HIGH-2: تزریق ویژگی Set-Cookie از طریق ;/,/whitespace و Domain
+    $t->run('CookieEngine: تزریق ;/,/whitespace در path و Domain نامعتبر مسدود می‌شود', function () use ($t): void {
+        $c = new CookieEngine();
+        $c->register();
+        $c->boot();
+        $t->expectException(CookieEngineException::class, static function () use ($c): void {
+            $c->build('s', 'v', new CookieProfile(path: '/; Domain=evil.com'));
+        }, 'تزریق ; در path باید مسدود شود');
+        $t->expectException(CookieEngineException::class, static function () use ($c): void {
+            $c->build('s', 'v', new CookieProfile(path: '/, evil'));
+        }, 'تزریق , در path باید مسدود شود');
+        $t->expectException(CookieEngineException::class, static function () use ($c): void {
+            $c->build('s', 'v', new CookieProfile(path: '/a b'));
+        }, 'فضای سفید در path باید مسدود شود');
+        $t->expectException(CookieEngineException::class, static function () use ($c): void {
+            $c->build('s', 'v', new CookieProfile(domain: "evil.com\r\nX: y"));
+        }, 'CRLF در Domain باید مسدود شود');
+        $t->expectException(CookieEngineException::class, static function () use ($c): void {
+            $c->build('s', 'v', new CookieProfile(domain: 'evil.com; Path=/'));
+        }, 'تزریق ; در Domain باید مسدود شود');
+        // Domain معتبر سبز است و در هدر می‌نشیند.
+        $hdr = $c->build('s', 'v', new CookieProfile(domain: 'example.com'));
+        $t->assertTrue(str_contains($hdr, 'Domain=example.com'));
+        $c->shutdown();
+    });
+
+    // ───────── دور ۲ — Fix 5: سقف تغییرمسیر واقعاً استثنا می‌دهد (نه بازگرداندن ۳xx)
+    $t->run('HttpClientEngine: زنجیرهٔ تغییرمسیر بیش از maxRedirects استثنا می‌دهد (نه ۳xx)', function () use ($t): void {
+        // سرور توکار محلی که همیشه ۳۰۲ به خودش می‌دهد.
+        $router = sys_get_temp_dir() . '/tavaan-redir-' . bin2hex(random_bytes(3)) . '.php';
+        file_put_contents($router, '<?php http_response_code(302); header("Location: /loop"); echo "redirecting";');
+        // یک port آزاد انتخاب کن (bind به 0، سپس ببند).
+        $probe = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        $t->assertTrue($probe !== false, 'انتخاب port آزاد باید موفق باشد');
+        $name = stream_socket_get_name($probe, false);
+        fclose($probe);
+        $port = (int) substr((string) $name, strrpos((string) $name, ':') + 1);
+        $spec = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $proc = proc_open([\PHP_BINARY, '-S', '127.0.0.1:' . $port, $router], $spec, $pipes);
+        try {
+            // صبر کن تا سرور بالا بیاید.
+            $up = false;
+            for ($i = 0; $i < 50; $i++) {
+                usleep(100000);
+                $fp = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.2);
+                if ($fp) {
+                    fclose($fp);
+                    $up = true;
+                    break;
+                }
+            }
+            $t->assertTrue($up, 'سرور توکار باید بالا بیاید');
+            $client = new HttpClientEngine(allowLoopback: true, maxRedirects: 3);
+            $client->register();
+            $client->boot();
+            $t->expectException(Network::class, static function () use ($client, $port): void {
+                $client->get('http://127.0.0.1:' . $port . '/start');
+            }, 'زنجیرهٔ نامتناهی باید پس از maxRedirects استثنا بدهد');
+            $client->shutdown();
+        } finally {
+            if (is_resource($proc)) {
+                foreach ($pipes as $p) {
+                    if (is_resource($p)) {
+                        fclose($p);
+                    }
+                }
+                proc_terminate($proc, 9);
+                proc_close($proc);
+            }
+            @unlink($router);
+        }
+    });
+
+    // ───────── دور ۲ — Fix 6: بسط فهرست سیاه پسوندهای اجرایی
+    $t->run('UploadEngine: فهرست سیاه بسط‌یافته (php5/php7/php8/phtm/shtml/cgi/pl/py/asp/aspx/jsp/war/user.ini) رد می‌شود', function () use ($t, $root): void {
+        $file = new FileEngine();
+        $file->useRoot($root);
+        $file->register();
+        $file->boot();
+        $profile = UploadProfile::default();
+        $denyAdded = ['php5', 'php7', 'php8', 'phtm', 'shtml', 'cgi', 'pl', 'py', 'asp', 'aspx', 'jsp', 'war', 'user.ini'];
+        foreach ($denyAdded as $ext) {
+            $t->assertTrue(in_array($ext, $profile->denyList, true), 'پسوند باید در فهرست سیاه باشد: ' . $ext);
+        }
+        // هر پسوندِ افزوده‌شده به‌عنوان پسوند نهایی باید رد شود (با tmp آپلودی جعلی).
+        $tmp = tempnam(sys_get_temp_dir(), 'tavaan-up');
+        file_put_contents((string) $tmp, 'x');
+        $u = new UploadEngine($file, $profile);
+        $u->register();
+        $u->boot();
+        foreach ($denyAdded as $ext) {
+            $t->expectException(UploadEngineException::class, static function () use ($u, $tmp, $ext, $profile): void {
+                $u->handle(['name' => 'f.' . $ext, 'tmp_name' => (string) $tmp, 'error' => \UPLOAD_ERR_OK], 'uploads', $profile);
+            }, 'پسوند سیاه باید رد شود: ' . $ext);
+        }
+        $u->shutdown();
+        $file->shutdown();
+        @unlink((string) $tmp);
     });
 };

@@ -27,12 +27,13 @@ final class CookieEngine extends AbstractEngine
         $profile = $profile ?? CookieProfile::default();
         $this->assertName($name);
         $this->assertPath($profile->path);
+        $domain = $this->assertDomain($profile->domain);
         $sameSite = $this->assertSameSite($profile->sameSite);
         $parts = [$name . '=' . rawurlencode($value)];
         $parts[] = 'Max-Age=' . max(0, $profile->maxAge);
         $parts[] = 'Path=' . $profile->path;
-        if ($profile->domain !== null && $profile->domain !== '') {
-            $parts[] = 'Domain=' . $profile->domain;
+        if ($domain !== null && $domain !== '') {
+            $parts[] = 'Domain=' . $domain;
         }
         if ($profile->secure) {
             $parts[] = 'Secure';
@@ -114,9 +115,28 @@ final class CookieEngine extends AbstractEngine
 
     private function assertPath(string $path): void
     {
-        if (!str_starts_with($path, '/') || str_contains($path, "\r") || str_contains($path, "\n")) {
+        // رد تزریق ویژگی Set-Cookie: جداکنندهٔ ; و , و فضای سفید، در کنار
+        // \r\n. بدون این، path='/; Domain=evil.com' یک ویژگی Domain تزریق می‌کند.
+        if (!str_starts_with($path, '/') || preg_match('/[;,\s\r\n]/', $path) === 1) {
             CookieEngineException::raise('مسیر کوکی نامعتبر — invalid cookie path: ' . $path, ['path' => $path]);
         }
+    }
+
+    private function assertDomain(?string $domain): ?string
+    {
+        if ($domain === null || $domain === '') {
+            return $domain;
+        }
+        // اعتبارسنجی hostname + رد جداکننده/تزریق (؛ ، \r\n) برای جلوگیری از
+        // تزریق ویژگی از طریق Domain.
+        if (
+            filter_var($domain, \FILTER_VALIDATE_DOMAIN, \FILTER_FLAG_HOSTNAME) === false
+            || preg_match('/[;,\r\n]/', $domain) === 1
+        ) {
+            CookieEngineException::raise('دامنهٔ کوکی نامعتبر — invalid cookie domain: ' . $domain, ['domain' => $domain]);
+        }
+
+        return $domain;
     }
 
     private function assertSameSite(string $sameSite): string

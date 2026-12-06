@@ -28,7 +28,7 @@ final readonly class UploadProfile
             'zip' => 'application/zip',
         ],
         public int $maxBytes = 5_000_000,
-        public array $denyList = ['php', 'phar', 'phtml', 'phps', 'htaccess', 'htpasswd', 'exe', 'sh', 'bat', 'com', 'cmd', 'vbs', 'js', 'svg', 'html', 'htm'],
+        public array $denyList = ['php', 'php5', 'php7', 'php8', 'phar', 'phtml', 'phtm', 'phps', 'shtml', 'htaccess', 'htpasswd', 'user.ini', 'exe', 'sh', 'bat', 'com', 'cmd', 'vbs', 'cgi', 'pl', 'py', 'asp', 'aspx', 'jsp', 'war', 'js', 'svg', 'html', 'htm'],
     ) {
     }
 

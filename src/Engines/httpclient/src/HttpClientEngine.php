@@ -12,11 +12,13 @@ use Tavaan\Exception\Infrastructure\Network;
 /**
  * موتور ۸ — Http Client: درخواست خروجی با curl (phase 70، io).
  *
- * مهارهای امنیتی: اعتبارسنجی SSRF (NetworkGuard — طرح/میزبان)، محدودسازی
- * طرح‌ها به http|https، تأیید گواهی SSL، رد تزریق سرآیند (\r\n)، و پیگیری
- * تغییرمسیر در PHP با بازاعتبارسنجی هر Location (سقف maxRedirects).
- * طرح file:// و گopher و میزبان‌های لوکال/خصوصی/متادیتا مسدودند.
- * وابستگی: بدون (engine.stream حذف شد — استفاده نمی‌کرد).
+ * مهارهای امنیتی: اعتبارسنجی SSRF (NetworkGuard — طرح/میزبان با حل A+AAAA و
+ * اعتبارسنجی هر نشانی)، پین کردن CURLOPT_RESOLVE به نشانی‌های امن (بستن
+ * DNS-rebinding و دورزدن IPv6/Happy-Eyeballs)، محدودسازی طرح‌ها به
+ * http|https، تأیید گواهی SSL، رد تزریق سرآیند (\r\n)، پیگیری تغییرمسیر در
+ * PHP با بازاعتبارسنجی و بازپین هر Location، و سقف maxRedirects که اکنون
+ * واقعاً استثنا می‌دهد (نه بازگرداندن ۳xx نهایی). URLها در استثناها
+ * redact می‌شوند تا اعتبار/توکن نشت نکنند. وابستگی: بدون.
  */
 final class HttpClientEngine extends AbstractEngine
 {
@@ -35,26 +37,35 @@ final class HttpClientEngine extends AbstractEngine
     /** @param array<string, string|int> $headers */
     public function request(string $method, string $url, ?string $body = null, array $headers = [], ?int $timeout = null): array
     {
-        $this->guard->validateUrl($url);
+        $info = $this->guard->validateUrl($url);
         $cleanHeaders = $this->validateHeaders($headers);
         $current = $url;
         $currentMethod = strtoupper($method);
         $currentBody = $body;
+        $currentResolve = $this->resolveLines($info);
         $max = $this->maxRedirects;
-        for ($hop = 0; $hop <= $max; $hop++) {
-            $response = $this->execute($currentMethod, $current, $currentBody, $cleanHeaders, $timeout ?? $this->timeout);
-            if ($hop < $max && $response['status'] >= 300 && $response['status'] < 400 && isset($response['headers']['location'])) {
-                $next = $this->guard->resolveRedirect($current, (string) $response['headers']['location']);
-                $this->guard->validateUrl($next);
-                $current = $next;
-                $currentMethod = 'GET';
-                $currentBody = null;
-                continue;
+        $redirects = 0;
+        while (true) {
+            $response = $this->execute($currentMethod, $current, $currentBody, $cleanHeaders, $timeout ?? $this->timeout, $currentResolve);
+            $isRedirect = $response['status'] >= 300 && $response['status'] < 400 && isset($response['headers']['location']);
+            if (!$isRedirect) {
+                return $response;
             }
-
-            return $response;
+            // هنوز یک تغییرمسیر داریم — اگر سقف پر شده، fail-closed.
+            if ($redirects >= $max) {
+                Network::raise(
+                    'سقف تغییرمسیر — too many redirects: ' . $this->maxRedirects,
+                    NetworkGuard::redactedContext($current, ['max' => $this->maxRedirects, 'redirects' => $redirects]),
+                );
+            }
+            $next = $this->guard->resolveRedirect($current, (string) $response['headers']['location']);
+            $info = $this->guard->validateUrl($next); // بازحل + بازپین برای میزبان جدید.
+            $current = $next;
+            $currentMethod = 'GET';
+            $currentBody = null;
+            $currentResolve = $this->resolveLines($info);
+            $redirects++;
         }
-        Network::raise('سقف تغییرمسیر — too many redirects: ' . $this->maxRedirects, ['url' => $url, 'max' => $this->maxRedirects]);
     }
 
     /** @param array<string, string> $headers */
@@ -110,12 +121,32 @@ final class HttpClientEngine extends AbstractEngine
         return $clean;
     }
 
-    /** @param array<string, string> $headers */
-    private function execute(string $method, string $url, ?string $body, array $headers, int $timeout): array
+    /**
+     * خطوط CURLOPT_RESOLVE را از ابردادهٔ validateUrl می‌سازد؛ وقتی نشانی‌ای
+     * پین نشده (مثلاً allowLoopback) آرایهٔ خالی برمی‌گردد.
+     *
+     * @param array{host:string, port:?int, scheme:string, ips:list<string>} $info
+     *
+     * @return list<string>
+     */
+    private function resolveLines(array $info): array
+    {
+        if ($info['ips'] === []) {
+            return [];
+        }
+
+        return $this->guard->buildResolveLines($info['host'], $info['ips'], $info['port']);
+    }
+
+    /**
+     * @param array<string, string>    $headers
+     * @param list<string>             $resolveLines
+     */
+    private function execute(string $method, string $url, ?string $body, array $headers, int $timeout, array $resolveLines = []): array
     {
         $ch = curl_init($url);
         if ($ch === false) {
-            Network::raise('شکست آغاز curl — curl init failure', ['url' => $url]);
+            Network::raise('شکست آغاز curl — curl init failure', NetworkGuard::redactedContext($url));
         }
         $responseHeaders = [];
         $headerLines = [];
@@ -142,6 +173,10 @@ final class HttpClientEngine extends AbstractEngine
                 return strlen($line);
             },
         ];
+        // پین کردن curl به نشانی‌های اعتبارسنجی‌شده — بدون حل مجدد.
+        if ($resolveLines !== []) {
+            $options[\CURLOPT_RESOLVE] = $resolveLines;
+        }
         if ($this->caInfo !== null) {
             $options[\CURLOPT_CAINFO] = $this->caInfo;
         }
@@ -153,7 +188,7 @@ final class HttpClientEngine extends AbstractEngine
         if ($result === false) {
             $error = curl_error($ch);
             curl_close($ch);
-            Network::raise('خطای انتقال شبکه — network transfer error: ' . $error, ['url' => $url]);
+            Network::raise('خطای انتقال شبکه — network transfer error: ' . $error, NetworkGuard::redactedContext($url));
         }
         $status = (int) curl_getinfo($ch, \CURLINFO_RESPONSE_CODE);
         curl_close($ch);

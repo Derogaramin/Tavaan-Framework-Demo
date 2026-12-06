@@ -39,11 +39,9 @@ final class UploadEngine extends AbstractEngine
         $original = (string) ($upload['name'] ?? '');
         $tmp = (string) ($upload['tmp_name'] ?? '');
         $this->assertName($original, $profile);
+        $this->assertUploaded($tmp);
         $this->assertSize($tmp, $profile);
         $this->assertMime($tmp, $original, $profile);
-        if (!is_uploaded_file($tmp)) {
-            UploadEngineException::raise('tmp_name جعلی — not an uploaded file: ' . $tmp, ['tmp' => $tmp]);
-        }
         $stored = rtrim($targetDir, '/') . '/' . bin2hex(random_bytes(8)) . '.' . $this->extension($original);
         if (!move_uploaded_file($tmp, $this->file->safePath($stored))) {
             UploadEngineException::raise('شکست انتقال بارگذاری — upload move failure: ' . $stored, ['stored' => $stored]);
@@ -71,6 +69,17 @@ final class UploadEngine extends AbstractEngine
     {
         if (($upload['error'] ?? \UPLOAD_ERR_NO_FILE) !== \UPLOAD_ERR_OK) {
             UploadEngineException::raise('بارگذاری خطادار — upload error code: ' . (string) ($upload['error'] ?? '?'), ['error' => $upload['error'] ?? null]);
+        }
+    }
+
+    /**
+     * گارد is_uploaded_file — باید پیش از هر خوانش tmp_name (assertSize/assertMime)
+     * اجرا شود تا یک tmp_name جعلی «oracle» نشود (نشتی وجود/حجم/MIME فایل).
+     */
+    private function assertUploaded(string $tmp): void
+    {
+        if ($tmp === '' || !is_uploaded_file($tmp)) {
+            UploadEngineException::raise('tmp_name جعلی — not an uploaded file: ' . $tmp, ['tmp' => $tmp]);
         }
     }
 
