@@ -28,6 +28,7 @@ use Tavaan\Engines\ConnectionPool\ConnectionPoolEngine;
 use Tavaan\Engines\Migration\MigrationEngine;
 use Tavaan\Engines\Migration\Migration;
 use Tavaan\Engines\Migration\Exceptions\MigrationEngineException;
+use Tavaan\Engines\OrmCore\OrmCoreEngine;
 use Tavaan\Exception\Infrastructure\Connection as ConnectionException;
 use Tavaan\Tests\TestRunner;
 
@@ -408,6 +409,26 @@ return static function (TestRunner $t): void {
         $db->shutdown();
     });
 
+    $t->run('Seeder fail-closed: APP_ENV تنظیم‌نشده → تولید (کارخانه بدون --force مسدود)', function () use ($t): void {
+        // شبیه‌سازی استقرار اشظتباه / کلون تازه / کانتینر بدون env: APP_ENV حذف می‌شود.
+        $prior = getenv('APP_ENV');
+        try {
+            putenv('APP_ENV');
+            // getenv یا false (unset) یا '' برمی‌گرداند — هر دو توسط ?: به production تبدیل می‌شوند.
+            $current = getenv('APP_ENV');
+            $t->assertTrue($current === false || $current === '', 'APP_ENV must be unset/empty for this test');
+            $seeder = \Tavaan\Engines\Seeder\SeederEngineFactory::create();
+            $t->expectException(SeederEngineException::class, static fn (): mixed => $seeder->seed('any', [['a' => 'b']]), 'unset APP_ENV must be treated as production (fail-closed, no --force)');
+        } finally {
+            // بازگردانی env برای جلوگیری از نشت به سایر تست‌ها
+            if ($prior === false) {
+                putenv('APP_ENV');
+            } else {
+                putenv('APP_ENV=' . $prior);
+            }
+        }
+    });
+
     // ===================== Migration =====================
     $t->run('Migration بستهٔ اتمیک: شکست دوم، اولی را rollback و ثبت نمی‌کند', function () use ($t): void {
         $db = tavaan_sqlsafety_fresh_db();
@@ -539,5 +560,73 @@ return static function (TestRunner $t): void {
         $t->assertInstanceOf(\Tavaan\Engines\Repository\RepositoryEngine::class, \Tavaan\Engines\Repository\RepositoryEngineFactory::create());
         $t->assertInstanceOf(\Tavaan\Engines\OrmCore\OrmCoreEngine::class, \Tavaan\Engines\OrmCore\OrmCoreEngineFactory::create());
         $t->assertInstanceOf(ConnectionPoolEngine::class, \Tavaan\Engines\ConnectionPool\ConnectionPoolEngineFactory::create());
+    });
+
+    // ===================== OrmCore SQLi (مربوط به DOC-FOLLOWUP-011) =====================
+    $t->run('OrmCore ردِ SQLi شناسهٔ جدول در find/persist/findBy/delete', function () use ($t): void {
+        $db = tavaan_sqlsafety_fresh_db();
+        $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT)');
+        $orm = new OrmCoreEngine($db);
+        $orm->register();
+        $orm->boot();
+        $evilTable = 'users" WHERE 1=1 --';
+        // find — data-exfiltration vector باید رد شود
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->find($evilTable, 1), 'bad table in find must throw (identifier rejected)');
+        // persist INSERT path — ستون‌ها به‌طور ضمنی از Quoter عبور می‌کنند اما table ابتدا بررسی می‌شود
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist($evilTable, ['name' => 'x']), 'bad table in persist(INSERT) must throw');
+        // persist UPDATE path
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist($evilTable, ['id' => 1, 'name' => 'x']), 'bad table in persist(UPDATE) must throw');
+        // findBy
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->findBy($evilTable, []), 'bad table in findBy must throw');
+        // delete
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->delete($evilTable, 1), 'bad table in delete must throw');
+        $orm->shutdown();
+        $db->shutdown();
+    });
+
+    $t->run('OrmCore ردِ تزریق کلید ستون در persist (INSERT + UPDATE)', function () use ($t): void {
+        $db = tavaan_sqlsafety_fresh_db();
+        $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY, "name" TEXT)');
+        $orm = new OrmCoreEngine($db);
+        $orm->register();
+        $orm->boot();
+        // INSERT با کلید ستون مخرب (subquery injection)
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist('users', ['id, evil) VALUES (?, (SELECT 1)) --' => 1]), 'malicious column key in persist(INSERT) must throw');
+        // UPDATE با کلید ستون مخرب
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist('users', ['id' => 1, 'col" = 1 OR 1=1 --' => 'x']), 'malicious column key in persist(UPDATE) must throw');
+        $orm->shutdown();
+        $db->shutdown();
+    });
+
+    $t->run('OrmCore ردِ تزریق ستون در findBy', function () use ($t): void {
+        $db = tavaan_sqlsafety_fresh_db();
+        $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY, "name" TEXT)');
+        $orm = new OrmCoreEngine($db);
+        $orm->register();
+        $orm->boot();
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->findBy('users', ['col" = 1 OR 1=1 --' => 1]), 'malicious column key in findBy must throw');
+        $orm->shutdown();
+        $db->shutdown();
+    });
+
+    $t->run('OrmCore رفت‌وبرگشت مسیر خوش (رگرسیون: شناسه‌های معتبر هنوز کار می‌کنند)', function () use ($t): void {
+        $db = tavaan_sqlsafety_fresh_db();
+        $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT, "email" TEXT)');
+        $orm = new OrmCoreEngine($db);
+        $orm->register();
+        $orm->boot();
+        $id = $orm->persist('users', ['name' => 'مریم', 'email' => 'm@tavaan.local']);
+        $t->assertTrue($id > 0, 'insert must return a positive id');
+        $row = $orm->find('users', $id);
+        $t->assertSame('مریم', $row['name'] ?? null, 'find must return the inserted row');
+        $found = $orm->findBy('users', ['name' => 'مریم']);
+        $t->assertSame(1, count($found), 'findBy must match the inserted row');
+        $t->assertSame('m@tavaan.local', $found[0]['email']);
+        $orm->persist('users', ['id' => $id, 'name' => 'سارا']); // UPDATE path
+        $t->assertSame('سارا', $orm->find('users', $id)['name'], 'update must persist new name');
+        $orm->delete('users', $id);
+        $t->assertNull($orm->find('users', $id), 'delete must remove the row');
+        $orm->shutdown();
+        $db->shutdown();
     });
 };

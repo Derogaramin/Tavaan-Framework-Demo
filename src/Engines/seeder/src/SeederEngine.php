@@ -13,7 +13,12 @@ use Tavaan\Engines\Seeder\Exceptions\SeederEngineException;
 /**
  * موتور ۲۰ — Seeder: بذرکاری داده (phase 260، persistence).
  *
- * محافظ تولید: APP_ENV=production بدون --force → استثنا.
+ * محافظ تولید: APP_ENV=production بدون --force → استثنا. توجه: کارخانهٔ
+ * SeederEngineFactory در صورت تنظیم‌نبودن APP_ENV (استقرار اشتباه، کلون تازه،
+ * کانتینر بدون env) fail-closed عمل می‌کند و env را 'production' فرض می‌کند —
+ * یعنی seed() بدون --force مسدود می‌ماند تا تنظیم صریح APP_ENV به development/
+ * testing/staging. سازندهٔ مستقیم با env='' همچنان غیرتولید در نظر گرفته می‌شود
+ * (تنها برای آزمون‌های صریح).
  * حالت‌های idempotency: insert (پیش‌فرض) | upsert (ON CONFLICT) | truncate (DELETE قبلی، نیازمند force).
  * همهٔ شناسه‌ها از Quoter::quote عبور می‌کنند؛ درج پارامتری؛ پوشش تراکنشی.
  * خروجی ساخت‌یافته: ['inserted'=>N, 'skipped'=>M, 'table'=>...].

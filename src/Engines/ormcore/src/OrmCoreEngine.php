@@ -7,6 +7,7 @@ namespace Tavaan\Engines\OrmCore;
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
 use Tavaan\Engines\Database\DatabaseEngine;
+use Tavaan\Engines\Database\Quoter;
 use Tavaan\Engines\Transaction\TransactionEngine;
 
 /**
@@ -14,6 +15,11 @@ use Tavaan\Engines\Transaction\TransactionEngine;
  *
  * persist/find/delete عمومی + کارخانهٔ Repository با موجودیت نوع‌دار.
  * وابستگی: engine.database، engine.query-builder.
+ *
+ * امنیت شناسه: هر $table و $column و کلید array_keys($row|$sets) پیش از درج در SQL
+ * از Quoter::quote عبور می‌کند (الگوی ^[a-zA-Z_][a-zA-Z0-9_]*$؛ انحراف → DatabaseEngineException
+ * با nameHash). مقادیر همواره bound با ? هستند. بازنویسی کامل (RepositoryContract generics،
+ * fillable، hydration) معوق به گروه ۵ — DOC-FOLLOWUP-012؛ خود SQLi رفع‌شده (DOC-FOLLOWUP-011 resolved).
  */
 final class OrmCoreEngine extends AbstractEngine
 {
@@ -32,7 +38,10 @@ final class OrmCoreEngine extends AbstractEngine
     public function tableOf(string $entityClass): string
     {
         if (!isset($this->tableMap[$entityClass])) {
-            \Tavaan\Exception\Infrastructure\Hydration::raise('نگاشت جدول برای موجودیت نیست — no table mapping: ' . $entityClass, ['class' => $entityClass]);
+            \Tavaan\Exception\Infrastructure\Hydration::raise(
+                'نگاشت جدول برای موجودیت نیست — no table mapping',
+                ['classHash' => hash('sha256', $entityClass)],
+            );
         }
 
         return $this->tableMap[$entityClass];
@@ -45,24 +54,25 @@ final class OrmCoreEngine extends AbstractEngine
             $id = (int) $row['id'];
             $sets = $row;
             unset($sets['id']);
-            $sql = 'UPDATE "' . $table . '" SET ' . implode(', ', array_map(static fn ($c): string => '"' . $c . '" = ?', array_keys($sets))) . ' WHERE "id" = ?';
+            $setClause = implode(', ', array_map(static fn (string $c): string => Quoter::quote($c) . ' = ?', array_keys($sets)));
+            $sql = 'UPDATE ' . Quoter::quote($table) . ' SET ' . $setClause . ' WHERE "id" = ?';
             $this->database->execute($sql, [...array_values($sets), $id]);
 
             return $id;
         }
-        $columns = array_keys($row);
-        $sql = 'INSERT INTO "' . $table . '" (' . implode(', ', $columns) . ') VALUES (' . rtrim(str_repeat('?, ', count($columns)), ', ') . ')';
+        $quoted = array_map(static fn (string $c): string => Quoter::quote($c), array_keys($row));
+        $placeholders = rtrim(str_repeat('?, ', count($quoted)), ', ');
+        $sql = 'INSERT INTO ' . Quoter::quote($table) . ' (' . implode(', ', $quoted) . ') VALUES (' . $placeholders . ')';
         $this->database->execute($sql, array_values($row));
 
-        // شناسهٔ درج را به‌صورت خام می‌گیریم و به int cast می‌کنیم (compat با نوع بازگشتی int).
-        // این یک اصلاح سازگاری است (NOT رفع SQLi شناسه — DOC-FOLLOWUP-011).
+        // شناسهٔ درج به‌صورت خام و cast به int (compat با نوع بازگشتی int — نه رفع SQLi).
         return (int) $this->database->lastInsertId();
     }
 
     /** @return array<string, mixed>|null */
     public function find(string $table, int $id): ?array
     {
-        $rows = $this->database->query('SELECT * FROM "' . $table . '" WHERE "id" = ? LIMIT 1', [$id]);
+        $rows = $this->database->query('SELECT * FROM ' . Quoter::quote($table) . ' WHERE "id" = ? LIMIT 1', [$id]);
 
         return $rows[0] ?? null;
     }
@@ -70,10 +80,11 @@ final class OrmCoreEngine extends AbstractEngine
     /** @return list<array<string, mixed>> @param array<string, mixed> $where */
     public function findBy(string $table, array $where = [], int $limit = 100): array
     {
-        $sql = 'SELECT * FROM "' . $table . '"';
+        $sql = 'SELECT * FROM ' . Quoter::quote($table);
         $params = [];
+        $hasWhere = false;
         foreach ($where as $column => $value) {
-            $sql .= (isset($hasWhere) ? ' AND' : ' WHERE') . ' "' . $column . '" = ?';
+            $sql .= ($hasWhere ? ' AND ' : ' WHERE ') . Quoter::quote($column) . ' = ?';
             $hasWhere = true;
             $params[] = $value;
         }
@@ -84,7 +95,7 @@ final class OrmCoreEngine extends AbstractEngine
 
     public function delete(string $table, int $id): void
     {
-        $this->database->execute('DELETE FROM "' . $table . '" WHERE "id" = ?', [$id]);
+        $this->database->execute('DELETE FROM ' . Quoter::quote($table) . ' WHERE "id" = ?', [$id]);
     }
 
     /**

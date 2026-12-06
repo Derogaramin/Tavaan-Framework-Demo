@@ -405,7 +405,7 @@
 - نوع: [x] مغایر
 - یافتهٔ کد: بدون محافظ تولید؛ بدون idempotency؛ شناسه‌ها concat؛ خروجی int.
 - تصحیح: محافظ تولید (`APP_ENV=production` بدون `--force` → استثنا)؛ حالت‌های `insert|upsert|truncate` (truncate نیازمند force)؛ شناسه‌ها از Quoter؛ خروجی ساخت‌یافته `['inserted','skipped','table']`.
-- وضعیت: [x] بروزرسانی شد
+- وضعیت: [x] بروزرسانی شد (دور ۲: رفع fail-open در کارخانه — `APP_ENV` تنظیم‌نشده اکنون 'production' فرض می‌شود تا `--force`؛ مستندسازی در docblock موتور).
 
 ### DOC-ENG-122 — SchemaBuilderEngine (src/Engines/schemabuilder/)
 - نوع: [x] مغایر
@@ -417,7 +417,7 @@
 - نوع: [x] جراحی کمینه (compat)
 - یافتهٔ کد: الگوی تزریق شناسهٔ خام (concat) مشابه بقیهٔ گروه — بازنویسی کامل در گروه ۵.
 - تصحیحِ این گروه: `(int)` cast روی `lastInsertId()` (compat با نوع بازگشتی `: int` پس از تغییر DatabaseEngine به string)؛ anonymous class `implements RepositoryContract`.
-- وضعیت: [x] بروزرسانی شد (بازنویسی کامل → DOC-FOLLOWUP-011)
+- وضعیت: [x] بروزرسانی شد (دور ۲: رفع SQLi شناسهٔ انتقالی — ۶ سایت concat → `Quoter::quote`، پیام استثنای `tableOf` به hash-only؛ بازنویسی کامل همچنان گروه ۵ → DOC-FOLLOWUP-012)
 
 ### اصلاحات dependsOn (کد ↔ دیسک JSON هم‌سنگ شد)
 - engine.database: `[engine.config]` → `[]` (استفاده‌نشده بود).
@@ -434,7 +434,13 @@
 - وضعیت: [ ] در انتظار (substrate ready، rewiring deferred)
 
 ### DOC-FOLLOWUP-011 — OrmCore تزریق شناسهٔ انتقالی (HIGH — گروه ۵)
-- نوع: [ ] در انتظار
+- نوع: [x] رفع‌شده (دور ۲ گروه ۴)
 - یافته: OrmCoreEngine (`persist`/`find`/`findBy`/`delete`/`repository`) همچنان شناسه‌ها را با concat خام در SQL می‌نویسد (`'"' . $table . '"'` و `'"' . $column . '"'`). PDO prepare از تزریق چنددستوری جلوگیری می‌کند اما تزریق تک‌دستوری شناسه/اپراتور همچنان HIGH است. در محیط تست (شناسه‌های معتبر) سبز است.
 - تصحیح: هنگام بازنویسی کامل OrmCore در گروه ۵، همهٔ شناسه‌ها از `Quoter::quote` عبور کنند.
-- وضعیت: [ ] در انتظار (group 5 owns full OrmCore rewrite)
+- وضعیت: [x] رفع‌شده — دور ۲ گروه ۴: هر `$table`/`$column`/کلید `array_keys($row|$sets)` در هر ۶ سایت SQL (`persist` UPDATE+INSERT، `find`، `findBy` table+column، `delete`) از `Quoter::quote` عبور می‌کند؛ مقادیر همچنان bound با `?`؛ پیام استثنای `tableOf` به hash-only. تست‌های ردِ SQLi در `PersistenceSqlSafetyTest.php` افزوده شد (ردِ جدول مخرب در find/persist/findBy/delete + تزریق کلید ستون در persist INSERT+UPDATE + تزریق ستون در findBy + رگرسیون مسیر خوش). گنجایش مهاجم `RepositoryEngine::for() → OrmCore` اکنون بسته است. بازنویسی کامل OrmCore (RepositoryContract generics، fillable، hydration) همچنان گروه ۵ → DOC-FOLLOWUP-012.
+
+### DOC-FOLLOWUP-012 — بازنویسی کامل OrmCore (RepositoryContract generics، fillable، hydration) (MEDIUM — گروه ۵)
+- نوع: [ ] در انتظار
+- یافته: OrmCoreEngine یک جراحی کمینهٔ compat است: anonymous class درون `repository()`، `RepositoryContract` بدون generics، بدون فیلتر fillable/ guarding، هیدراتاسیون به `HydratorEngine` واگذار اما بدون نگاشت ستون/مستترسازی فیلدها. SQLi شناسه در دور ۲ رفع شد (DOC-FOLLOWUP-011) اما معماری کلی همچنان ضمنی است.
+- تصحیح: بازنویسی کامل در گروه ۵ — `RepositoryContract<T>` با generics، فیلد `fillable`/`guarded` VO، نگاشت ستون↔پراپرتی، هیدراتاسیون صریح با typed setters، جداسازی extract/hydrate. حفظ مانیفست و قرارداد عمومی.
+- وضعیت: [ ] در انتظار (group 5 owns full OrmCore architectural rewrite)
