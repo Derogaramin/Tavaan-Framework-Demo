@@ -10,7 +10,7 @@
 | ۱ | Core Utility | String, Array, Json, Number, Date, Math, Clock, Xml | ۸ | ✅ انجام (مکالمهٔ ۱) |
 | ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ✅ انجام (مکالمهٔ ۲) |
 | ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ✅ انجام (مکالمهٔ ۳) |
-| ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ⬜ |
+| ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ⬜ |
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ⬜ |
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
@@ -67,4 +67,21 @@
 - [x] بازبینی Quality Gate (دور ۱ APPROVE — هر ۱۱ HIGH رفع شد)
 - [x] بازبینی Security Auditor (دور ۱ APPROVE — CRITICAL=0، HIGH=0، هیچ مسئلهٔ جدیدی معرفی نشد)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۸/۱۰، حداقل محور ۷ در آستانه — RedisCache.Arch ۷-پارامتر ctor)
+- [x] مستندسازی و کامیت/پوش
+
+---
+
+## گروه ۴ — Persistence ✅
+وضعیت: [x] انجام شده (مکالمهٔ ۴)
+موتورها: DatabaseEngine(14, src/Engines/database/), QueryBuilderEngine(15, querybuilder/), MigrationEngine(16, migration/), TransactionEngine(17, transaction/), RepositoryEngine(18, repository/), ConnectionPoolEngine(19, connectionpool/), SeederEngine(20, seeder/), SchemaBuilderEngine(122, schemabuilder/)
+وضعیت مستندات: [ ] دسترسی Tavaan-Docs در حال بررسی (DOCS-BACKLOG DOC-DOCS-ACCESS-003)
+امتیاز روبریک: امنیت ۹.۰/۱۰ | معماری ۸.۹/۱۰ | صحت ۹.۰/۱۰ | نگهداری ۸.۶/۱۰ | Production ۸.۷/۱۰ | **میانگین ۸.۹/۱۰**
+- [x] تحلیل و طرح Architect (Explore — PDO واقعی، مقادیر ایمن، شناسه‌ها ناایمن؛ ۰ CRITICAL، ۸ HIGH)
+- [x] پیاده‌سازی دور ۱ (شاخه rewrite/group-4-persistence، commit fa8c938 — رفع ۸ HIGH + quoteIdentifier مرکزی + ۲۹ آزمون SQLi)
+- [x] پیاده‌سازی دور ۲ (commit 1634b34 — رفع ۲ بلاک‌کنندهٔ Sec: OrmCore SQLi + Seeder fail-open)
+- [x] تست‌ها سبز (۵۰۸→۵۴۲/۵۴۲، +۳۴ آزمون در PersistenceSqlSafetyTest)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی Quality Gate (دور ۱ APPROVE)
+- [x] بازبینی Security Auditor (دور ۱ REJECT — ۲ HIGH → دور ۲ APPROVE — هر دو رفع شد)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۹/۱۰، حداقل محور ۸.۶)
 - [x] مستندسازی و کامیت/پوش

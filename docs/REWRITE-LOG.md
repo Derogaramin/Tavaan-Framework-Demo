@@ -155,3 +155,54 @@ origin/main (910cfd0، پس از گروه ۲): ۴۹۱/۴۹۱ سبز، ۱۱۷ okU
 - **برچسب‌گذاری صادقانه survival:** ۴ موتور (MemoryCache/Queue/EventBus/EventDispatcher) vital→non-vital (genuinely in-memory/volatile).
 - **مغایرت مستندات:** dependsOn EventDispatcher += engine.outbox؛ survival ۴ موتور اصلاح شد — هم در کد هم در manifests/*.json.
 **وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۸.۸/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)
+
+---
+
+## مکالمهٔ ۴ — گروه ۴ Persistence — ۱۴۰۴/۰۹/۱۸ (۲۰۲۶-۱۲-۰۶)
+
+### وضعیت پایه
+origin/main (3680dec، پس از گروه ۳): ۵۰۸/۵۰۸ سبز، ۱۱۷ okUnit، ۰ نقص.
+
+### گروه ۴ — Persistence (۸ موتور)
+واحدهای کار: DatabaseEngine(14), QueryBuilderEngine(15), MigrationEngine(16), TransactionEngine(17), RepositoryEngine(18), ConnectionPoolEngine(19), SeederEngine(20), SchemaBuilderEngine(122)
+
+**چرخهٔ ۶نقشه (۲ دور):**
+- Architect (Explore): تحلیل ۸ موتور — **PDO واقعی، نه stub** (برخلاف گروه ۳). مقادیر ایمن (`?` bind)، **اما شناسه‌ها ناایمن** (concat خام). ۰ CRITICAL (PDO prepare چند-statement را مسدود می‌کند) + ۸ HIGH (SQLi شناسه/اپراتور، Seeder بدون prod-guard، Transaction nesting جعلی، ConnectionPool بدون withConnection، ۵/۸ factory شکسته، Migration بدون transaction/rollback، SchemaBuilder $definition خام).
+- Implementer دور ۱ (general-purpose): رفع ۸ HIGH + quoteIdentifier مرکزی + Quoter + operator allowlist + ColumnSpec VO + SAVEPOINT + withConnection + factory‌ها + ۲۹ آزمون SQLi → commit fa8c938.
+- QG + Sec (موازی، Explore): **QG APPROVE**، **Sec REJECT** — ۲ بلاک‌کننده (OrmCore SQLi زنده از طریق Repository؛ Seeder fail-open پیش‌فرض).
+- Implementer دور ۲ (general-purpose): رفع ۲ بلاک‌کننده (OrmCore ۶ سایت → Quoter::quote؛ Seeder `?: 'production'` fail-closed) + ۵ آزمون → commit 1634b34.
+- Sec re-review: **APPROVE** — هر دو FIXED با مدرک، CRITICAL=0، HIGH=0.
+
+**یافته‌ها (نهایی):**
+- CRITICAL: ۰ · HIGH: ۰ (بدون راه‌حل) → تأییدپذیر.
+- MEDIUM: ۲ (SchemaBuilder ColumnSpec ۹-پارامتر VO — idiomatic؛ Migration rollback بدون outer transaction).
+- LOW: ۸ (Database $dsn نه readonly، ConnectionPool close() no-op، Transaction doc “finally” دروغ، Seeder safeRollback silent، و غیره).
+
+**امتیاز روبریک (Coordinator، میانگین دو بازبین):**
+| محور | وزن | امتیاز |
+|---|---|---|
+| امنیت | ۲۵٪ | ۹.۰/۱۰ (SQLi شناسه/اپراتور بسته شد؛ Seeder fail-closed؛ OrmCore SQLi رفع) |
+| معماری | ۲۵٪ | ۸.۹/۱۰ (Quoter/QueryRenderer/ColumnSpec استخراج) |
+| صحت عملکردی | ۲۰٪ | ۹.۰/۱۰ (تأیید مستقل ۵۴۲/۵۴۲ سبز) |
+| قابلیت نگهداری | ۲۰٪ | ۸.۶/۱۰ (ColumnSpec ۹-پارامتر VO، Migration up/down typed mixed) |
+| آمادگی Production | ۱۰٪ | ۸.۷/۱۰ (factory‌ها، isHealthy، SAVEPOINT، withConnection) |
+| **میانگین وزنی** | | **۸.۹/۱۰** |
+
+حداقل محور ۸.۶ (نگهداری — غیربلاک‌کننده).
+
+**تست‌ها:** ۵۰۸ → **۵۴۲/۵۴۲ سبز** (۲۰۲۲ سنجش) | gate: ۱۱۷ okUnit / **۰ نقص** | lint: ۰ خطا
+**commit:** fa8c938 + 1634b34 (main) | **push:** موفق
+**تصمیمات طراحی کلیدی:**
+- `DatabaseEngine::quoteIdentifier()` + `Quoter` (ریشه): اعتبارسنجی `^[a-zA-Z_][a-zA-Z0-9_]*$` + `"...""..."` + nameHash در استثنا. مرکزی برای QueryBuilder/SchemaBuilder/Seeder/OrmCore.
+- QueryBuilder: operator allowlist (`= != <> < <= > >= LIKE NOT LIKE IN NOT IN IS IS NOT`) + Quoter + IN expansion + QueryRenderer extraction.
+- SchemaBuilder: ColumnSpec VO + ColumnType enum allowlist (۹ نوع) + AlterAction + renderColumn.
+- Seeder: prod-guard (`APP_ENV=production` + no `--force` → exception) + fail-closed پیش‌فرض (`getenv('APP_ENV') ?: 'production'`) + modes insert|upsert|truncate.
+- Transaction: SAVEPOINT واقعی (`tavaan_sp_<level>`) + commit-failure → rollBack + idempotent level-0 + deadlock retry (SQLSTATE 40001/40P01، max 3).
+- ConnectionPool: `withConnection(callable)` try/finally + state-reset (rollBack + ATTR reset) + ping-on-acquire (SELECT 1) + idle-eviction + inject Database.
+- Migration: per-migration `tx->run()` + atomic outer batch + `rollback(targetVersion)` LIFO + batch column + destructive sentinel + name validation.
+- Database: `0777`→`0700`+umask + getMessage scrubbed + `lastInsertId(): string` + isHealthy ping.
+- **دور ۲:** OrmCore ۶ سایت concat → `Quoter::quote()` (SQLi زنده از طریق Repository بسته شد)؛ Seeder fail-closed پیش‌فرض.
+- **۷ factory شکسته رفع شد** (Transaction/Migration/Seeder/SchemaBuilder/Repository/OrmCore/ConnectionPool) + ۹ تست manifest fallback حذف شد.
+- **dependsOn اصلاح شد:** database `[]`، query-builder `[]`، migration `[database, transaction]`، repository `[orm-core]`، connection-pool `[database]` (honest).
+- **تعلیق:** DOC-FOLLOWUP-010 (rewiring بدهی persistence گروه ۳ — بستر آماده)؛ DOC-FOLLOWUP-012 (بازنویسی معماری کامل OrmCore — گروه ۵). DOC-FOLLOWUP-011 (OrmCore SQLi) → **resolved** در دور ۲.
+**وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۸.۹/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)
