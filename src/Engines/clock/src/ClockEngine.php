@@ -4,52 +4,28 @@ declare(strict_types=1);
 
 namespace Tavaan\Engines\Clock;
 
-use Tavaan\Contracts\EngineContract;
-use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
+use Tavaan\Engines\AbstractEngine;
+use Tavaan\Exception\Configuration\ConfigInvalid;
 
 /**
- * موتور ۱۱۹ — Clock: ساعت (group utility، phase 185).
+ * موتور 119 — Clock: ساعت (group utility، phase 185).
  *
- * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown.
- * زمان قابل‌کنترل برای تست (freeze/unfreeze). مهاجرت‌شده به ساختار چندفایلی.
+ * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown
+ * از طریق AbstractEngine. زمان قابل‌کنترل برای تست قطعی (testable time).
+ * مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
  */
-final class ClockEngine implements EngineContract, ClockOptionsContract
+final class ClockEngine extends AbstractEngine
 {
-    private string $state = LifecycleContract::STATE_NEW;
+    private const DEFAULT_TIMEZONE = 'Asia/Tehran';
 
     private ?\DateTimeImmutable $frozenAt = null;
 
     private \DateTimeZone $timezone;
 
-    public function __construct()
+    public function __construct(?\DateTimeZone $timezone = null)
     {
-        $this->timezone = new \DateTimeZone('Asia/Tehran');
-    }
-
-    public function register(): void
-    {
-        $this->state = LifecycleContract::STATE_REGISTERED;
-    }
-
-    public function boot(): void
-    {
-        $this->state = LifecycleContract::STATE_BOOTED;
-    }
-
-    public function shutdown(): void
-    {
-        $this->state = LifecycleContract::STATE_SHUTDOWN;
-    }
-
-    public function state(): string
-    {
-        return $this->state;
-    }
-
-    public function isHealthy(): bool
-    {
-        return $this->state === LifecycleContract::STATE_BOOTED;
+        $this->timezone = $timezone ?? new \DateTimeZone(self::DEFAULT_TIMEZONE);
     }
 
     public function manifest(): Manifest
@@ -63,7 +39,11 @@ final class ClockEngine implements EngineContract, ClockOptionsContract
             layer: 0,
             phase: 185,
             group: 'utility',
+            profile: ['shared', 'full'],
+            survival: 'vital',
             dependsOn: [],
+            swappable: false,
+            minImplementations: 1,
         );
     }
 
@@ -96,9 +76,33 @@ final class ClockEngine implements EngineContract, ClockOptionsContract
         return $this->frozenAt !== null;
     }
 
-    /** @param non-empty-string $tz */
+    /**
+     * تنظیم منطقهٔ زمانی.
+     *
+     * @param non-empty-string $tz
+     * @throws \Tavaan\Exception\Configuration\ConfigInvalid اگر منطقهٔ زمانی نامعتبر باشد.
+     */
     public function useTimezone(string $tz): void
     {
-        $this->timezone = new \DateTimeZone($tz);
+        try {
+            $this->timezone = new \DateTimeZone($tz);
+        } catch (\Exception $e) {
+            // PHP 8.4: DateInvalidTimeZoneException (extends Exception).
+            // هر شکست ساخت → پیکربندی نامعتبر دوزبانه.
+            ConfigInvalid::raise(
+                'منطقهٔ زمانی نامعتبر — invalid timezone: ' . $tz,
+                ['timezone' => $tz],
+                $e,
+            );
+        }
+    }
+
+    /**
+     * پاکسازی چرخهٔ عمر: رهاکردن زمان قفل‌شده و بازنشانی منطقهٔ زمانی به پیش‌فرض.
+     */
+    protected function doShutdown(): void
+    {
+        $this->unfreeze();
+        $this->timezone = new \DateTimeZone(self::DEFAULT_TIMEZONE);
     }
 }

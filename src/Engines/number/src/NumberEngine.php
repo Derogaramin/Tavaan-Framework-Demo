@@ -4,45 +4,17 @@ declare(strict_types=1);
 
 namespace Tavaan\Engines\Number;
 
-use Tavaan\Contracts\EngineContract;
-use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
+use Tavaan\Engines\AbstractEngine;
 
 /**
  * موتور 54 — Number: عدد (group utility، phase 170).
  *
- * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown.
- * مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
+ * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown
+ * از طریق AbstractEngine. مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
  */
-final class NumberEngine implements EngineContract
+final class NumberEngine extends AbstractEngine
 {
-    private string $state = LifecycleContract::STATE_NEW;
-
-    public function register(): void
-    {
-        $this->state = LifecycleContract::STATE_REGISTERED;
-    }
-
-    public function boot(): void
-    {
-        $this->state = LifecycleContract::STATE_BOOTED;
-    }
-
-    public function shutdown(): void
-    {
-        $this->state = LifecycleContract::STATE_SHUTDOWN;
-    }
-
-    public function state(): string
-    {
-        return $this->state;
-    }
-
-    public function isHealthy(): bool
-    {
-        return $this->state === LifecycleContract::STATE_BOOTED;
-    }
-
     public function manifest(): Manifest
     {
         return new Manifest(
@@ -54,17 +26,31 @@ final class NumberEngine implements EngineContract
             layer: 0,
             phase: 170,
             group: 'utility',
+            profile: ['shared', 'full'],
+            survival: 'vital',
             dependsOn: [],
+            swappable: false,
+            minImplementations: 1,
         );
     }
 
     // ==== منطق کاربردی عدد ====
 
+    /**
+     * منبع یکپارچهٔ clamp برای کل گام ۲ — MathEngine::clamp به این متد واگذار می‌کند.
+     * مقدار را در بازهٔ [$min, $max] نگه می‌دارد.
+     */
     public static function clamp(int|float $value, int|float $min, int|float $max): int|float
     {
         return max($min, min($max, $value));
     }
 
+    /**
+     * آیا مقدار در بازهٔ [$min, $max] است؟
+     *
+     * شمول两端 Inclusivity: هر دو مرز inclusive (بسته)؛ یعنی $min و $max خودشان
+     * درون بازه به‌شمار می‌آیند (value >= min && value <= max).
+     */
     public static function between(int|float $value, int|float $min, int|float $max): bool
     {
         return $value >= $min && $value <= $max;

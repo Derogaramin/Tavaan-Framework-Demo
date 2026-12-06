@@ -4,45 +4,18 @@ declare(strict_types=1);
 
 namespace Tavaan\Engines\Json;
 
-use Tavaan\Contracts\EngineContract;
-use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
+use Tavaan\Engines\AbstractEngine;
+use Tavaan\Exception\Infrastructure\Json as JsonError;
 
 /**
  * موتور 60 — JSON: جیسون (group utility، phase 201).
  *
- * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown.
- * مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
+ * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown
+ * از طریق AbstractEngine. مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
  */
-final class JsonEngine implements EngineContract
+final class JsonEngine extends AbstractEngine
 {
-    private string $state = LifecycleContract::STATE_NEW;
-
-    public function register(): void
-    {
-        $this->state = LifecycleContract::STATE_REGISTERED;
-    }
-
-    public function boot(): void
-    {
-        $this->state = LifecycleContract::STATE_BOOTED;
-    }
-
-    public function shutdown(): void
-    {
-        $this->state = LifecycleContract::STATE_SHUTDOWN;
-    }
-
-    public function state(): string
-    {
-        return $this->state;
-    }
-
-    public function isHealthy(): bool
-    {
-        return $this->state === LifecycleContract::STATE_BOOTED;
-    }
-
     public function manifest(): Manifest
     {
         return new Manifest(
@@ -54,7 +27,11 @@ final class JsonEngine implements EngineContract
             layer: 0,
             phase: 201,
             group: 'utility',
+            profile: ['shared', 'full'],
+            survival: 'vital',
             dependsOn: [],
+            swappable: false,
+            minImplementations: 1,
         );
     }
 
@@ -63,32 +40,41 @@ final class JsonEngine implements EngineContract
     /** @param array<string, mixed>|\JsonSerializable $data */
     public static function encode(array|\JsonSerializable $data, int $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES): string
     {
-        $json = json_encode($data, $flags);
-        if ($json === false) {
-            throw new \Tavaan\Exception\Infrastructure\Json(
-                'شکست کدگذاری JSON — JSON encode failed: ' . (json_last_error_msg()),
-                ['error' => json_last_error()],
+        try {
+            return json_encode($data, JSON_THROW_ON_ERROR | $flags);
+        } catch (\JsonException $e) {
+            JsonError::raise(
+                'شکست کدگذاری JSON — JSON encode failed: ' . $e->getMessage(),
+                ['error' => $e->getMessage()],
+                $e,
             );
         }
-
-        return $json;
     }
 
     /** @return array<string, mixed> */
-    public static function decodeObject(string $json): array
+    public static function decodeObject(string $json, int $flags = 0): array
     {
-        $decoded = json_decode($json, true);
+        try {
+            $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR | $flags);
+        } catch (\JsonException $e) {
+            JsonError::raise(
+                'شکست کدگشایی JSON — JSON decode failed: ' . $e->getMessage(),
+                ['error' => $e->getMessage()],
+                $e,
+            );
+        }
+
         if (!is_array($decoded)) {
-            throw new \Tavaan\Exception\Infrastructure\Json(
-                'شکست کدگشایی JSON — JSON decode failed: ' . (json_last_error_msg()),
-                ['error' => json_last_error()],
+            JsonError::raise(
+                'خروجی JSON یک آبجکت/آرایه نیست — JSON decode did not yield an array',
+                ['type' => get_debug_type($decoded)],
             );
         }
 
         return $decoded;
     }
 
-    /** اعتبارسنجی رشتهٔ JSON. */
+    /** اعتبارسنجی رشتهٔ JSON (validator: خطا بلعیده می‌شود). */
     public static function isValid(string $json): bool
     {
         try {

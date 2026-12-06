@@ -4,45 +4,18 @@ declare(strict_types=1);
 
 namespace Tavaan\Engines\Math;
 
-use Tavaan\Contracts\EngineContract;
-use Tavaan\Contracts\LifecycleContract;
 use Tavaan\Contracts\Manifest;
+use Tavaan\Engines\AbstractEngine;
+use Tavaan\Engines\Number\NumberEngine;
 
 /**
- * موتور ۵۹ — Math: ریاضیات (group utility، phase ۱۹۹).
+ * موتور 59 — Math: ریاضیات (group utility، phase 199).
  *
- * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown.
- * مهاجرت‌شده به ساختار چندفایلی.
+ * جزء تک‌وظیفهٔ کاربردی هستهٔ گام ۲؛ چرخهٔ عمر قطعی register → boot → shutdown
+ * از طریق AbstractEngine. مرجع مانیفست: مانیفست بسط‌یافتهٔ رسمی در Tavaan-Docs.
  */
-final class MathEngine implements EngineContract, MathOptionsContract
+final class MathEngine extends AbstractEngine
 {
-    private string $state = LifecycleContract::STATE_NEW;
-
-    public function register(): void
-    {
-        $this->state = LifecycleContract::STATE_REGISTERED;
-    }
-
-    public function boot(): void
-    {
-        $this->state = LifecycleContract::STATE_BOOTED;
-    }
-
-    public function shutdown(): void
-    {
-        $this->state = LifecycleContract::STATE_SHUTDOWN;
-    }
-
-    public function state(): string
-    {
-        return $this->state;
-    }
-
-    public function isHealthy(): bool
-    {
-        return $this->state === LifecycleContract::STATE_BOOTED;
-    }
-
     public function manifest(): Manifest
     {
         return new Manifest(
@@ -54,7 +27,11 @@ final class MathEngine implements EngineContract, MathOptionsContract
             layer: 0,
             phase: 199,
             group: 'utility',
+            profile: ['shared', 'full'],
+            survival: 'vital',
             dependsOn: [],
+            swappable: false,
+            minImplementations: 1,
         );
     }
 
@@ -63,23 +40,48 @@ final class MathEngine implements EngineContract, MathOptionsContract
     /** @param list<int|float> $values */
     public static function sum(array $values): int|float
     {
+        self::assertNumeric($values);
+
         return array_sum($values);
     }
 
     /** @param list<int|float> $values */
     public static function average(array $values): float
     {
+        self::assertNumeric($values);
+
         return $values === [] ? 0.0 : array_sum($values) / count($values);
     }
 
-    /** @param list<int|float> $values */
+    /** @param list<int|float> $values @return list<int|float> */
     public static function clampAll(array $values, int|float $min, int|float $max): array
     {
-        return array_map(static fn (int|float $v): int|float => self::clamp($v, $min, $max), $values);
+        return array_map(
+            static fn (int|float $v): int|float => NumberEngine::clamp($v, $min, $max),
+            $values,
+        );
     }
 
+    /**
+     * نسخهٔ واگذارشده به منبع یکپارچه — NumberEngine::clamp.
+     * تکرار ممنوع؛ این متد فقط پلِ API است.
+     */
     public static function clamp(int|float $value, int|float $min, int|float $max): int|float
     {
-        return max($min, min($max, $value));
+        return NumberEngine::clamp($value, $min, $max);
+    }
+
+    /** @param list<mixed> $values */
+    private static function assertNumeric(array $values): void
+    {
+        foreach ($values as $i => $v) {
+            if (!is_int($v) && !is_float($v)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'عنصر غیرعددی در ورودی — non-numeric element at index %d (%s)',
+                    $i,
+                    get_debug_type($v),
+                ));
+            }
+        }
     }
 }

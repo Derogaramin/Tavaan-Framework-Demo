@@ -20,6 +20,7 @@ return static function (TestRunner $t): void {
 
     $t->run('ClockEngine: now/timestamp و freeze/unfreeze', function () use ($t): void {
         $c = new ClockEngine();
+        $c->register();
         $c->boot();
         $t->assertFalse($c->isFrozen());
         $c->freezeAt(new \DateTimeImmutable('2026-01-01T00:00:00', new \DateTimeZone('UTC')));
