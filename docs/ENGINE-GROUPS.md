@@ -1,6 +1,6 @@
 # گروه‌بندی موتورها — بازنویسی Production Senior (روبریک ۸/۱۰)
 
-> مبنای گروه‌بندی: ۱۲۴ مانیفست موتور + ۱۸ گروه PascalCase (کد واقعی). وضعیت واقعی مخزن (origin/main f69abbf → 499697c): ۴۷۰/۴۷۰ سبز، ۱۱۷ okUnit، ۰ نقص، موتورها چندفایلی.
+> مبنای گروه‌بندی: ۱۲۴ مانیفست موتور + ۱۸ گروه PascalCase (کد واقعی). وضعیت واقعی مخزن (origin/main f69abbf → 499697c → a5c911e): ۴۹۱/۴۹۱ سبز، ۱۱۷ okUnit، ۰ نقص، موتورها چندفایلی.
 > **مغایرت با درخواست:** درخواست «۲۴۵/۲۴۵ → ۱۰۴ مهاجرت → ۴۴ قرمز/۴ نقص» با واقعیت هم‌خوان نیست — مهاجرت ۱۰۴ موتور در نشست قبلی (commit 8234995) انجام + ۴۴ قرمز/۴ نقص رفع شد → ۴۵۳ سبز. وضعیت واقعی سبز است.
 
 ## گروه‌بندی ۱۰گانه (۱۱۲ موتور تک‌فایلیِ اصلی + ۲ مهاجرت‌شدهٔ پیشین، اکنون همگی چندفایلی)
@@ -8,7 +8,7 @@
 | # | نام گروه | موتورها | تعداد | وضعیت |
 |---|---|---|---|---|
 | ۱ | Core Utility | String, Array, Json, Number, Date, Math, Clock, Xml | ۸ | ✅ انجام (مکالمهٔ ۱) |
-| ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ⬜ |
+| ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ✅ انجام (مکالمهٔ ۲) |
 | ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ⬜ |
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ⬜ |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ⬜ |
@@ -34,4 +34,21 @@
 - [x] بازبینی Quality Gate (APPROVE — منطق روی مرجع 55d46d2 بازبینی شد؛ ۴ LOW)
 - [x] بازبینی Security Auditor (APPROVE — CRITICAL=0, HIGH=0, ۱ MEDIUM مستند)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۰/۱۰ + تأیید مستقل re-application)
+- [x] مستندسازی و کامیت/پوش
+
+---
+
+## گروه ۲ — IO & Filesystem ✅
+وضعیت: [x] انجام شده (مکالمهٔ ۲)
+موتورها: FileEngine(6, src/Engines/file/), StreamEngine(7, stream/), ProcessEngine(9, process/), ArchiveEngine(10, archive/), ImageEngine(11, image/), UploadEngine(12, upload/), CookieEngine(13, cookie/), SlugEngine(57, slug/), UrlEngine(58, url/), HttpClientEngine(8, httpclient/), UlidEngine(120, ulid/)
+وضعیت مستندات: [ ] دسترسی Tavaan-Docs در حال بررسی (DOCS-BACKLOG DOC-DOCS-ACCESS-003)
+امتیاز روبریک: امنیت ۹.۴/۱۰ | معماری ۸.۸/۱۰ | صحت ۹.۰/۱۰ | نگهداری ۸.۶/۱۰ | Production ۸.۸/۱۰ | **میانگین ۹.۰/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۳ CRITICAL + ۴ HIGH شناسایی)
+- [x] پیاده‌سازی دور ۱ (شاخه rewrite/group-2-io، commit b44a97b — رفع ۳ CRITICAL + ۴ HIGH)
+- [x] پیاده‌سازی دور ۲ (commit a5c911e — رفع ۵ بلاک‌کنندهٔ بازبینی)
+- [x] تست‌ها سبز (۴۷۰→۴۹۱/۴۹۱، +۲۱ آزمون امنیتی در IoSecurityEdgeCasesTest)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی Quality Gate (دور ۱ REJECT → دور ۲ APPROVE)
+- [x] بازبینی Security Auditor (دور ۱ REJECT → دور ۲ APPROVE — تأیید تجربی filter_var/curl/cookie)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۰/۱۰، حداقل محور ۷ در آستانه)
 - [x] مستندسازی و کامیت/پوش

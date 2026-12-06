@@ -61,3 +61,51 @@
 - ClockEngineTest: رفع guard (register قبل از boot — حفظ guard، بدون تضعیف).
 - **مغایرت مستندات:** هیچ — مانیفست‌ها (id/version/phase/group/number) دست‌نخورده.
 **وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۹.۰/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)
+
+---
+
+## مکالمهٔ ۲ — گروه ۲ IO & Filesystem — ۱۴۰۴/۰۹/۱۶ (۲۰۲۶-۱۲-۰۶)
+
+### وضعیت پایه
+origin/main (499697c، پس از گروه ۱): ۴۷۰/۴۷۰ سبز، ۱۱۷ okUnit، ۰ نقص. local همگام شد (درس‌اموخته از مکالمهٔ ۱).
+
+### گروه ۲ — IO & Filesystem (۱۱ موتور)
+واحدهای کار: FileEngine(6), StreamEngine(7), ProcessEngine(9), ArchiveEngine(10), ImageEngine(11), UploadEngine(12), CookieEngine(13), SlugEngine(57), UrlEngine(58), HttpClientEngine(8), UlidEngine(120)
+
+**چرخهٔ ۶نقشه (۲ دور):**
+- Architect (Explore): تحلیل ۱۱ موتور + طرح + DoD — **۳ CRITICAL + ۴ HIGH** شناسایی (C1 SSRF، C2 zip-slip/bomb، C3 forged-tmp، F1 symlink، F2/F3 FileEngine، I1 bomb، P2 secret-leak).
+- Implementer دور ۱ (b44a97b): رفع ۳ CRITICAL + ۴ HIGH + پاکسازی exception-family + DI + ۱۴ آزمون.
+- QG + Sec دور ۱ (موازی، Explore): **REJECT** — ۵ بلاک‌کننده (CRIT-1 IPv6/DNS-rebinding، HIGH-1 upload guard order، HIGH-2 cookie injection، manifest drift، dead code).
+- Implementer دور ۲ (a5c911e): رفع ۵ بلاک‌کننده + URL redaction + deny-list extend + ۶ آزمون.
+- QG + Sec دور ۲ (موازی): **APPROVE** — تأیید تجربی (filter_var IPv6 + curl DNS-fallback + cookie vectors).
+
+**یافته‌ها (نهایی):**
+- CRITICAL: ۰ · HIGH: ۰ (بدون راه‌حل) → تأییدپذیر.
+- MEDIUM: ۲ (FileEngine TOCTOU روی read path — مستند؛ Archive OPSYS_UNIX-only symlink check — defense-in-depth).
+- LOW: ۲ (IPv6 bracketing در buildResolveLines — robustness نه بای‌پس، تأیید تجربی؛ ProcessEngine docblock typo).
+
+**امتیاز روبریک (Coordinator، میانگین دو بازبین دور ۲):**
+| محور | وزن | امتیاز |
+|---|---|---|
+| امنیت | ۲۵٪ | ۹.۴/۱۰ |
+| معماری | ۲۵٪ | ۸.۸/۱۰ |
+| صحت عملکردی | ۲۰٪ | ۹.۰/۱۰ (تأیید مستقل ۴۹۱/۴۹۱ سبز) |
+| قابلیت نگهداری | ۲۰٪ | ۸.۶/۱۰ (HttpClientEngine.execute ۵۲ خط/۶ پارامتر — private + default-valued، پیوندی به اصلاح CRIT-1) |
+| آمادگی Production | ۱۰٪ | ۸.۸/۱۰ |
+| **میانگین وزنی** | | **۹.۰/۱۰** |
+
+حداقل محور ۷ (HttpClient.Maint — در آستانهٔ ≥۷، غیربلاک‌کننده).
+
+**تست‌ها:** ۴۷۰ → **۴۹۱/۴۹۱ سبز** (۱۸۲۴ سنجش) | gate: ۱۱۷ okUnit / **۰ نقص** | lint: ۰ خطا
+**commit:** b44a97b + a5c911e (main) | **push:** موفق
+**تصمیمات طراحی کلیدی:**
+- FileEngine → AbstractEngine + PathGuard (realpath + symlink-escape rejection + atomic write re-verify) — سخت‌گیری ۴ موتور (File/Stream/Archive/Upload).
+- ArchiveEngine: per-entry extraction + zip-bomb caps (entries/size/ratio) + symlink skip.
+- UploadEngine: `is_uploaded_file` guard **ابتدا** (قبل از read) + `move_uploaded_file` + `finfo_file` MIME + deny-list گسترده.
+- HttpClientEngine: NetworkGuard (A+AAAA resolution + per-IP `FILTER_FLAG_NO_PRIV_RANGE|NO_RES_RANGE` + `CURLOPT_RESOLVE` pinning + per-hop re-pin) — بستن SSRF/DNS-rebinding/IPv6. `file://` حذف. SSL verify. redirect-cap reachable. URL redaction.
+- ImageEngine: dimension cap (50M px) + memory budget + `@imagecreatefromstring`.
+- ProcessEngine: redact command (basename + argc) + try/finally + drain pipes.
+- CookieEngine: assertPath/assertDomain (reject `;`,`,` + `FILTER_VALIDATE_DOMAIN`) + HMAC sign/verify + CookieProfile.
+- UrlEngine: parseStrict + isSafeRedirect. StreamEngine: mode allowlist. UlidEngine: strpos guard. SlugEngine: DI.
+- **مغایرت مستندات:** dependsOn ۳ موتور اصلاح شد (httpclient/process: `[]`، upload: `["engine.file"]`) — هم در کد هم در manifests/*.json.
+**وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۹.۰/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)
