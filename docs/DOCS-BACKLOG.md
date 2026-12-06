@@ -172,6 +172,99 @@
 
 ---
 
+## گروه ۳ — Cache & Queue & Event (مکالمهٔ ۳ — انجام شده، امتیاز ۸.۸/۱۰)
+
+### DOC-ENG-063 — FileCacheDriverEngine (src/Engines/filecachedriver/)
+- نوع: [x] مغایر
+- یافته: factory wires FileEngine (boot+inject)؛ JSON_THROW_ON_ERROR؛ single-pass get/has؛ flush narrowed to FileNotFound؛ gc() (LRU by mtime)؛ key→path sha256 (traversal-safe)؛ isHealthy file!==null.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-064 — ApcuCacheDriverEngine (src/Engines/apcucachedriver/)
+- نوع: [x] مغایر
+- یافته: namespace prefix `tavaan:cache:`؛ isHealthy=`apcu_enabled()`؛ key validation (reject control chars)؛ keyHash در context؛ namespaced flush.
+- توضیح: مستندات باید قرارداد namespace + flush (global APCu fallback) را مستند کنند.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-065 — RedisCacheDriverEngine (src/Engines/rediscachedriver/)
+- نوع: [x] مغایر
+- یافته: symmetric serialization (`{"v":...}` envelope، type-preserving)؛ auth/TLS/db/persistent در ctor؛ doShutdown close؛ isHealthy ping-if-connected؛ key validation (RESP injection prevention)؛ exception message clean (no `$e->getMessage()`، context only).
+- توضیح: مستندات باید قرارداد امنیتی Redis (auth/TLS) + envelope serialization را مستند کنند.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-066 — MemoryCacheDriverEngine (src/Engines/memorycachedriver/)
+- نوع: [x] مغایر
+- یافته: maxItems cap + LRU eviction؛ TTL≤0=expire-immediately (PSR-16)؛ single-pass get؛ gc()؛ **survival vital→non-vital** (in-memory).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-067 — QueueEngine (src/Engines/queue/)
+- نوع: [x] مغایر
+- یافته: visibility timeout/lease در `pop(float $vt=30)` + auto-requeue on expiry (lazy)؛ retry enforces maxAttempts→QueueEngineException؛ **survival vital→non-vital** (in-memory).
+- توضیح: مستندات باید at-least-once-with-visibility semantics + محدودیت in-memory را مستند کنند.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-068 — WorkerEngine (src/Engines/worker/)
+- نوع: [x] مغایر
+- یافته: jobTimeoutSeconds (pcntl_alarm/SIGALRM guard)؛ Queue lease (no double-execution)؛ dead-letter cap (1000) + clearDeadLetters + resetStats؛ sanitized dead-letter (class+code+truncated msg)؛ `?callable` backoff.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-069 — SchedulerEngine (src/Engines/scheduler/)
+- نوع: [x] مغایر
+- یافته: exception isolation (try/catch per task + lastFailures)؛ maxTasks cap؛ interval<1 rejected؛ reentrancy guard (snapshot).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-070 — OutboxEngine (src/Engines/outbox/)
+- نوع: [x] مغایر
+- یافته: honest docblock (in-memory buffer، نه transactional)؛ relay(callable)؛ idempotencyKey (reject dup)؛ gc(float)؛ maxRecords cap.
+- توضیح: مستندات باید صراحتاً بیان کنند این in-memory buffer است، نه outbox تراکنشی واقعی (نیاز به engine.database در گروه ۴).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-071 — EventBusEngine (src/Engines/eventbus/)
+- نوع: [x] مغایر
+- یافته: exception isolation (try/catch per listener + lastFailures)؛ dispatched LRU ring (100k cap)؛ type validation؛ recursion guard (reentrant same-type skip)؛ `auto-` prefixed ids؛ **survival vital→non-vital**.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-072 — EventDispatcherEngine (src/Engines/eventdispatcher/)
+- نوع: [x] مغایر
+- یافته: factory fixed (boots bus+store+outbox، no TypeError)؛ atomicity (store-first canonical id → outbox → bus، resilient)؛ relay()؛ unified id space (dropped local seq)؛ type validation؛ **dependsOn += engine.outbox** → `["engine.outbox","engine.event-bus","engine.event-store"]`؛ **survival vital→non-vital**.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-073 — EventStoreEngine (src/Engines/eventstore/)
+- نوع: [x] مغایر
+- یافته: honest docblock (in-memory append-only buffer، نه "پایدار/persistent")؛ version+schemaVersion؛ type validation؛ aggregateId+stream()؛ replay(since, applier).
+- توضیح: مستندات باید صراحتاً بیان کنند in-memory است (persistence به engine.database در گروه ۴ موکول شد).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-FOLLOWUP-005 — APCu حذف از tavaanTestStack boot (LOW)
+- نوع: [ ] در انتظار
+- یافته: `apcu_enabled()===false` در CLI بدون `enable_cli` کل stack را قرمز می‌کرد؛ APCu از boot stack حذف شد اما با آزمون عملکردی مستقل پوشش داده شد. backend-dependent + non-vital.
+- وضعیت: [ ] در انتظار (هنگام اتصال APCu به stack واقعی)
+
+### DOC-FOLLOWUP-006 — RedisCache isHealthy unreachable-path تست‌شدنی نیست (LOW)
+- نوع: [ ] در انتظار
+- یافته: probe code موجود (`try{ping}catch{false}`، فقط وقتی متصل) اما بدون سرور Redis یا `\Redis` mock قابل تزریق (property private) قابل exercise نیست. symmetric serialization بدون سرور تست شد (encodeValue/decodeValue envelope).
+- راه‌حل پیشنهادی: extract `redis()` به قابل‌تزریق (interface + mock) یا تست integration با Redis testcontainer.
+- وضعیت: [ ] در انتظار
+
+### DOC-FOLLOWUP-007 — Worker SIGALRM، handler قبلی را بازنمی‌گرداند (MEDIUM)
+- نوع: [ ] در انتظار
+- یافته: `WorkerEngine::runGuarded` SIGALRM handler را روی `SIG_DFL` restore می‌کند نه handler قبلی. اگر host-app SIGALRM handler خودش را ثبت کرده باشد، Worker آن را clobber می‌کند. مستقیماً قابل exploit نیست اما machinery alarm app را می‌شکند.
+- راه‌حل پیشنهادی: `$prev = pcntl_signal_get_handler(SIGALRM); … @pcntl_signal(SIGALRM, $prev);` در finally.
+- وضعیت: [ ] در انتظار
+
+### DOC-FOLLOWUP-008 — RedisCache ctor ۷ پارامتر → RedisConfig VO (MEDIUM)
+- نوع: [ ] در انتظار
+- یافته: `RedisCacheDriverEngine` ctor ۷ پارامتر دارد (host/port/timeout/auth/tls/db/persistent) — در آستانهٔ rubric ≤۵ اما idiomatic PHP 8 با named args + defaults.
+- راه‌حل پیشنهادی: extract `RedisConfig` value object (host/port/timeout/auth/tls/db/persistent) → ctor ۲ پارامتر `(RedisConfig $config, ...)`.
+- وضعیت: [ ] در انتظار (polish)
+
+### DOC-FOLLOWUP-009 — Redis context raw `$e->getMessage()` + Worker dead-letter unredacted payload (LOW)
+- نوع: [ ] در انتظار
+- یافته: RedisCache exception context شامل raw `error => $e->getMessage()` (Redis ext error string)؛ Worker dead-letter شامل `payload => $job['payload']` (unredacted). هر دو programmatic-only (نه HTTP-exposed) اما اگر app context را unredacted log کند ممکن است به log sink برسد.
+- راه‌حل پیشنهادی: Redis — scrub به categorized error code؛ Worker — optional payload-redaction hook.
+- وضعیت: [ ] در انتظار
+
+---
+
 ## گروه ۳ — Cache/Queue/Event (مکالمهٔ ۳ — انجام شده)
 
 ### DOC-ENG-SURVIVAL-003a — اصلاح برچسب survival چهار موتورِ درون‌حافظه‌ای (vital → non-vital)

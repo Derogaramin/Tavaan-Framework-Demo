@@ -109,3 +109,49 @@ origin/main (499697c، پس از گروه ۱): ۴۷۰/۴۷۰ سبز، ۱۱۷ okU
 - UrlEngine: parseStrict + isSafeRedirect. StreamEngine: mode allowlist. UlidEngine: strpos guard. SlugEngine: DI.
 - **مغایرت مستندات:** dependsOn ۳ موتور اصلاح شد (httpclient/process: `[]`، upload: `["engine.file"]`) — هم در کد هم در manifests/*.json.
 **وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۹.۰/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)
+
+---
+
+## مکالمهٔ ۳ — گروه ۳ Cache & Queue & Event — ۱۴۰۴/۰۹/۱۷ (۲۰۲۶-۱۲-۰۶)
+
+### وضعیت پایه
+origin/main (910cfd0، پس از گروه ۲): ۴۹۱/۴۹۱ سبز، ۱۱۷ okUnit، ۰ نقص.
+
+### گروه ۳ — Cache & Queue & Event (۱۱ موتور)
+واحدهای کار: FileCacheDriverEngine(63), ApcuCacheDriverEngine(64), RedisCacheDriverEngine(65), MemoryCacheDriverEngine(66), QueueEngine(67), WorkerEngine(68), SchedulerEngine(69), OutboxEngine(70), EventBusEngine(71), EventDispatcherEngine(72), EventStoreEngine(73)
+
+**چرخهٔ ۶نقشه (۱ دور — بدون تکرار):**
+- Architect (Explore): تحلیل ۱۱ موتور — **۰ CRITICAL/HIGH امنیتی** (انضباط نمونه: no unserialize/exec/SQLi/path-traversal) + **۱۱ HIGH correctness/production** + ۶ MEDIUM + پوشش تست صفر.
+- Implementer (general-purpose): رفع ۱۱ HIGH + ۶ MEDIUM + isHealthy probes + ۱۷ آزمون عملکردی → commit 4e52613.
+- QG + Sec (موازی، Explore): **دور ۱ APPROVE** — هر ۱۱ HIGH رفع شد؛ CRITICAL=0، HIGH=0، هیچ مسئلهٔ جدیدی معرفی نشد (حتی چند latent بهبود یافت).
+
+**یافته‌ها (نهایی):**
+- CRITICAL: ۰ · HIGH: ۰ (بدون راه‌حل) → تأییدپذیر.
+- MEDIUM: ۲ (RedisCache ctor ۷ پارامتر — idiomatic PHP 8 با named args + defaults؛ Worker SIGALRM، handler قبلی را بازنمی‌گرداند — باید `pcntl_signal_get_handler` + restore).
+- LOW: ۶ (Redis context raw error، Worker dead-letter unredacted payload، Queue no maxJobs cap پیش‌existing، EventDispatcher silent Throwable swallow، DOC-FOLLOWUP-006 RedisCache isHealthy بدون سرور تست‌شدنی نیست، Worker pcntl hard-timeout path تست‌شدنی نیست).
+
+**امتیاز روبریک (Coordinator، میانگین دو بازبین):**
+| محور | وزن | امتیاز |
+|---|---|---|
+| امنیت | ۲۵٪ | ۸.۸/۱۰ |
+| معماری | ۲۵٪ | ۸.۶/۱۰ (RedisCache.Arch=۷، در آستانه — ctor ۷ پارامتر idiomatic) |
+| صحت عملکردی | ۲۰٪ | ۹.۰/۱۰ (تأیید مستقل ۵۰۸/۵۰۸ سبز) |
+| قابلیت نگهداری | ۲۰٪ | ۹.۰/۱۰ |
+| آمادگی Production | ۱۰٪ | ۸.۲/۱۰ (persistence به گروه ۴ موکول شد؛ isHealthy probes) |
+| **میانگین وزنی** | | **۸.۸/۱۰** |
+
+حداقل محور ۷ (RedisCache.Arch — در آستانهٔ ≥۷، غیربلاک‌کننده).
+
+**تست‌ها:** ۴۹۱ → **۵۰۸/۵۰۸ سبز** (۱۹۱۹ سنجش) | gate: ۱۱۷ okUnit / **۰ نقص** | lint: ۰ خطا
+**commit:** 4e52613 (main) | **push:** موفق
+**تصمیمات طراحی کلیدی:**
+- ۲ factory شکسته رفع شد (EventDispatcher boots bus+store+outbox؛ FileCache wires FileEngine).
+- RedisCache: symmetric serialization (`{"v":...}` envelope، type-preserving) + auth/TLS/db/persistent + doShutdown close + isHealthy ping + key validation (RESP injection prevention).
+- Queue: visibility timeout/lease در `pop` + auto-requeue + retry maxAttempts؛ Worker: jobTimeout (pcntl_alarm/SIGALRM) + Queue lease + dead-letter cap + sanitized.
+- EventBus/Scheduler: exception isolation (try/catch per listener/task + lastFailures) + bounded dispatched (LRU 100k) + recursion guard.
+- EventDispatcher: atomicity (store-first canonical id → outbox → bus، resilient) + relay() + unified id space + dependsOn += engine.outbox.
+- EventStore: honest docblock (in-memory) + version/schemaVersion + stream() + replay()؛ Outbox: relay() + idempotencyKey + gc() + maxRecords.
+- MemoryCache: maxItems + LRU + TTL≤0 PSR-16؛ ApcuCache: namespace + isHealthy=apcu_enabled؛ FileCache: JSON_THROW + single-pass + gc().
+- **برچسب‌گذاری صادقانه survival:** ۴ موتور (MemoryCache/Queue/EventBus/EventDispatcher) vital→non-vital (genuinely in-memory/volatile).
+- **مغایرت مستندات:** dependsOn EventDispatcher += engine.outbox؛ survival ۴ موتور اصلاح شد — هم در کد هم در manifests/*.json.
+**وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۸.۸/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)

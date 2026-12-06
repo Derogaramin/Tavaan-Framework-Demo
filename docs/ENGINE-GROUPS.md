@@ -1,6 +1,6 @@
 # گروه‌بندی موتورها — بازنویسی Production Senior (روبریک ۸/۱۰)
 
-> مبنای گروه‌بندی: ۱۲۴ مانیفست موتور + ۱۸ گروه PascalCase (کد واقعی). وضعیت واقعی مخزن (origin/main f69abbf → 499697c → a5c911e): ۴۹۱/۴۹۱ سبز، ۱۱۷ okUnit، ۰ نقص، موتورها چندفایلی.
+> مبنای گروه‌بندی: ۱۲۴ مانیفست موتور + ۱۸ گروه PascalCase (کد واقعی). وضعیت واقعی مخزن (origin/main f69abbf → 499697c → a5c911e → 4e52613): ۵۰۸/۵۰۸ سبز، ۱۱۷ okUnit، ۰ نقص، موتورها چندفایلی.
 > **مغایرت با درخواست:** درخواست «۲۴۵/۲۴۵ → ۱۰۴ مهاجرت → ۴۴ قرمز/۴ نقص» با واقعیت هم‌خوان نیست — مهاجرت ۱۰۴ موتور در نشست قبلی (commit 8234995) انجام + ۴۴ قرمز/۴ نقص رفع شد → ۴۵۳ سبز. وضعیت واقعی سبز است.
 
 ## گروه‌بندی ۱۰گانه (۱۱۲ موتور تک‌فایلیِ اصلی + ۲ مهاجرت‌شدهٔ پیشین، اکنون همگی چندفایلی)
@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | ۱ | Core Utility | String, Array, Json, Number, Date, Math, Clock, Xml | ۸ | ✅ انجام (مکالمهٔ ۱) |
 | ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ✅ انجام (مکالمهٔ ۲) |
-| ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ⬜ |
+| ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ✅ انجام (مکالمهٔ ۳) |
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ⬜ |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ⬜ |
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ⬜ |
@@ -51,4 +51,20 @@
 - [x] بازبینی Quality Gate (دور ۱ REJECT → دور ۲ APPROVE)
 - [x] بازبینی Security Auditor (دور ۱ REJECT → دور ۲ APPROVE — تأیید تجربی filter_var/curl/cookie)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۰/۱۰، حداقل محور ۷ در آستانه)
+- [x] مستندسازی و کامیت/پوش
+
+---
+
+## گروه ۳ — Cache & Queue & Event ✅
+وضعیت: [x] انجام شده (مکالمهٔ ۳)
+موتورها: FileCacheDriverEngine(63, src/Engines/filecachedriver/), ApcuCacheDriverEngine(64, apcucachedriver/), RedisCacheDriverEngine(65, rediscachedriver/), MemoryCacheDriverEngine(66, memorycachedriver/), QueueEngine(67, queue/), WorkerEngine(68, worker/), SchedulerEngine(69, scheduler/), OutboxEngine(70, outbox/), EventBusEngine(71, eventbus/), EventDispatcherEngine(72, eventdispatcher/), EventStoreEngine(73, eventstore/)
+وضعیت مستندات: [ ] دسترسی Tavaan-Docs در حال بررسی (DOCS-BACKLOG DOC-DOCS-ACCESS-003)
+امتیاز روبریک: امنیت ۸.۸/۱۰ | معماری ۸.۶/۱۰ | صحت ۹.۰/۱۰ | نگهداری ۹.۰/۱۰ | Production ۸.۲/۱۰ | **میانگین ۸.۸/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۰ CRITICAL امنیتی، ۱۱ HIGH correctness/production)
+- [x] پیاده‌سازی (شاخه rewrite/group-3-cache-queue-event، commit 4e52613 — رفع ۱۱ HIGH + ۶ MEDIUM + isHealthy probes + ۱۷ آزمون عملکردی)
+- [x] تست‌ها سبز (۴۹۱→۵۰۸/۵۰۸، +۱۷ آزمون در CacheQueueEventTest)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی Quality Gate (دور ۱ APPROVE — هر ۱۱ HIGH رفع شد)
+- [x] بازبینی Security Auditor (دور ۱ APPROVE — CRITICAL=0، HIGH=0، هیچ مسئلهٔ جدیدی معرفی نشد)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۸/۱۰، حداقل محور ۷ در آستانه — RedisCache.Arch ۷-پارامتر ctor)
 - [x] مستندسازی و کامیت/پوش
