@@ -1,0 +1,37 @@
+# گروه‌بندی موتورها — بازنویسی Production Senior (روبریک ۸/۱۰)
+
+> مبنای گروه‌بندی: ۱۲۴ مانیفست موتور + ۱۸ گروه PascalCase (کد واقعی). وضعیت واقعی مخزن (origin/main f69abbf → 499697c): ۴۷۰/۴۷۰ سبز، ۱۱۷ okUnit، ۰ نقص، موتورها چندفایلی.
+> **مغایرت با درخواست:** درخواست «۲۴۵/۲۴۵ → ۱۰۴ مهاجرت → ۴۴ قرمز/۴ نقص» با واقعیت هم‌خوان نیست — مهاجرت ۱۰۴ موتور در نشست قبلی (commit 8234995) انجام + ۴۴ قرمز/۴ نقص رفع شد → ۴۵۳ سبز. وضعیت واقعی سبز است.
+
+## گروه‌بندی ۱۰گانه (۱۱۲ موتور تک‌فایلیِ اصلی + ۲ مهاجرت‌شدهٔ پیشین، اکنون همگی چندفایلی)
+
+| # | نام گروه | موتورها | تعداد | وضعیت |
+|---|---|---|---|---|
+| ۱ | Core Utility | String, Array, Json, Number, Date, Math, Clock, Xml | ۸ | ✅ انجام (مکالمهٔ ۱) |
+| ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ⬜ |
+| ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ⬜ |
+| ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ⬜ |
+| ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ⬜ |
+| ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ⬜ |
+| ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
+| ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
+| ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ⬜ |
+| ۱۰ | Testing & Server & Integration | Fixture, TestRunner, Assertion, Mock, Cli, Preload, ServerPort, IntegrationWebhook | ۸ | ⬜ |
+
+**جمع:** ۱۱۲ + errorhandler + uuid = ۱۱۴ فایل موتور (۱۲۴ مانیفست؛ ~۱۰ مانیفست بدون فایل = هماهنگ‌کننده/سرویس — در DOCS-BACKLOG DOC-MANIFEST-002).
+
+---
+
+## گروه ۱ — Core Utility ✅
+وضعیت: [x] انجام شده (مکالمهٔ ۱)
+موتورها: StringEngine(52, src/Engines/str/), ArrayEngine(53, arr/), JsonEngine(60, json/), NumberEngine(54, number/), DateEngine(55, date/), MathEngine(59, math/), ClockEngine(119, clock/), XmlEngine(61, xml/)
+وضعیت مستندات: [ ] دسترسی Tavaan-Docs در حال بررسی (DOCS-BACKLOG DOC-DOCS-ACCESS-003)
+امتیاز روبریک: امنیت ۹.۴/۱۰ | معماری ۸.۹/۱۰ | صحت ۸.۶/۱۰ | نگهداری ۹.۰/۱۰ | Production ۹.۳/۱۰ | **میانگین ۹.۰/۱۰**
+- [x] تحلیل و طرح Architect (Explore، read-only)
+- [x] پیاده‌سازی (شاخه rewrite/group-1-v2، commit 499697c — اعمال مجدد روی پایهٔ چندفایلی f69abbf)
+- [x] تست‌ها سبز (۴۵۳→۴۷۰/۴۷۰)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی Quality Gate (APPROVE — منطق روی مرجع 55d46d2 بازبینی شد؛ ۴ LOW)
+- [x] بازبینی Security Auditor (APPROVE — CRITICAL=0, HIGH=0, ۱ MEDIUM مستند)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۰/۱۰ + تأیید مستقل re-application)
+- [x] مستندسازی و کامیت/پوش
