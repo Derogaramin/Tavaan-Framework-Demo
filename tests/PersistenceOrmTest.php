@@ -410,4 +410,57 @@ return static function (TestRunner $t): void {
         $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . $count . ' موتوری باید سالم باشد');
         $boot->shutdown();
     });
+
+    // ۱۲) S-1 regression: هم‌نمونه‌سازی نقشهٔ هویت بین OrmCore و UnitOfWork
+    $t->run('S-1: OrmCore و UnitOfWork نقشهٔ هویت اشتراکی دارند (cross-eviction)', function () use ($t): void {
+        $stack = tavaanTestStack();
+        $boot = new Boot($stack);
+        $boot->boot();
+        $t->assertTrue($boot->isHealthy(), 'پشته باید سالم باشد');
+
+        /** @var DatabaseEngine $db */
+        $db = $stack['engine.database'];
+        $path = sys_get_temp_dir() . '/tavaan-s1-' . bin2hex(random_bytes(3)) . '.sqlite';
+        $db->connect($path);
+        $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT, "email" TEXT)');
+
+        /** @var OrmCoreEngine $orm */
+        $orm = $stack['engine.orm-core'];
+        /** @var UnitOfWorkEngine $uow */
+        $uow = $stack['engine.unit-of-work'];
+        /** @var IdentityMapEngine $map */
+        $map = $stack['engine.identity-map'];
+
+        $meta = new EntityMetadata('users', TestUserEntity::class, ['id', 'name', 'email']);
+        $orm->registerMetadata(TestUserEntity::class, $meta);
+
+        // درج یک ردیف
+        $id = (int) $orm->persist($meta, ['name' => 'نگار', 'email' => 'n@x.local']);
+        $t->assertTrue($id > 0, 'درج اولیه باید شناسه برگرداند');
+
+        // find از طریق GenericRepositoryِ OrmCore → نقشهٔ هویت اشتراکی را پر می‌کند.
+        // با رفع S-1، OrmCore نمونهٔ اشتراکی engine.identity-map را می‌بیند (نه lazy fallback).
+        $repo = $orm->repository($meta);
+        $cached = $repo->find($id);
+        $t->assertTrue($cached instanceof TestUserEntity, 'find باید موجودیت برگرداند');
+        $t->assertSame($id, $cached->id);
+        $t->assertTrue(
+            $map->has('users', $id),
+            'نقشهٔ هویت اشتراکی باید پس از findِ OrmCore پر شده باشد (اگر نه → OrmCore از fallback تنبل استفاده می‌کند = باگ S-1)',
+        );
+
+        // UnitOfWork ردیف را حذف و commit می‌کند → eviction روی همان نقشهٔ اشتراکی اعمال می‌شود.
+        $uow->registerRemoved('users', $id);
+        $result = $uow->commit();
+        $t->assertSame(['inserted' => 0, 'updated' => 0, 'deleted' => 1], $result);
+        $t->assertFalse($map->has('users', $id), 'نقشهٔ هویت باید پس از eviction خالی باشد');
+
+        // find دوباره: نباید نمونهٔ stale برگرداند — ردیف حذف شده و کش تخلیه شده → null.
+        $after = $repo->find($id);
+        $t->assertNull($after, 'find پس از eviction/حذف نباید نمونهٔ stale از کش برگرداند');
+
+        // boot->shutdown تمام موتورها (از جمله database) را خاموش می‌کند؛
+        // shutdown صریحِ db مجدداً خطای «shutdown only from booted» می‌دهد.
+        $boot->shutdown();
+    });
 };

@@ -109,4 +109,26 @@ return static function (TestRunner $t): void {
         $orm->shutdown();
         $db->shutdown();
     });
+
+    $t->run('OrmCore U-1: persist با ردیف فقط-PK → no-op بدون خطای نحوی SQL', function () use ($t, $fresh): void {
+        [$db] = $fresh();
+        $orm = new OrmCoreEngine($db);
+        $orm->register();
+        $orm->boot();
+        $meta = new EntityMetadata('users', OrmCoreTestUser::class, ['id', 'name', 'email', 'role']);
+        // یک ردیف اولیه می‌سازیم
+        $id = (int) $orm->persist($meta, ['name' => 'نگار', 'email' => 'n@x.local', 'role' => 'user']);
+        $t->assertTrue($id > 0, 'درج اولیه باید شناسه برگرداند');
+        // persist با ردیف فقط شامل PK: پس از guardFillable و حذف PK، sets خالی است.
+        // بدون U-1، SQL «UPDATE "users" SET WHERE "id" = ?» → خطای نحوی PDO.
+        // با U-1: no-op، شناسه برگردانده می‌شود، ردیف دست‌نخورده.
+        $returned = $orm->persist($meta, ['id' => $id]);
+        $t->assertSame($id, $returned, 'persist فقط-PK باید شناسه را no-op برگرداند');
+        // ردیف نباید تغییر کرده باشد
+        $row = $orm->find('users', $id);
+        $t->assertSame('نگار', $row['name'] ?? null, 'ردیف پس از persist فقط-PK باید دست‌نخورده باشد');
+        $t->assertSame('n@x.local', $row['email'] ?? null);
+        $orm->shutdown();
+        $db->shutdown();
+    });
 };

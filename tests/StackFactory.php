@@ -266,13 +266,18 @@ function tavaanTestStack(): array
         $engines['engine.migration'] = new Tavaan\Engines\Migration\MigrationEngine($database, $engines['engine.transaction']);
         $engines['engine.connection-pool'] = new Tavaan\Engines\ConnectionPool\ConnectionPoolEngine($database);
         $engines['engine.seeder'] = new Tavaan\Engines\Seeder\SeederEngine($database);
-        $engines['engine.orm-core'] = new Tavaan\Engines\OrmCore\OrmCoreEngine(
-            $database,
-            $engines['engine.hydrator'] ?? null,
-            $engines['engine.identity-map'] ?? null,
-        );
+        // S-1 (هم‌نمونه‌سازی نقشهٔ هویت): hydrator + identity-map پیش از OrmCore ثبت
+        // می‌شوند تا OrmCore در سازندهٔ خود نمونه‌های اشتراکی واقعی را دریافت کند
+        // (نه null → fallback تنبل). این تضم می‌کند که GenericRepositoryِ OrmCore
+        // همان IdentityMapEngine ای را ببیند که UnitOfWorkEngine دریافت می‌کند،
+        // تا applyEvictions پس از commit، کش OrmCore را نیز تخلیه کند (رفع stale read).
         $engines['engine.hydrator'] = new Tavaan\Engines\Hydrator\HydratorEngine();
         $engines['engine.identity-map'] = new Tavaan\Engines\IdentityMap\IdentityMapEngine();
+        $engines['engine.orm-core'] = new Tavaan\Engines\OrmCore\OrmCoreEngine(
+            $database,
+            $engines['engine.hydrator'],
+            $engines['engine.identity-map'],
+        );
         $engines['engine.unit-of-work'] = new Tavaan\Engines\UnitOfWork\UnitOfWorkEngine(
             $engines['engine.transaction'],
             $engines['engine.identity-map'],

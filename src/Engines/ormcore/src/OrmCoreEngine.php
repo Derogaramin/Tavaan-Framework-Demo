@@ -168,7 +168,20 @@ final class OrmCoreEngine extends AbstractEngine
         return $this->relationshipManager ??= new RelationshipManagerEngine($this);
     }
 
-    /** @param array<string, mixed> $row @param array<string, mixed> $where */
+    /**
+     * ساخت و اجرای UPDATE با SET پرشده از ستون‌های غیر-PK.
+     *
+     * U-1 (رفع خطای نحوی empty-set): اگر پس از حذف PK هیچ ستون fillable دیگری
+     * باقی نماند (persist با ردیفی فقط شامل PK)، $sets خالی می‌شود و SQLِ
+     * «UPDATE "t" SET WHERE "id" = ?» نادرست است. انتخاب دوستانه (no-op):
+     * چون هیچ چیزی برای نوشتن نیست، پرس‌وجو زده نمی‌شود، ردیف دست‌نخورده می‌ماند
+     * و شناسهٔ درخواست‌شده برگردانده می‌شود (بدون استثنا) — شبیه UPDATE که
+     * صفر ردیف را لمس کرد. استثنا گزینه‌ای سخت‌گیرانه‌تر بود، اما no-op با
+     * قرارداد idempotentِ persist سازگارتر است و فراخوان را مجبور به try/catch
+     * برای ردیف‌های فقط-PK نمی‌کند.
+     *
+     * @param array<string, mixed> $row @param array<string, mixed> $where
+     */
     private function executeUpdate(string $table, array $row, array $where, int|string $id): int|string
     {
         $sets = [];
@@ -176,6 +189,10 @@ final class OrmCoreEngine extends AbstractEngine
         foreach ($row as $column => $value) {
             $sets[] = Quoter::quote($column) . ' = ?';
             $params[] = $value;
+        }
+        if ($sets === []) {
+            // ردیف فقط PK داشت — هیچ ستونی برای SET نیست؛ no-op (۰ ردیف لمس).
+            return $id;
         }
         $sql = 'UPDATE ' . Quoter::quote($table) . ' SET ' . implode(', ', $sets)
             . ' WHERE ' . Quoter::quote((string) array_key_first($where)) . ' = ?';

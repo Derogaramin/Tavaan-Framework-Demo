@@ -15,7 +15,10 @@ use Tavaan\Engines\OrmCore\OrmCoreEngine;
  *  - hasOne از OrmCore::findFirst (LIMIT 1) استفاده می‌کند (نه ۱۰۰۰ ردیف).
  *  - loadForMany یک پرس‌وجوی IN (?) برای N والد می‌زند (رفع N+1) و خروجی را بر
  *    شناسهٔ والد سطل‌بندی می‌کند: array<parentId, list<childRow>>.
- *  - belongsTo معکوس hasOne (یافتن والد بر شناسه).
+ *  - belongsTo معکوس hasOne/hasMany است: فرزند یک ستون FK دارد که به PK والد
+ *    اشاره می‌کند. فراخوان *مقدارِ FKِ ذخیره‌شده در فرزند* را می‌گذارد و متد
+ *    والد را با تطبیق PK والد بر آن مقدار می‌یابد (findFirst(parentTable, [parentPk => fkValue])).
+ *    نکتهٔ امنیتی: parentPk پیش از درج در SQL از Quoter عبور می‌کند (مسیر findFirst).
  *  - manyToMany JOIN با مسیریابی Quoter (delegates to OrmCore::manyToMany).
  *  - limit قابل‌پیکربندی (پیش‌فرض ۱۰۰۰).
  *
@@ -44,10 +47,24 @@ final class RelationshipManagerEngine extends AbstractEngine
         return $this->orm->findFirst($childTable, [$foreignKey => $parentId]);
     }
 
-    /** @return array<string, mixed>|null */
-    public function belongsTo(string $parentTable, string $foreignKey, int $childId): ?array
+    /**
+     * یافتن والدِ یک فرزند (belongsTo معکوس).
+     *
+     * قرارداد DDD: فرزند ستون FK دارد که به PK والد اشاره می‌کند. فراخوان
+     * *مقدارِ FKِ ذخیره‌شده در فرزند* را می‌گذارد (نه نام ستون FK) و این متد
+     * والد را با تطبیق PK والد بر آن مقدار می‌یابد.
+     *
+     * R-1 (رفع معکوس‌سازی): پیش‌تر findFirst(parentTable, [foreignKey => childId])
+     * می‌زد → پرس‌وجوی hasMany-گونه روی ستون foreignKeyِ خودِ والد. اکنون
+     * findFirst(parentTable, [parentPk => foreignKeyValue]) → SELECT * FROM parentTable
+     * WHERE parentTable."parentPk" = ? LIMIT 1.
+     *
+     * @param int|string $foreignKeyValue مقدار FK ذخیره‌شده در فرزند (به PK والد اشاره می‌کند)
+     * @return array<string, mixed>|null
+     */
+    public function belongsTo(string $parentTable, int|string $foreignKeyValue, string $parentPk = 'id'): ?array
     {
-        return $this->orm->findFirst($parentTable, [$foreignKey => $childId]);
+        return $this->orm->findFirst($parentTable, [$parentPk => $foreignKeyValue]);
     }
 
     /**

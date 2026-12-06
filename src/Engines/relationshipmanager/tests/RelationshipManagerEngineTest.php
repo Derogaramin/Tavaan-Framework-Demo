@@ -83,6 +83,29 @@ return static function (TestRunner $t): void {
         $db->shutdown();
     });
 
+    $t->run('RelationshipManager belongsTo والد را با PK والد می‌یابد (R-1: معکوس hasMany)', function () use ($t, $setup): void {
+        [$db, $orm, $rm, $pdo] = $setup();
+        // والد با id=5 از قبل در setup ساخته شده است؛ فرزند مقدار FK=5 دارد.
+        $pdo->queryCount = 0;
+        $parent = $rm->belongsTo('parents', 5);
+        $t->assertSame(1, $pdo->queryCount, 'belongsTo باید یک پرس‌وجو بزند');
+        $t->assertTrue($parent !== null, 'belongsTo باید والد را برای FK موجود بیابد');
+        $t->assertSame(5, (int) $parent['id'], 'والد با id=5 باید برگردد');
+        // R-1: پرس‌وجو باید روی PK والد ("id") باشد، نه روی ستون foreignKey والد.
+        $t->assertTrue(
+            str_contains($pdo->lastSql, 'WHERE "id" = ?'),
+            'belongsTo باید روی PK والد ("id") پرس‌وجو کند — SQL: ' . $pdo->lastSql,
+        );
+        $t->assertFalse(
+            str_contains($pdo->lastSql, '"parent_id"'),
+            'belongsTo نباید روی parent_id (ستون FK فرزند در جدول والد) پرس‌جو کند',
+        );
+        // FK ناموجود → null (نه stale و نه استثنا)
+        $missing = $rm->belongsTo('parents', 999);
+        $t->assertNull($missing, 'belongsTo برای FK ناموجود باید null برگرداند');
+        $db->shutdown();
+    });
+
     $t->run('RelationshipManager transitive SQLi: شناسهٔ مخرب رد می‌شود', function () use ($t, $setup): void {
         [$db, $orm, $rm] = $setup();
         $evil = 'children"; DROP TABLE children; --';
