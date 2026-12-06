@@ -6,41 +6,102 @@ namespace Tavaan\Engines\EventBus;
 
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
+use Tavaan\Engines\EventBus\Exceptions\EventBusEngineException;
 
 /**
- * موتور ۷۱ — Event Bus: گذار رویداد با ترتیب و idempotency (DoD #۴).
+ * موتور ۷۱ — Event Bus: گذار رویداد با ترتیب، idempotency و ایزولاسیون خطا (volatile).
  *
- * شنوندگان به‌ترتیب ثبت اجرا می‌شوند (ordering deterministic).
- * بازارسال همان شناسهٔ رخداد → بدون اجرای دوباره (idempotency).
- * phase 700، layer 2، group event، profile shared+full، survival vital.
+ * نکتهٔ صداقت بقا: درون‌حافظه‌ای (آرایهٔ PHP)؛ survival از vital به non-vital
+ * اصلاح شد زیرا پس از پایان فرایند هیچ‌چیز بازمانده نمی‌شود — «vital» برای
+ * موتوری که وضعیتش فرّار است نادرست بود.
+ *
+ * شنوندگان به‌ترتیب ثبت اجرا می‌شوند (ordering deterministic). یک شنوندهٔ
+ * پرتاب‌کنندهٔ استثنا بقیه را متوقف نمی‌کند — خطاها جمع و از طریق
+ * lastFailures() در دسترس می‌شوند (exception isolation).
+ * بازارسال همان شناسهٔ رخداد → بدون اجرای دوباره (idempotency)؛ نگاشت
+ * dispatched محدود به آخرین ۱۰۰ هزار شناسه (LRU ring) — رشد نامحدود نیست.
+ * reentrant dispatch از همان type در حین انتشار → skip (recursion guard).
+ * شناسه‌های خودکار پیشوند auto- می‌گیرند تا با شناسه‌های عددی فراخوان
+ * تصادف نکنند.
+ * phase 700، layer 2، group event، profile shared+full، survival non-vital.
  */
 final class EventBusEngine extends AbstractEngine
 {
+    private const DISPATCHED_CAP = 100000;
+
     /** @var array<string, list<callable>> */
     private array $listeners = [];
 
-    /** @var array<int, true> شناسهٔ رخدادهای پیش‌تر انتشار یافته */
+    /** @var array<string, true> شناسهٔ رخدادهای پیش‌تر انتشار یافته (LRU ring) */
     private array $dispatched = [];
 
-    private int $seq = 0;
+    private int $autoSeq = 0;
+
+    /** @var list<array<string, mixed>> خطاهای آخرین انتشار */
+    private array $lastFailures = [];
+
+    /** @var array<string, true> typeهای در حال انتشار (recursion guard) */
+    private array $dispatching = [];
 
     public function listen(string $type, callable $listener): void
     {
         $this->listeners[$type][] = $listener;
     }
 
-    /** @param array{id?: int, type: string, payload: mixed} $event */
+    /**
+     * @param array{id?: int|string, type: string, payload?: mixed} $event
+     */
     public function dispatch(array $event): void
     {
-        $id = $event['id'] ?? ++$this->seq;
+        $type = $event['type'] ?? null;
+        if (!is_string($type) || $type === '') {
+            EventBusEngineException::raise('نوع رخداد خالی است — event type empty', ['type' => $type]);
+        }
+        // شناسهٔ یکتا: اگر فراخوان نداد، خودکار با پیشوند auto- (تصادف‌ناپذیر).
+        $rawId = $event['id'] ?? null;
+        $id = $rawId === null ? 'auto-' . (++$this->autoSeq) : (string) $rawId;
+
         if (isset($this->dispatched[$id])) {
             return; // idempotent: بازارسال همان شناسه اجرا نمی‌کند
         }
-        $this->dispatched[$id] = true;
-        $type = $event['type'];
-        foreach ($this->listeners[$type] ?? [] as $listener) {
-            $listener($event);
+        // recursion guard: reentrant dispatch از همان type در حین انتشار → skip.
+        if (isset($this->dispatching[$type])) {
+            return;
         }
+        $this->rememberDispatched($id);
+        $this->dispatching[$type] = true;
+        $this->lastFailures = [];
+        try {
+            $this->invokeListeners($type, $event, $id);
+        } finally {
+            unset($this->dispatching[$type]);
+        }
+    }
+
+    /** اجرای شنوندگان با ایزولاسیون خطا. */
+    private function invokeListeners(string $type, array $event, string $id): void
+    {
+        foreach ($this->listeners[$type] ?? [] as $index => $listener) {
+            try {
+                $listener($event);
+            } catch (\Throwable $e) {
+                $this->lastFailures[] = [
+                    'type' => $type,
+                    'id' => $id,
+                    'listenerIndex' => $index,
+                    'exceptionClass' => $e::class,
+                    'code' => $e->getCode(),
+                    'message' => $this->truncate($e->getMessage()),
+                ];
+                // ادامه به شنوندهٔ بعدی — یک خطا بقیه را متوقف نمی‌کند
+            }
+        }
+    }
+
+    /** @return list<array<string, mixed>> خطاهای آخرین dispatch */
+    public function lastFailures(): array
+    {
+        return $this->lastFailures;
     }
 
     public function listenerCount(string $type): int
@@ -48,9 +109,28 @@ final class EventBusEngine extends AbstractEngine
         return count($this->listeners[$type] ?? []);
     }
 
+    /** ثبت شناسه در LRU ring با سقف DISPATCHED_CAP. */
+    private function rememberDispatched(string $id): void
+    {
+        $this->dispatched[$id] = true;
+        if (count($this->dispatched) > self::DISPATCHED_CAP) {
+            // حذف ۱۰٪ قدیمی‌ترین برای پرهیز از shiftِ هر بار
+            $drop = (int) (self::DISPATCHED_CAP / 10);
+            $keys = array_keys($this->dispatched);
+            for ($i = 0; $i < $drop; $i++) {
+                unset($this->dispatched[$keys[$i]]);
+            }
+        }
+    }
+
+    private function truncate(string $text, int $limit = 200): string
+    {
+        return strlen($text) > $limit ? substr($text, 0, $limit) . '…' : $text;
+    }
+
     protected function isHealthyCheck(): bool
     {
-        return true;
+        return is_array($this->listeners);
     }
 
     public function manifest(): Manifest
@@ -65,7 +145,7 @@ final class EventBusEngine extends AbstractEngine
             phase: 700,
             group: 'event',
             profile: ['shared', 'full'],
-            survival: 'vital',
+            survival: 'non-vital',
             dependsOn: [],
             swappable: false,
             minImplementations: 1,

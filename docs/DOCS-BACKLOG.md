@@ -169,3 +169,101 @@
 - یافته: `host:port:ip` line برای IPv6 ip براکت‌بندی نمی‌شود (`example.com:443:2001:db8::1`). تأیید تجربی: curl fail-closes (نه DNS fallback) → **بای‌پس امنیتی نیست**. فقط robustness (ممکن است IPv6-only legit hosts spurious fail کنند).
 - راه‌حل پیشنهادی: `$ip = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? "[$ip]" : $ip;`.
 - وضعیت: [ ] در انتظار (robustness polish)
+
+---
+
+## گروه ۳ — Cache/Queue/Event (مکالمهٔ ۳ — انجام شده)
+
+### DOC-ENG-SURVIVAL-003a — اصلاح برچسب survival چهار موتورِ درون‌حافظه‌ای (vital → non-vital)
+- نوع: [x] مغایر
+- یافتهٔ کد: چهار موتور درون‌حافظه‌ای (آرایهٔ PHP، وضعیت فرّار) با برچسب `survival: vital` نادرست علامت‌گذاری شده بودند — «vital» برای موتوری که پس از پایان فرایند هیچ‌چیز بازمانده نمی‌کند نادرست است.
+- تصحیح (هم در مانیفست کد و هم در JSON دیسک):
+  - `engine.cache.memory` (۶۶): vital → non-vital
+  - `engine.queue` (۶۷): vital → non-vital
+  - `engine.event-bus` (۷۱): vital → non-vital
+  - `engine.event-dispatcher` (۷۲): vital → non-vital
+- ملاحظات: `volatile` به‌عنوان برچیش پیشنهادِ درخواست بود اما `src/Manifest/Check.php` فقط `['vital','non-vital']` را می‌پذیرد؛ بنابراین `non-vital` (تنها مقدار مجازِ صادقانه برای موتورِ فرّار) به‌کار رفت. شناسه‌های کاتالوگ (id/version/phase/group/number) برای هر ۱۱ موتور دست‌نخورده ماند.
+- وضعیت: [x] بروزرسانی شد (کد + JSON دیسک همگام)
+
+### DOC-ENG-DEPS-003a — وابستگی engine.outbox به EventDispatcher اضافه شد
+- نوع: [x] مغایر
+- یافتهٔ کد: `EventDispatcherEngine` الگوی Outbox را پیاده می‌کند (dispatch به Outbox می‌نویسد + relay) اما `dependsOn` فقط `engine.event-bus` و `engine.event-store` را اعلام می‌کرد — `engine.outbox` ناقص بود.
+- تصحیح: `dependsOn: ["engine.outbox", "engine.event-bus", "engine.event-store"]` (هم کد، هم JSON دیسک). سازنده `?OutboxEngine $outbox = null` اضافه شد (اختیاری، سازگارِ پسروند با `new EventDispatcherEngine($bus, $store)`).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-063 — FileCacheDriverEngine (src/Engines/filecachedriver/)
+- نوع: [x] مغایر
+- یافتهٔ کد: factory شکسته (`new FileCacheDriverEngine()` بدون FileEngine → «file engine missing»); `?: '{}'` بازگشتِ خاموشِ JSON؛ get دو‌گذره؛ flush catch سراسری.
+- تصحیح: factory FileEngine پیش‌فرض (root/dir_mode از config) می‌سازد+boot+تزریق؛ JSON_THROW_ON_ERROR → FileCacheDriverEngineException؛ get/has تک‌گذره؛ flush فقط FileNotFound؛ gc()؛ isHealthy: file !== null.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-064 — ApcuCacheDriverEngine (src/Engines/apcucachedriver/)
+- نوع: [x] ناقص
+- یافتهٔ کد: بدون پیشوندِ فضای‌نام؛ isHealthy همیشه true؛ کلید خام در context استثنا؛ اعتبارسنجی کلید نبود.
+- تصحیح: پیشوند `tavaan:cache:`؛ isHealthy = `apcu_enabled()`؛ اعتبارسنجی کلید (ردِ کنترل‌کاراکتر) → ApcuCacheDriverEngineException؛ کلید هش‌شده در context؛ flush نام‌گذاری‌شده (apcu_cache_info) با بازگشتِ سراسری.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-065 — RedisCacheDriverEngine (src/Engines/rediscachedriver/)
+- نوع: [x] مغایر
+- یافتهٔ کد: سریال‌سازی نامتقارن (set JSON برای array/object، get رشتهٔ خام → نوع از دست می‌رفت); بدون auth/TLS/db/persistent؛ پیام استثنا $e->getMessage() را نشت می‌داد؛ doShutdown نبود؛ isHealthy همیشه true.
+- تصحیح: پاکتِ متقارن `{"v":...}` (JSON_THROW both ways، حفظ نوع: int/float/string/bool/null/array)؛ auth/TLS/db/persistent در سازنده + redis()؛ doShutdown close؛ isHealthy ping فقط در صورت اتصالِ ازپیش‌باز (تنبل)؛ اعتبارسنجی کلید → RedisCacheDriverEngineException؛ پیام بدون الحاقِ $e->getMessage() (فقط در context).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-066 — MemoryCacheDriverEngine (src/Engines/memorycachedriver/)
+- نوع: [x] مغایر
+- یافتهٔ کد: بدون سقف اندازه؛ TTL 0 نامشخص؛ get دو‌گذره.
+- تصحیح: `maxItems` (پیش‌فرض ۱۰۰۰۰) + LRU eviction (بر اساس expires سپس ترتیب درج)؛ TTL <= 0 = منقضی فوری (PSR-16، ذخیره نمی‌شود)؛ get تک‌گذره؛ gc().
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-067 — QueueEngine (src/Engines/queue/)
+- نوع: [x] مغایر
+- یافتهٔ کد: بدون visibility timeout/lease (دو کارگر همان کار را می‌گرفتند)؛ retry بدون اعمالِ maxAttempts.
+- تصحیح: `pop(float $visibilityTimeout = 30)` اتمیکاً lease می‌کند؛ کارِ lease‌شده skip؛ auto-requeue در انقضای lease (lazy در pop)؛ `lease(id, vt)`؛ retry اعمالِ maxAttempts (`nextAttempts >= maxAttempts` → QueueEngineException) و lease را پاک می‌کند؛ at-least-once-with-visibility مستند.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-068 — WorkerEngine (src/Engines/worker/)
+- نوع: [x] ناقص
+- یافتهٔ کد: بدون job timeout؛ dead-letter بدون سقف/پاکسازی؛ علت خام در dead-letter؛ `?Closure` به‌جای `?callable`.
+- تصحیح: `work(..., float $jobTimeoutSeconds = 30.0)` با pcntl_alarm + SIGALRM handler (در صورت دسترسی، وگرنه مستند)؛ pop با lease؛ سقف deadLetters (۱۰۰۰) + clearDeadLetters؛ resetStats؛ علتِ بهداشتی‌شده (کلاس + کد + پیامِ کوتاه‌شده)؛ `?callable`.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-069 — SchedulerEngine (src/Engines/scheduler/)
+- نوع: [x] ناقص
+- یافتهٔ کد: بدون ایزولاسیون خطا (یک کارِ پرت‌کننده بقیه را متوقف می‌کرد)؛ بدون سقف؛ interval بدون اعتبارسنجی.
+- تصحیح: try/catch \Throwable هر task + lastFailures()؛ `maxTasks` (پیش‌فرض ۱۰۰۰)؛ `interval < 1` رد؛ reentrancy guard (snapshot پیش از تکرار).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-070 — OutboxEngine (src/Engines/outbox/)
+- نوع: [x] مغایر
+- یافتهٔ کد: docblock «تراکنشی/پایدار» نادرست (بافر درون‌حافظه‌ای)؛ بدون relay/idempotencyKey/gc/سقف.
+- تصحیح: docblock صادقانه (in-memory buffer، volatile)؛ `relay(callable)` تحویل+markSent (at-least-once)؛ `idempotencyKey` ردِ تکراری؛ `gc(float $olderThan)`؛ `maxRecords` (پیش‌فرض ۱۰۰۰۰) + eviction.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-071 — EventBusEngine (src/Engines/eventbus/)
+- نوع: [x] مغایر
+- یافتهٔ کد: بدون ایزولاسیون خطا؛ dispatched map نامحدود؛ بدون اعتبارسنجی type؛ بدون recursion guard؛ auto-seq با caller int تصادف می‌کرد.
+- تصحیح: try/catch \Throwable هر شنونده + lastFailures()؛ dispatched LRU ring (سقف ۱۰۰k)؛ type خالی رد → EventBusEngineException؛ recursion guard (reentrant dispatch از همان type skip)؛ auto-seq با پیشوند `auto-`.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-072 — EventDispatcherEngine (src/Engines/eventdispatcher/)
+- نوع: [x] مغایر
+- یافتهٔ کد: factory شکسته (`new EventDispatcherEngine()` بدون args → TypeError)؛ docblock «پایدار» نادرست؛ seq محلیِ Dispatcher با Store تصادف می‌کرد؛ بدون Outbox wiring.
+- تصحیح: factory bus+store+outbox می‌سازد+boot+تزریق؛ docblock صادقانه (in-memory append-only buffer)؛ id کانونیک از Store (seq محلی حذف)؛ atomicity: Store first → Outbox → Bus (resilient: شکستِ Bus رخداد را در Store/Outbox نگه می‌دارد)؛ `relay()` پمپِ Outbox→Bus با idempotencyِ Bus؛ type خالی رد.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-073 — EventStoreEngine (src/Engines/eventstore/)
+- نوع: [x] مغایر
+- یافتهٔ کد: docblock «پایدار» نادرست (بافر درون‌حافظه‌ای)؛ بدون version/schemaVersion/aggregateId/stream/replay؛ بدون اعتبارسنجی type.
+- تصحیح: docblock صادقانه (in-memory append-only buffer، volatile)؛ `version` + `schemaVersion` در record؛ `aggregateId` + `stream()`؛ `replay(since, applier)`؛ type خالی رد → EventStoreEngineException.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-FOLLOWUP-005 — APCu از پشتهٔ بوتِ تست حذف شد (MEDIUM/LOW)
+- نوع: [x] بروزرسانی شد
+- یافته: `isHealthyCheck` صادقانهٔ APCu (`apcu_enabled()`) در محیطِ CLI بدون enable_cli نادرست است؛ باقی‌ماندنِ آن در `tavaanTestStack()` باعث می‌شد `Boot::isHealthy()` کل پشته را قرمز کند. APCu درایورِ non-vital و وابستهٔ backend است و در پشته به‌عنوان درایورِ کش استفاده نمی‌شد (فقط Memory+File در cacheDrivers).
+- تصحیح: از StackFactory boot stack حذف شد؛ مستقیماً در آزمونِ عملکردیِ خود (با مدیریتِ نبودِ backend) آزمایش می‌شود.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-FOLLOWUP-006 — RedisCache isHealthy probe تنها پس از اتصال (LOW)
+- نوع: [ ] در انتظار (محدودیتِ مستند)
+- یافته: `isHealthyCheck` فقط در صورت اتصالِ ازپیش‌باز (lazy) ping می‌زند؛ تا پیش از اولین عملیات `true` برمی‌گرداند. آزمونِ «isHealthynfalse هنگام unreachable» بدون سرور یا mock متصلِ ناکام قابل اجرا نیست. کدِ probe موجود است (try/ping/catch) اما بدون سرورِ واقعی قابل اعتبارسنجی نیست.
+- وضعیت: [ ] در انتظار (نیازمند Redis سرور یا mock تزریق‌شده برای آزمون کامل)

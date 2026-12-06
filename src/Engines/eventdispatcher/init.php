@@ -28,4 +28,6 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new EventDispatcherEngine();
+// ساختِ نمونهٔ آماده از طریق کارخانه (وابستگی‌های Bus/Store/Outbox را boot+تزریق می‌کند).
+// نکته: در حالتِ مستقلِ کامل، وابستگی‌های کراس‌نِیم‌اسپیس نیاز به autoloaderِ فریمورک دارند.
+return EventDispatcherEngineFactory::create();

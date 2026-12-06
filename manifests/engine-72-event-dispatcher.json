@@ -7,9 +7,16 @@
     "layer": 2,
     "phase": 710,
     "group": "event",
-    "profile": ["shared", "full"],
-    "survival": "vital",
-    "depends_on": ["engine.event-bus", "engine.event-store"],
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
+    "depends_on": [
+        "engine.outbox",
+        "engine.event-bus",
+        "engine.event-store"
+    ],
     "swappable": false,
     "min_implementations": 1,
     "version": "0.1.0"

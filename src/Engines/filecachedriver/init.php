@@ -28,4 +28,6 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new FileCacheDriverEngine();
+// ساختِ نمونهٔ آماده از طریق کارخانه (FileEngine پیش‌فرض را boot+تزریق می‌کند).
+// نکته: در حالتِ مستقلِ کامل، وابستگیِ کراس‌نِیم‌اسپیس (FileEngine) نیاز به autoloaderِ فریمورک دارد.
+return FileCacheDriverEngineFactory::create();

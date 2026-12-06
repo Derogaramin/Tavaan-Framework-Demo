@@ -64,9 +64,13 @@ function tavaanTestStack(): array
             $cacheDrivers[] = $fc;
         }
         if (class_exists(Tavaan\Engines\ApcuCacheDriver\ApcuCacheDriverEngine::class)) {
-            $engines['engine.cache.apcu'] = new Tavaan\Engines\ApcuCacheDriver\ApcuCacheDriverEngine();
+            // APCu در پشتهٔ بوت ثبت نمی‌شود: درایور non-vital و وابستهٔ backend است.
+            // وقتی apcu_enabled() نادرست باشد (CLI بدون enable_cli)، isHealthy نادرست
+            // می‌شود و سلامت کل پشته را به‌اشتباه قرمز می‌کند. این درایور مستقیماً
+            // در آزمونِ عملکردیِ خود با مدیریتِ نبودِ backend آزمایش می‌شود.
         }
         if (class_exists(Tavaan\Engines\RedisCacheDriver\RedisCacheDriverEngine::class)) {
+            // Redis تنبل است (اتصال در اولین عملیات)؛ تا پیش از اتصال isHealthy=true.
             $engines['engine.cache.redis'] = new Tavaan\Engines\RedisCacheDriver\RedisCacheDriverEngine();
         }
         $engines['engine.cache'] = new Tavaan\Engines\CacheEngine(...$cacheDrivers);
@@ -97,6 +101,7 @@ function tavaanTestStack(): array
         $engines['engine.event-dispatcher'] = new Tavaan\Engines\EventDispatcher\EventDispatcherEngine(
             $engines['engine.event-bus'] ?? new Tavaan\Engines\EventBus\EventBusEngine(),
             $engines['engine.event-store'] ?? new Tavaan\Engines\EventStore\EventStoreEngine(),
+            $engines['engine.outbox'] ?? null,
         );
     }
 

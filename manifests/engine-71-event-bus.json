@@ -7,8 +7,11 @@
     "layer": 2,
     "phase": 700,
     "group": "event",
-    "profile": ["shared", "full"],
-    "survival": "vital",
+    "profile": [
+        "shared",
+        "full"
+    ],
+    "survival": "non-vital",
     "depends_on": [],
     "swappable": false,
     "min_implementations": 1,

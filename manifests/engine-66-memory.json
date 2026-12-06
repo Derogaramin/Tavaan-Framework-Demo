@@ -11,7 +11,7 @@
         "shared",
         "full"
     ],
-    "survival": "vital",
+    "survival": "non-vital",
     "depends_on": [
         "engine.cache"
     ],
