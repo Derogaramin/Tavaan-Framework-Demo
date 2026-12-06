@@ -7,15 +7,19 @@ namespace Tavaan\Engines\Repository;
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
 use Tavaan\Engines\OrmCore\OrmCoreEngine;
+use Tavaan\Orm\EntityMetadata;
 
 /**
  * موتور ۱۸ — Repository: مخزن عمومی CRUD (phase 240، persistence).
  *
- * factory برای (جدول، کلاس موجودیت) → RepositoryContract.
- * وابستگی: فقط engine.orm-core (engine.query-builder حذف شد — استفاده‌نشده).
+ * پاس‌دهندهٔ خالص به OrmCoreEngine::repository(EntityMetadata) → GenericRepository.
+ * وابستگی: فقط engine.orm-core (engine.query-builder پیش‌تر حذف شد — استفاده‌نشده).
  *
- * نکته: OrmCore (گروه ۵) الگوی تزریق شناسهٔ خام (concat) دارد که هنگام بازنویسی
- * کامل آن گروه رفع می‌شود — DOC-FOLLOWUP-011.
+ * DOC-FOLLOWUP-012 resolved: شکاف‌های mass-assignment و SQLi در OrmCore (گروه ۵)
+ * به‌صورت گذارا از طریق بازنویسی کامل OrmCoreEngine + EntityMetadata fillable +
+ * GenericRepository بسته شد. Repository خود پاس‌دهنده‌ای بدون منطق است؛ امضای
+ * for() به EntityMetadata تغییر کرد تا قرارداد نوع‌دار حفظ شود (تغییر اجباری برای
+ * هم‌گذاری با امضای جدید OrmCore::repository — بدون افزودن منطق).
  */
 final class RepositoryEngine extends AbstractEngine
 {
@@ -23,10 +27,9 @@ final class RepositoryEngine extends AbstractEngine
     {
     }
 
-    /** @param class-string $entityClass */
-    public function for(string $table, string $entityClass): RepositoryContract
+    public function for(EntityMetadata $meta): RepositoryContract
     {
-        return $this->orm->repository($table, $entityClass);
+        return $this->orm->repository($meta);
     }
 
     public function manifest(): Manifest

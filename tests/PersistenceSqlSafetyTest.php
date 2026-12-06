@@ -562,38 +562,35 @@ return static function (TestRunner $t): void {
         $t->assertInstanceOf(ConnectionPoolEngine::class, \Tavaan\Engines\ConnectionPool\ConnectionPoolEngineFactory::create());
     });
 
-    // ===================== OrmCore SQLi (مربوط به DOC-FOLLOWUP-011) =====================
-    $t->run('OrmCore ردِ SQLi شناسهٔ جدول در find/persist/findBy/delete', function () use ($t): void {
+    // ===================== OrmCore SQLi (DOC-FOLLOWUP-011 resolved + DOC-FOLLOWUP-012 resolved) =====================
+    $t->run('OrmCore ردِ SQLi شناسهٔ جدول در find/findBy/delete + متادیتا', function () use ($t): void {
         $db = tavaan_sqlsafety_fresh_db();
         $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT)');
         $orm = new OrmCoreEngine($db);
         $orm->register();
         $orm->boot();
         $evilTable = 'users" WHERE 1=1 --';
-        // find — data-exfiltration vector باید رد شود
+        // find / findBy / delete — data-exfiltration vector باید رد شود (Quoter روی table)
         $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->find($evilTable, 1), 'bad table in find must throw (identifier rejected)');
-        // persist INSERT path — ستون‌ها به‌طور ضمنی از Quoter عبور می‌کنند اما table ابتدا بررسی می‌شود
-        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist($evilTable, ['name' => 'x']), 'bad table in persist(INSERT) must throw');
-        // persist UPDATE path
-        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist($evilTable, ['id' => 1, 'name' => 'x']), 'bad table in persist(UPDATE) must throw');
-        // findBy
         $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->findBy($evilTable, []), 'bad table in findBy must throw');
-        // delete
         $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->delete($evilTable, 1), 'bad table in delete must throw');
+        // persist اکنون متادیتا می‌پذیرد؛ شناسهٔ جدول در زمان ساخت EntityMetadata از Quoter عبور می‌کند
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => new \Tavaan\Orm\EntityMetadata(table: $evilTable, class: \stdClass::class, fillable: ['name']), 'bad table in EntityMetadata must throw');
         $orm->shutdown();
         $db->shutdown();
     });
 
-    $t->run('OrmCore ردِ تزریق کلید ستون در persist (INSERT + UPDATE)', function () use ($t): void {
+    $t->run('OrmCore ردِ تزریق ستون در متادیتا + mass-assignment', function () use ($t): void {
         $db = tavaan_sqlsafety_fresh_db();
         $db->execute('CREATE TABLE "users" ("id" INTEGER PRIMARY KEY, "name" TEXT)');
         $orm = new OrmCoreEngine($db);
         $orm->register();
         $orm->boot();
-        // INSERT با کلید ستون مخرب (subquery injection)
-        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist('users', ['id, evil) VALUES (?, (SELECT 1)) --' => 1]), 'malicious column key in persist(INSERT) must throw');
-        // UPDATE با کلید ستون مخرب
-        $t->expectException(DatabaseEngineException::class, static fn (): mixed => $orm->persist('users', ['id' => 1, 'col" = 1 OR 1=1 --' => 'x']), 'malicious column key in persist(UPDATE) must throw');
+        // کلید ستون مخرب در fillableِ متادیتا → Quoter در زمان ساخت رد می‌کند (DatabaseEngineException)
+        $t->expectException(DatabaseEngineException::class, static fn (): mixed => new \Tavaan\Orm\EntityMetadata(table: 'users', class: \stdClass::class, fillable: ['id, evil) VALUES (?, (SELECT 1)) --']), 'malicious column in fillable must throw at construction');
+        // persist با کلید خارج از fillable → mass-assignment guard (Hydration)
+        $meta = new \Tavaan\Orm\EntityMetadata(table: 'users', class: \stdClass::class, fillable: ['name']);
+        $t->expectException(\Tavaan\Exception\Infrastructure\Hydration::class, static fn (): mixed => $orm->persist($meta, ['col" = 1 OR 1=1 --' => 'x']), 'non-fillable column in persist must be rejected by mass-assignment guard');
         $orm->shutdown();
         $db->shutdown();
     });
@@ -615,14 +612,15 @@ return static function (TestRunner $t): void {
         $orm = new OrmCoreEngine($db);
         $orm->register();
         $orm->boot();
-        $id = $orm->persist('users', ['name' => 'مریم', 'email' => 'm@tavaan.local']);
+        $meta = new \Tavaan\Orm\EntityMetadata(table: 'users', class: \stdClass::class, fillable: ['id', 'name', 'email']);
+        $id = (int) $orm->persist($meta, ['name' => 'مریم', 'email' => 'm@tavaan.local']);
         $t->assertTrue($id > 0, 'insert must return a positive id');
         $row = $orm->find('users', $id);
         $t->assertSame('مریم', $row['name'] ?? null, 'find must return the inserted row');
         $found = $orm->findBy('users', ['name' => 'مریم']);
         $t->assertSame(1, count($found), 'findBy must match the inserted row');
         $t->assertSame('m@tavaan.local', $found[0]['email']);
-        $orm->persist('users', ['id' => $id, 'name' => 'سارا']); // UPDATE path
+        $orm->persist($meta, ['id' => $id, 'name' => 'سارا']); // UPDATE path
         $t->assertSame('سارا', $orm->find('users', $id)['name'], 'update must persist new name');
         $orm->delete('users', $id);
         $t->assertNull($orm->find('users', $id), 'delete must remove the row');

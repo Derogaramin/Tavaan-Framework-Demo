@@ -413,11 +413,53 @@
 - تصحیح: `ColumnSpec` VO + `ColumnType` enum allowlist (INTEGER/TEXT/REAL/BLOB/NUMERIC/BOOLEAN/DATE/DATETIME/VARCHAR)؛ `renderColumn` فقط نشانه‌های allowlist؛ شناسه‌ها از Quoter؛ `alterTable(AlterAction)` برای add/drop/rename؛ پیش‌فرض با escape نوع‌محور.
 - وضعیت: [x] بروزرسانی شد
 
-### DOC-ENG-105 — OrmCoreEngine (src/Engines/ormcore/) — جراحی کمینه (بازنویسی کامل = گروه ۵)
-- نوع: [x] جراحی کمینه (compat)
-- یافتهٔ کد: الگوی تزریق شناسهٔ خام (concat) مشابه بقیهٔ گروه — بازنویسی کامل در گروه ۵.
-- تصحیحِ این گروه: `(int)` cast روی `lastInsertId()` (compat با نوع بازگشتی `: int` پس از تغییر DatabaseEngine به string)؛ anonymous class `implements RepositoryContract`.
-- وضعیت: [x] بروزرسانی شد (دور ۲: رفع SQLi شناسهٔ انتقالی — ۶ سایت concat → `Quoter::quote`، پیام استثنای `tableOf` به hash-only؛ بازنویسی کامل همچنان گروه ۵ → DOC-FOLLOWUP-012)
+### DOC-ENG-105 — OrmCoreEngine (src/Engines/ormcore/) — بازنویسی کامل (DOC-FOLLOWUP-012 resolved)
+- نوع: [x] بازنویسی کامل (گروه ۵a)
+- یافتهٔ کد: anonymous class درون `repository()`، بدون fillable/guarding، persist با concat (SQLi شناسه در دور ۲ گروه ۴ رفع شد اما معماری ضمنی بود).
+- تصحیحِ این گروه: `EntityMetadata` VO + `registerMetadata`/`metadataOf`؛ `persist(EntityMetadata, row)` با `guardFillable` (رد mass-assignment با Hydration) + Quoter روی table/pk/ستون‌ها؛ `GenericRepository` واقعی (IdentityMap + clamp ≤1000 + `with()` eager-load)؛ `findFirst`/`findManyWhereIn`/`manyToMany` (همه Quoter-routed)؛ `lastInsertId(): string`؛ dependsOn `[engine.database]` (query-builder حذف شد).
+- وضعیت: [x] بازنویسی شد (گروه ۵a — DOC-FOLLOWUP-012 resolved)
+
+### DOC-ENG-106 — HydratorEngine (src/Engines/hydrator/) — بازنویسی کامل (گروه ۵a)
+- نوع: [x] بازنویسی کامل
+- یافته: `hydrate`/`extract` استاتیک، `(array)$entity` → نشت خصوصی‌ها، بدون اعتبارسنجی نوع، بدون حد عمق.
+- تصحیح: `hydrate(row, EntityMetadata, map?, resolver?, depth)` نمونه با ReflectionClass + `guardFillable`/`projectFillable` + اجبار نوع (coercion '42'→42) + رد readonly + حد عمق MAX_DEPTH=5 (چرخه)؛ `extract(entity, meta?)` فقط fillable یا فقط عمومی (رفع نشت). dependsOn `[]` (تبدیل خالص).
+- وضعیت: [x] بازنویسی شد
+
+### DOC-ENG-107 — IdentityMapEngine (src/Engines/identitymap/) — بازنویسی کامل (گروه ۵a)
+- نوع: [x] بازنویسی کامل
+- یافته: بدون سقف حافظه (رشد نامحدود)؛ وابستگی استفاده‌نشده به orm-core.
+- تصحیح: `CAP=10000` + حلقهٔ LRU (اخراج قدیمی‌ترین هنگام عبور از سقف)؛ `evict`/`invalidate`/`has`؛ حفظ تضاد نمونه (set روی کلید متفاوت → IdentityMap exception). dependsOn `[]`.
+- وضعیت: [x] بازنویسی شد
+
+### DOC-ENG-108 — UnitOfWorkEngine (src/Engines/unitofwork/) — بازنویسی کامل + رفع ۲ CRITICAL (گروه ۵a)
+- نوع: [x] بازنویسی کامل + CRITICAL
+- یافته: SQLi regression (concat در ۳ سایت درج/ویرایش/حذف — Quoter استفاده‌نشده)؛ بدون mass-assignment guard؛ بافرها داخل closure پاک می‌شدند (شکست → clear هرگز اجرا نمی‌شد).
+- تصحیح: SQLi — واگذاری کامل SQL به `QueryBuilderEngine::toInsert/toUpdate/toDelete` (ساختاری غیرقابل‌معرفی‌مجدداً)؛ تنها استثنا optimistic-lock با `version = version + 1` (هر دو طرف Quoter-routed)؛ mass-assignment — `registerNew`/`registerDirty` متادیتا + `guardFillable`؛ rollback consistency — evictionها در آرایهٔ محلی + `try/finally` (موفق → اعمال + clear؛ شکست → حفظ بافر + نقشه دست‌نخورده)؛ `clear()`؛ optimistic locking (`?int $expectedVersion` → rowCount=0 → UnitOfWorkEngineException). dependsOn `[engine.transaction, engine.identity-map, engine.query-builder]`.
+- وضعیت: [x] بازنویسی شد (۲ CRITICAL رفع شد)
+
+### DOC-ENG-109 — RelationshipManagerEngine (src/Engines/relationshipmanager/) — بازنویشی (گروه ۵a)
+- نوع: [x] بازنویشی
+- یافته: N+1 (hasMany والد→فرزند)؛ hasOne ۱۰۰۰ ردیف می‌آورد تا ۱ برگرداند؛ بدون belongsTo/manyToMany.
+- تصحیح: `findFirst` (LIMIT 1) برای hasOne؛ `loadForMany` (یک پرس‌وجوی IN برای N والد — رفع N+1) سطل‌بندی‌شده بر parentId؛ `belongsTo`؛ `manyToMany` (JOIN با Quoter از طریق OrmCore)؛ limit قابل‌پیکربندی. dependsOn `[engine.orm-core]` (حفظ).
+- وضعیت: [x] بازنویشی شد
+
+### DOC-ENG-110 — LazyProxyEngine (src/Engines/lazyproxy/) — بازنویشی (گروه ۵a)
+- نوع: [x] بازنویشی
+- یافته: کلاس ناشناس با fallback `\stdClass` هنگام هدف null (silent)؛ بدون __debugInfo (نشت Closure عبر var_dump)؛ بدون محافظ بازگشت (segfault)؛ بدون __set/__isset/__toString/dispose.
+- تصحیح: کلاس مستخرج `LazyProxy` با `__debugInfo` (فقط loaded+targetClass — بدون نشت)؛ شمارندهٔ عمق MAX_DEPTH=16 (loader بازگشتی/خود-برگشت → Hydration نه segfault)؛ هدف null → Hydration صریح (حذف stdClass)؛ `__set` → Hydration (فقط‌خواندنی)؛ `__isset`/`__toString`/`dispose()`. dependsOn `[]` (پوشش Closure خالص).
+- وضعیت: [x] بازنویشی شد
+
+### DOC-ENG-116 — EntityFactoryEngine (src/Engines/entityfactory/) — بازنویشی (گروه ۵a)
+- نوع: [x] بازنویشی
+- یافته: `create(className, overrides, defaults)` بدون fillable guard؛ `new $className()` روی موجودیت با سازندهٔ اجباری → Error خام.
+- تصحیح: `create(EntityMetadata, overrides, defaults)` با `guardFillable` (رد mass-assignment) + واگذاری به `HydratorEngine::hydrate` (newInstanceWithoutConstructor → بدون Error خام؛ نقطهٔ یکتای اعتبارسنجی نوع). dependsOn `[engine.hydrator]` (was orm-core — استفاده‌نشده).
+- وضعیت: [x] بازنویشی شد
+
+### DOC-ENG-98 — ValueObjectEngine (src/Engines/valueobject/) — بازنویشی (گروه ۵a)
+- نوع: [x] بازنویشی
+- یافته: `hash` وابسته به ترتیب کلیدها (json_encode بدون ksort)؛ شکست json_encode → هش خالی بی‌صدا؛ isHealthyCheck همیشه true.
+- تصحیح: `ksort` بازگشتی پیش از json_encode (رفع وابستگی به ترتیب)؛ try/catch → ValueObjectEngineException هنگام شکست encode؛ `freezeClass(voClass, args)` (اعتبارسنجی در سازندهٔ VO)؛ `equalsFrozen(a, b)` (هش استخراج via valueOf/public props)؛ `isHealthyCheck` واقعی (تأیید هش ۶۴hex). dependsOn `[]` (حفظ).
+- وضعیت: [x] بازنویشی شد
 
 ### اصلاحات dependsOn (کد ↔ دیسک JSON هم‌سنگ شد)
 - engine.database: `[engine.config]` → `[]` (استفاده‌نشده بود).
@@ -439,8 +481,20 @@
 - تصحیح: هنگام بازنویسی کامل OrmCore در گروه ۵، همهٔ شناسه‌ها از `Quoter::quote` عبور کنند.
 - وضعیت: [x] رفع‌شده — دور ۲ گروه ۴: هر `$table`/`$column`/کلید `array_keys($row|$sets)` در هر ۶ سایت SQL (`persist` UPDATE+INSERT، `find`، `findBy` table+column، `delete`) از `Quoter::quote` عبور می‌کند؛ مقادیر همچنان bound با `?`؛ پیام استثنای `tableOf` به hash-only. تست‌های ردِ SQLi در `PersistenceSqlSafetyTest.php` افزوده شد (ردِ جدول مخرب در find/persist/findBy/delete + تزریق کلید ستون در persist INSERT+UPDATE + تزریق ستون در findBy + رگرسیون مسیر خوش). گنجایش مهاجم `RepositoryEngine::for() → OrmCore` اکنون بسته است. بازنویسی کامل OrmCore (RepositoryContract generics، fillable، hydration) همچنان گروه ۵ → DOC-FOLLOWUP-012.
 
-### DOC-FOLLOWUP-012 — بازنویسی کامل OrmCore (RepositoryContract generics، fillable، hydration) (MEDIUM — گروه ۵)
-- نوع: [ ] در انتظار
-- یافته: OrmCoreEngine یک جراحی کمینهٔ compat است: anonymous class درون `repository()`، `RepositoryContract` بدون generics، بدون فیلتر fillable/ guarding، هیدراتاسیون به `HydratorEngine` واگذار اما بدون نگاشت ستون/مستترسازی فیلدها. SQLi شناسه در دور ۲ رفع شد (DOC-FOLLOWUP-011) اما معماری کلی همچنان ضمنی است.
-- تصحیح: بازنویسی کامل در گروه ۵ — `RepositoryContract<T>` با generics، فیلد `fillable`/`guarded` VO، نگاشت ستون↔پراپرتی، هیدراتاسیون صریح با typed setters، جداسازی extract/hydrate. حفظ مانیفست و قرارداد عمومی.
-- وضعیت: [ ] در انتظار (group 5 owns full OrmCore architectural rewrite)
+### DOC-FOLLOWUP-012 — بازنویسی کامل OrmCore (RepositoryContract generics، fillable، hydration) (MEDIUM — گروه ۵a)
+- نوع: [x] رفع‌شده (گروه ۵a)
+- یافته: OrmCoreEngine یک جراحی کمینهٔ compat بود: anonymous class درون `repository()`، `RepositoryContract` بدون generics، بدون فیلتر fillable/ guarding، هیدراتاسیون به `HydratorEngine` واگذار اما بدون نگاشت ستون/مستترسازی فیلدها. SQLi شناسه در دور ۲ رفع شد (DOC-FOLLOWUP-011) اما معماری کلی همچنان ضمنی بود.
+- تصحیح: بازنویسی کامل در گروه ۵a اجرا شد — `EntityMetadata` VO (مالک fillable/guarded/primaryKey/relationships + اعتبارسنجی شناسه‌ها از Quoter در زمان ساخت)، `persist(EntityMetadata, row)` با فیلتر `guardFillable` (رد mass-assignment با Hydration)، `GenericRepository` واقعی (IdentityMap + clamp limit ≤ MAX_LIMIT=1000 + eager-load `with()`)، `RepositoryContract` با `with()`، `Hydrator` با ReflectionClass + اعتبارسنجی نوع + `extract` بدون نشت خصوصی + حد عمق تو‌در‌تو، `EntityFactory` واگذار به Hydrator، `UnitOfWork` با واگذاری SQL به QueryBuilder (رفع SQLi ساختاری) + rollback consistency + optimistic locking، `IdentityMap` با CAP/LRU، `LazyProxy` مستخرج با __debugInfo بدون نشت + حد بازگشت، `RelationshipManager` با `loadForMany` (رفع N+1) + `findFirst` (LIMIT 1)، `ValueObject` با ksort بازگشتی + freezeClass + equalsFrozen. مانیفست و قرارداد عمومی حفظ شد.
+- وضعیت: [x] رفع‌شده (گروه ۵a — ۵۷۳/۵۷۳ سبز، 117 okUnits، static=0، critical grep صفر)
+
+### DOC-FOLLOWUP-013 — گروه ۵b: ۶ موتور برگ ORM (Dto, Collection, Pagination, SoftDelete, Timestampable, DomainEvent) (HIGH — گروه ۵b)
+- نوع: [ ] در انتظار (گروه ۵b)
+- زمینه: گروه ۵a (۸ موتور هستهٔ ORM: OrmCore/Hydrator/EntityFactory/IdentityMap/UnitOfWork/LazyProxy/RelationshipManager/ValueObject) در این دور بازنویسی شد. ۶ موتور برگ ۵b معوق ماندند؛ یافته‌های HIGH هر یک:
+  - **Dto (۱۱۵)**: `toArray()` نشت پراپرتی‌های خصوصی (مانند `(array)$entity` در Hydrator قدیم)؛ پیاده‌سازی `jsonSerialize()` یا تکرار منطق هیدراتاسیون یا فقدان آن. تصحیح: `toArray` فقط فیلدهای declared/public از طریق Reflection + `jsonSerialize` هم‌راستا با `toArray`.
+  - **Collection (۱۱۳)**: عدم پیاده‌سازی `ArrayAccess`/`JsonSerializable` کامل (رفتار ناقص `[]`/`isset`/`json_encode`). تصحیح: پیاده‌سازی کامل `ArrayAccess` + `JsonSerializable` + حافظ bounds.
+  - **Pagination (۱۱۴)**: بدون سقف `perPage` (می‌تواند کل جدول را بازگرداند)؛ `paginateQuery` برای builder缺失. تصحیح: `perPage` clamp (≤MAX) + `paginateQuery(QueryBuilder, page, perPage)` با OFFSET/LIMIT نوع‌دار.
+  - **SoftDelete (۱۱۱)**: بدون auto-scope (هر `find` ردیف‌های حذف‌شده را برمی‌گرداند)؛ بدون Clock (تاریخ hardcoded `date('c')`)؛ تعارض `undelete` روی ردیف حذف‌نشده. تصحیح: auto-scope `WHERE deleted_at IS NULL` + تزریق Clock + undelete idempotent.
+  - **Timestampable (۱۱۲)**: بدون Clock (hardcoded)؛ بدون UTC (timezone محلی). تصحیح: تزریق Clock + UTC (+`Z`/ISO-8601).
+  - **DomainEvent (۹۷)**: بدون hook به EventStore (DOC-FOLLOWUP-010)؛ عدم هم‌راستایی schema با EventStore؛ عدم redaction载荷. تصحیح: hook به EventStore (پس از rewiring DOC-FOLLOWUP-010) + schema هم‌راستا + redaction فیلدهای حساس.
+- تصحیح: بازنویسی این ۶ موتور در گروه ۵b با همان قواعد گروه ۵a (EntityMetadata/fillable در صورت applicable، Quoter برای SQL، تست‌های رفتاری/امنیتی واقعی جایگزین stubها، dependsOn code↔disk sync).
+- وضعیت: [ ] در انتظار (گروه ۵b owns the 6 leaf engines)

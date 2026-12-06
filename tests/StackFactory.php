@@ -266,12 +266,18 @@ function tavaanTestStack(): array
         $engines['engine.migration'] = new Tavaan\Engines\Migration\MigrationEngine($database, $engines['engine.transaction']);
         $engines['engine.connection-pool'] = new Tavaan\Engines\ConnectionPool\ConnectionPoolEngine($database);
         $engines['engine.seeder'] = new Tavaan\Engines\Seeder\SeederEngine($database);
-        $engines['engine.orm-core'] = new Tavaan\Engines\OrmCore\OrmCoreEngine($database);
+        $engines['engine.orm-core'] = new Tavaan\Engines\OrmCore\OrmCoreEngine(
+            $database,
+            $engines['engine.hydrator'] ?? null,
+            $engines['engine.identity-map'] ?? null,
+        );
         $engines['engine.hydrator'] = new Tavaan\Engines\Hydrator\HydratorEngine();
         $engines['engine.identity-map'] = new Tavaan\Engines\IdentityMap\IdentityMapEngine();
         $engines['engine.unit-of-work'] = new Tavaan\Engines\UnitOfWork\UnitOfWorkEngine(
             $engines['engine.transaction'],
             $engines['engine.identity-map'],
+            $database,
+            $engines['engine.query-builder'],
         );
         $engines['engine.relationship-manager'] = new Tavaan\Engines\RelationshipManager\RelationshipManagerEngine($engines['engine.orm-core']);
         $engines['engine.lazy-proxy'] = new Tavaan\Engines\LazyProxy\LazyProxyEngine();
@@ -280,7 +286,7 @@ function tavaanTestStack(): array
         $engines['engine.collection'] = new Tavaan\Engines\Collection\CollectionEngine();
         $engines['engine.pagination'] = new Tavaan\Engines\Pagination\PaginationEngine();
         $engines['engine.dto'] = new Tavaan\Engines\Dto\DtoEngine();
-        $engines['engine.entity-factory'] = new Tavaan\Engines\EntityFactory\EntityFactoryEngine();
+        $engines['engine.entity-factory'] = new Tavaan\Engines\EntityFactory\EntityFactoryEngine($engines['engine.hydrator']);
         $engines['engine.repository'] = new Tavaan\Engines\Repository\RepositoryEngine($engines['engine.orm-core']);
     }
 

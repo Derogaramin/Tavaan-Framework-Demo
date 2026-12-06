@@ -8,71 +8,97 @@ use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
 use Tavaan\Engines\Database\DatabaseEngine;
 use Tavaan\Engines\Database\Quoter;
-use Tavaan\Engines\Transaction\TransactionEngine;
+use Tavaan\Engines\Hydrator\HydratorEngine;
+use Tavaan\Engines\IdentityMap\IdentityMapEngine;
+use Tavaan\Engines\RelationshipManager\RelationshipManagerEngine;
+use Tavaan\Exception\Infrastructure\Hydration;
+use Tavaan\Orm\EntityMetadata;
 
 /**
- * موتور ۱۰۵ — ORM Core: نگاشت موجودیت/جدول (phase 270، orm).
+ * موتور ۱۰۵ — ORM Core: هاب ماندگاری موجودیت‌ها (phase 270، orm).
  *
- * persist/find/delete عمومی + کارخانهٔ Repository با موجودیت نوع‌دار.
- * وابستگی: engine.database، engine.query-builder.
+ * بازنویسی کامل (DOC-FOLLOWUP-012 resolved): متادیتای موجودیت (EntityMetadata) مالک
+ * سیاست fillable و اعتبارسنجی شناسه‌هاست. persist() ردیف را از guardFillable عبور می‌دهد
+ * (رد mass-assignment با Hydration) و سپس SQL را با Quoter::quote روی table/pk/ستون‌ها
+ * و ? روی مقادیر می‌سازد. کارخانهٔ repository(EntityMetadata) یک GenericRepository واقعی
+ * (IdentityMap + fillable + eager-load + limit clamp) برمی‌گرداند.
  *
- * امنیت شناسه: هر $table و $column و کلید array_keys($row|$sets) پیش از درج در SQL
- * از Quoter::quote عبور می‌کند (الگوی ^[a-zA-Z_][a-zA-Z0-9_]*$؛ انحراف → DatabaseEngineException
- * با nameHash). مقادیر همواره bound با ? هستند. بازنویسی کامل (RepositoryContract generics،
- * fillable، hydration) معوق به گروه ۵ — DOC-FOLLOWUP-012؛ خود SQLi رفع‌شده (DOC-FOLLOWUP-011 resolved).
+ * امنیت شناسه: هر table/pk/column پیش از درج در SQL از Quoter عبور می‌کند (الگوی
+ * ^[a-zA-Z_][a-zA-Z0-9_]*$؛ انحراف → DatabaseEngineException با nameHash). مقادیر همواره bound با ?.
+ * dependsOn: [engine.database] — query-builder حذف شد (OrmCore از Quoter استفاده می‌کند، نه QueryBuilderEngine).
+ * Hydrator/IdentityMap به‌صورت lazy در repository() تزریق می‌شوند (boot-dependency نیستند).
  */
 final class OrmCoreEngine extends AbstractEngine
 {
-    /** @var array<string, string> کلاس موجودیت → جدول */
+    /** @var array<string, EntityMetadata> کلاس موجودیت → متادیتا */
+    private array $metadataMap = [];
+
+    /** @var array<string, string> نگاشت legacy (منسوخ) */
     private array $tableMap = [];
 
-    public function __construct(private readonly DatabaseEngine $database)
+    private ?RelationshipManagerEngine $relationshipManager = null;
+
+    private ?HydratorEngine $lazyHydrator = null;
+
+    private ?IdentityMapEngine $lazyMap = null;
+
+    public function __construct(
+        private readonly DatabaseEngine $database,
+        private readonly ?HydratorEngine $hydrator = null,
+        private readonly ?IdentityMapEngine $identityMap = null,
+    ) {}
+
+    public function registerMetadata(string $entityClass, EntityMetadata $meta): void
     {
+        $this->metadataMap[$entityClass] = $meta;
     }
 
+    public function metadataOf(string $entityClass): EntityMetadata
+    {
+        if (!isset($this->metadataMap[$entityClass])) {
+            Hydration::raise(
+                'متادیتای موجودیت ثبت نشده — no metadata registered',
+                ['classHash' => hash('sha256', $entityClass)],
+            );
+        }
+
+        return $this->metadataMap[$entityClass];
+    }
+
+    /** @deprecated از registerMetadata() استفاده کنید. */
     public function mapTable(string $entityClass, string $table): void
     {
         $this->tableMap[$entityClass] = $table;
     }
 
+    /** @deprecated از metadataOf()->table استفاده کنید. */
     public function tableOf(string $entityClass): string
     {
-        if (!isset($this->tableMap[$entityClass])) {
-            \Tavaan\Exception\Infrastructure\Hydration::raise(
-                'نگاشت جدول برای موجودیت نیست — no table mapping',
-                ['classHash' => hash('sha256', $entityClass)],
-            );
-        }
-
-        return $this->tableMap[$entityClass];
+        return $this->tableMap[$entityClass] ?? '';
     }
 
-    /** درج/به‌روزرسانی یک ردیف؛ شناسه درج‌شده را برمی‌گرداند. @param array<string, mixed> $row */
-    public function persist(string $table, array $row): int
+    /** درج/به‌روزرسانی یک ردیف با فیلتر fillable؛ شناسهٔ درج‌شده را برمی‌گرداند. @param array<string, mixed> $row */
+    public function persist(EntityMetadata $meta, array $row): int|string
     {
-        if (isset($row['id']) && $row['id'] !== null) {
-            $id = (int) $row['id'];
-            $sets = $row;
-            unset($sets['id']);
-            $setClause = implode(', ', array_map(static fn (string $c): string => Quoter::quote($c) . ' = ?', array_keys($sets)));
-            $sql = 'UPDATE ' . Quoter::quote($table) . ' SET ' . $setClause . ' WHERE "id" = ?';
-            $this->database->execute($sql, [...array_values($sets), $id]);
+        $row = $meta->guardFillable($row);
+        $pk = $meta->primaryKey;
+        if (array_key_exists($pk, $row) && $row[$pk] !== null) {
+            $id = $row[$pk];
+            unset($row[$pk]);
 
-            return $id;
+            return $this->executeUpdate($meta->table, $row, [$pk => $id], $id);
         }
-        $quoted = array_map(static fn (string $c): string => Quoter::quote($c), array_keys($row));
-        $placeholders = rtrim(str_repeat('?, ', count($quoted)), ', ');
-        $sql = 'INSERT INTO ' . Quoter::quote($table) . ' (' . implode(', ', $quoted) . ') VALUES (' . $placeholders . ')';
-        $this->database->execute($sql, array_values($row));
 
-        // شناسهٔ درج به‌صورت خام و cast به int (compat با نوع بازگشتی int — نه رفع SQLi).
-        return (int) $this->database->lastInsertId();
+        return $this->executeInsert($meta->table, $row);
     }
 
     /** @return array<string, mixed>|null */
     public function find(string $table, int $id): ?array
     {
-        $rows = $this->database->query('SELECT * FROM ' . Quoter::quote($table) . ' WHERE "id" = ? LIMIT 1', [$id]);
+        $rows = $this->database->query(
+            'SELECT * FROM ' . Quoter::quote($table) . ' WHERE ' . Quoter::quote('id') . ' = ? LIMIT 1',
+            [$id],
+        );
 
         return $rows[0] ?? null;
     }
@@ -80,71 +106,124 @@ final class OrmCoreEngine extends AbstractEngine
     /** @return list<array<string, mixed>> @param array<string, mixed> $where */
     public function findBy(string $table, array $where = [], int $limit = 100): array
     {
-        $sql = 'SELECT * FROM ' . Quoter::quote($table);
-        $params = [];
-        $hasWhere = false;
-        foreach ($where as $column => $value) {
-            $sql .= ($hasWhere ? ' AND ' : ' WHERE ') . Quoter::quote($column) . ' = ?';
-            $hasWhere = true;
-            $params[] = $value;
-        }
-        $sql .= ' LIMIT ' . $limit;
+        [$sql, $params] = $this->buildSelect($table, $where, $limit);
 
         return $this->database->query($sql, $params);
     }
 
-    public function delete(string $table, int $id): void
+    /** @return array<string, mixed>|null @param array<string, mixed> $where */
+    public function findFirst(string $table, array $where): ?array
     {
-        $this->database->execute('DELETE FROM ' . Quoter::quote($table) . ' WHERE "id" = ?', [$id]);
+        [$sql, $params] = $this->buildSelect($table, $where, 1);
+
+        return $this->database->query($sql, $params)[0] ?? null;
     }
 
-    /**
-     * کارخانهٔ مخزن نوع‌دار برای یک جدول.
-     *
-     * @param class-string $entityClass
-     */
-    public function repository(string $table, string $entityClass): object
+    /** @return list<array<string, mixed>> @param list<mixed> $values */
+    public function findManyWhereIn(string $table, string $column, array $values, int $limit = 1000): array
     {
-        return new class($this, $table, $entityClass) implements \Tavaan\Engines\Repository\RepositoryContract {
-            public function __construct(
-                private readonly OrmCoreEngine $orm,
-                private readonly string $table,
-                private readonly string $entityClass,
-            ) {}
+        if ($values === []) {
+            return [];
+        }
+        $placeholders = implode(', ', array_fill(0, count($values), '?'));
+        $sql = 'SELECT * FROM ' . Quoter::quote($table)
+            . ' WHERE ' . Quoter::quote($column) . ' IN (' . $placeholders . ')'
+            . ' LIMIT ' . max(1, $limit);
 
-            public function find(int $id): ?object
-            {
-                $row = $this->orm->find($this->table, $id);
+        return $this->database->query($sql, array_values($values));
+    }
 
-                return $row === null ? null : \Tavaan\Engines\Hydrator\HydratorEngine::hydrate($row, $this->entityClass);
-            }
+    public function delete(string $table, int $id): void
+    {
+        $this->database->execute(
+            'DELETE FROM ' . Quoter::quote($table) . ' WHERE ' . Quoter::quote('id') . ' = ?',
+            [$id],
+        );
+    }
 
-            /** @return list<object> @param array<string, mixed> $where */
-            public function findBy(array $where = [], int $limit = 100): array
-            {
-                return array_map(
-                    fn (array $row): object => \Tavaan\Engines\Hydrator\HydratorEngine::hydrate($row, $this->entityClass),
-                    $this->orm->findBy($this->table, $where, $limit),
-                );
-            }
+    /** @return list<array<string, mixed>> */
+    public function manyToMany(string $junctionTable, string $localFk, string $foreignFk, int $localId, string $foreignTable): array
+    {
+        $sql = 'SELECT f.* FROM ' . Quoter::quote($junctionTable) . ' j'
+            . ' INNER JOIN ' . Quoter::quote($foreignTable) . ' f'
+            . ' ON f.' . Quoter::quote('id') . ' = j.' . Quoter::quote($foreignFk)
+            . ' WHERE j.' . Quoter::quote($localFk) . ' = ?';
 
-            /** @param object|array<string, mixed> $entity */
-            public function save(object|array $entity): int
-            {
-                $row = is_array($entity) ? $entity : \Tavaan\Engines\Hydrator\HydratorEngine::extract($entity);
+        return $this->database->query($sql, [$localId]);
+    }
 
-                return $this->orm->persist($this->table, $row);
-            }
+    /** شناسهٔ آخرین درج (رشتهٔ خام؛ فراخوان برای int-PK cast کند). */
+    public function lastInsertId(): string
+    {
+        return $this->database->lastInsertId();
+    }
 
-            public function delete(int $id): void
-            {
-                $this->orm->delete($this->table, $id);
-            }
-        };
+    public function repository(EntityMetadata $meta): GenericRepository
+    {
+        return new GenericRepository($this, $this->map(), $this->hydrator(), $meta);
+    }
+
+    public function relationships(): RelationshipManagerEngine
+    {
+        return $this->relationshipManager ??= new RelationshipManagerEngine($this);
+    }
+
+    /** @param array<string, mixed> $row @param array<string, mixed> $where */
+    private function executeUpdate(string $table, array $row, array $where, int|string $id): int|string
+    {
+        $sets = [];
+        $params = [];
+        foreach ($row as $column => $value) {
+            $sets[] = Quoter::quote($column) . ' = ?';
+            $params[] = $value;
+        }
+        $sql = 'UPDATE ' . Quoter::quote($table) . ' SET ' . implode(', ', $sets)
+            . ' WHERE ' . Quoter::quote((string) array_key_first($where)) . ' = ?';
+        $params[] = $id;
+        $this->database->execute($sql, $params);
+
+        return $id;
+    }
+
+    /** @param array<string, mixed> $row */
+    private function executeInsert(string $table, array $row): string
+    {
+        $quoted = array_map(static fn (string $c): string => Quoter::quote($c), array_keys($row));
+        $placeholders = implode(', ', array_fill(0, count($quoted), '?'));
+        $sql = 'INSERT INTO ' . Quoter::quote($table) . ' (' . implode(', ', $quoted) . ') VALUES (' . $placeholders . ')';
+        $this->database->execute($sql, array_values($row));
+
+        return $this->database->lastInsertId();
+    }
+
+    /** @return array{string, list<mixed>} @param array<string, mixed> $where */
+    private function buildSelect(string $table, array $where, int $limit): array
+    {
+        $sql = 'SELECT * FROM ' . Quoter::quote($table);
+        $params = [];
+        $hasWhere = false;
+        foreach ($where as $column => $value) {
+            $sql .= ($hasWhere ? ' AND' : ' WHERE') . ' ' . Quoter::quote($column) . ' = ?';
+            $hasWhere = true;
+            $params[] = $value;
+        }
+        $sql .= ' LIMIT ' . max(1, $limit);
+
+        return [$sql, $params];
+    }
+
+    private function hydrator(): HydratorEngine
+    {
+        return $this->hydrator ?? ($this->lazyHydrator ??= new HydratorEngine());
+    }
+
+    private function map(): IdentityMapEngine
+    {
+        return $this->identityMap ?? ($this->lazyMap ??= new IdentityMapEngine());
     }
 
     public function manifest(): Manifest
     {
-        return new Manifest(id: 'engine.orm-core', version: '0.1.0', name: 'ORM Core', persianName: 'هستهٔ ORM', layer: 2, phase: 270, group: 'orm', dependsOn: ['engine.database', 'engine.query-builder']);
+        return new Manifest(id: 'engine.orm-core', version: '0.1.0', name: 'ORM Core', persianName: 'هستهٔ ORM', layer: 2, phase: 270, group: 'orm', dependsOn: ['engine.database']);
     }
 }

@@ -14,7 +14,8 @@
     "survival": "vital",
     "depends_on": [
         "engine.transaction",
-        "engine.identity-map"
+        "engine.identity-map",
+        "engine.query-builder"
     ],
     "swappable": false,
     "min_implementations": 1,

@@ -24,6 +24,8 @@ use Tavaan\Engines\SchemaBuilder\ColumnType;
 use Tavaan\Engines\Seeder\SeederEngine;
 use Tavaan\Engines\Migration\Migration;
 use Tavaan\Exception\Infrastructure\IdentityMap as IdentityMapConflict;
+use Tavaan\Engines\Transaction\TransactionEngine;
+use Tavaan\Orm\EntityMetadata;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
 
@@ -204,26 +206,45 @@ return static function (TestRunner $t): void {
         $orm = new OrmCoreEngine($db);
         $orm->register();
         $orm->boot();
+        $hydrator = new HydratorEngine();
+        $hydrator->register();
+        $hydrator->boot();
+        $meta = new EntityMetadata(
+            table: 'users',
+            class: TestUserEntity::class,
+            fillable: ['id', 'name', 'email', 'deleted_at', 'created_at', 'updated_at'],
+        );
+        $orm->registerMetadata(TestUserEntity::class, $meta);
 
-        $id = $orm->persist('users', ['name' => 'مریم', 'email' => 'm@tavaan.local']);
+        $id = (int) $orm->persist($meta, ['name' => 'مریم', 'email' => 'm@tavaan.local']);
         $row = $orm->find('users', $id);
         $t->assertSame('مریم', $row['name'] ?? null);
 
-        $user = HydratorEngine::hydrate($row, TestUserEntity::class);
+        $user = $hydrator->hydrate($row, $meta);
         $t->assertTrue($user instanceof TestUserEntity);
         $t->assertSame($id, $user->id);
         $t->assertSame('مریم', $user->name);
-        $extracted = HydratorEngine::extract($user);
+        $extracted = $hydrator->extract($user, $meta);
         $t->assertSame($row['email'], $extracted['email']);
+        $t->assertFalse(array_key_exists('passwordHash', $extracted), 'extract نباید خصوصی‌ها را نشت دهد');
 
-        $repo = $orm->repository('users', TestUserEntity::class);
+        $map = new IdentityMapEngine();
+        $map->register();
+        $map->boot();
+        $repoOrm = new OrmCoreEngine($db, $hydrator, $map);
+        $repoOrm->register();
+        $repoOrm->boot();
+        $repoOrm->registerMetadata(TestUserEntity::class, $meta);
+        $repo = $repoOrm->repository($meta);
         $found = $repo->find($id);
         $t->assertTrue($found instanceof TestUserEntity && $found->email === 'm@tavaan.local');
+        $t->assertTrue($repo->find($id) === $found, 'IdentityMap باید همان نمونه را برگرداند');
         $newId = $repo->save(['name' => 'سارا', 'email' => 's@tavaan.local']);
-        $t->assertTrue($newId > 0);
+        $t->assertTrue((int) $newId > 0);
         $all = $repo->findBy([]);
         $t->assertTrue(count($all) >= 2);
         $orm->shutdown();
+        $repoOrm->shutdown();
         $db->shutdown();
     });
 
@@ -259,25 +280,28 @@ return static function (TestRunner $t): void {
         $map = new IdentityMapEngine();
         $map->register();
         $map->boot();
-        $uow = new UnitOfWorkEngine($tx, $map);
+        $qb = new QueryBuilderEngine();
+        $qb->register();
+        $qb->boot();
+        $uow = new UnitOfWorkEngine($tx, $map, $db, $qb);
         $uow->register();
         $uow->boot();
 
+        $meta = new EntityMetadata('users', TestUserEntity::class, ['id', 'name', 'email']);
         $t->assertTrue($uow->isClean());
-        $id = $db->query('SELECT 1 AS x')[0]['x']; // فقط اتصال را گرم نگه می‌دارد
         $db->execute('INSERT INTO "users" ("name", "email") VALUES (?, ?)', ['اولیه', 'o@tavaan.local']);
         $firstId = (int) $db->lastInsertId();
 
-        $uow->registerNew('users', ['name' => 'تازه', 'email' => 'n@tavaan.local']);
-        $uow->registerDirty('users', $firstId, ['name' => 'ویراسته', 'email' => 'e@tavaan.local']);
+        $uow->registerNew($meta, ['name' => 'تازه', 'email' => 'n@tavaan.local']);
+        $uow->registerDirty($meta, $firstId, ['name' => 'ویراسته', 'email' => 'e@tavaan.local']);
         $t->assertFalse($uow->isClean());
 
-        $result = $uow->commit($db);
+        $result = $uow->commit();
         $t->assertSame(['inserted' => 1, 'updated' => 1, 'deleted' => 0], $result);
         $t->assertTrue($uow->isClean());
 
         $uow->registerRemoved('users', $firstId);
-        $uow->commit($db);
+        $uow->commit();
         $t->assertNull($db->query('SELECT * FROM "users" WHERE "id" = ?', [$firstId])[0] ?? null);
         $tx->shutdown();
         $map->shutdown();
@@ -362,8 +386,12 @@ return static function (TestRunner $t): void {
             $dto->name = 'دگرگون';
         }, 'DTO باید تغییرناپذیر باشد');
 
-        $factory = new EntityFactoryEngine();
-        $entity = $factory->create(TestUserEntity::class, ['name' => 'کاربر'], ['email' => 'default@tavaan.local']);
+        $efHydrator = new HydratorEngine();
+        $efHydrator->register();
+        $efHydrator->boot();
+        $factory = new EntityFactoryEngine($efHydrator);
+        $efMeta = new EntityMetadata('users', TestUserEntity::class, ['name', 'email']);
+        $entity = $factory->create($efMeta, ['name' => 'کاربر'], ['email' => 'default@tavaan.local']);
         $t->assertSame('کاربر', $entity->name);
         $t->assertSame('default@tavaan.local', $entity->email);
     });
