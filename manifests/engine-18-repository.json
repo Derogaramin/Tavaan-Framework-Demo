@@ -13,7 +13,6 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.query-builder",
         "engine.orm-core"
     ],
     "swappable": false,

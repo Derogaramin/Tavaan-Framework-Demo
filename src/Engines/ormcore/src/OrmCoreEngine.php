@@ -54,7 +54,9 @@ final class OrmCoreEngine extends AbstractEngine
         $sql = 'INSERT INTO "' . $table . '" (' . implode(', ', $columns) . ') VALUES (' . rtrim(str_repeat('?, ', count($columns)), ', ') . ')';
         $this->database->execute($sql, array_values($row));
 
-        return $this->database->lastInsertId();
+        // شناسهٔ درج را به‌صورت خام می‌گیریم و به int cast می‌کنیم (compat با نوع بازگشتی int).
+        // این یک اصلاح سازگاری است (NOT رفع SQLi شناسه — DOC-FOLLOWUP-011).
+        return (int) $this->database->lastInsertId();
     }
 
     /** @return array<string, mixed>|null */
@@ -92,7 +94,7 @@ final class OrmCoreEngine extends AbstractEngine
      */
     public function repository(string $table, string $entityClass): object
     {
-        return new class($this, $table, $entityClass) {
+        return new class($this, $table, $entityClass) implements \Tavaan\Engines\Repository\RepositoryContract {
             public function __construct(
                 private readonly OrmCoreEngine $orm,
                 private readonly string $table,

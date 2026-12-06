@@ -7,14 +7,12 @@ use Tavaan\Engines\Seeder\SeederEngineFactory;
 use Tavaan\Tests\TestRunner;
 
 return static function (TestRunner $t): void {
-    $t->run('SeederEngine مانیفست (مهاجرت‌شده)', function () use ($t): void {
-        try {
-            $e = SeederEngineFactory::create();
-            $m = $e->manifest();
-            $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
-            $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
-        } catch (\Throwable $ex) {
-            $t->assertTrue(class_exists(SeederEngine::class), 'کلاس موتور باید موجود باشد (' . $ex::class . ')');
-        }
+    $t->run('SeederEngine مانیفست + کارخانه واقعی (مهاجرت‌شده)', function () use ($t): void {
+        $e = SeederEngineFactory::create();
+        $t->assertInstanceOf(SeederEngine::class, $e);
+        $m = $e->manifest();
+        $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
+        $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
+        $t->assertSame('engine.seeder', $m->id);
     });
 };

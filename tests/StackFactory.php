@@ -263,8 +263,8 @@ function tavaanTestStack(): array
         $engines['engine.query-builder'] = new Tavaan\Engines\QueryBuilder\QueryBuilderEngine();
         $engines['engine.schema-builder'] = new Tavaan\Engines\SchemaBuilder\SchemaBuilderEngine($database);
         $engines['engine.transaction'] = new Tavaan\Engines\Transaction\TransactionEngine($database);
-        $engines['engine.migration'] = new Tavaan\Engines\Migration\MigrationEngine($database);
-        $engines['engine.connection-pool'] = new Tavaan\Engines\ConnectionPool\ConnectionPoolEngine();
+        $engines['engine.migration'] = new Tavaan\Engines\Migration\MigrationEngine($database, $engines['engine.transaction']);
+        $engines['engine.connection-pool'] = new Tavaan\Engines\ConnectionPool\ConnectionPoolEngine($database);
         $engines['engine.seeder'] = new Tavaan\Engines\Seeder\SeederEngine($database);
         $engines['engine.orm-core'] = new Tavaan\Engines\OrmCore\OrmCoreEngine($database);
         $engines['engine.hydrator'] = new Tavaan\Engines\Hydrator\HydratorEngine();

@@ -360,3 +360,81 @@
 - نوع: [ ] در انتظار (محدودیتِ مستند)
 - یافته: `isHealthyCheck` فقط در صورت اتصالِ ازپیش‌باز (lazy) ping می‌زند؛ تا پیش از اولین عملیات `true` برمی‌گرداند. آزمونِ «isHealthynfalse هنگام unreachable» بدون سرور یا mock متصلِ ناکام قابل اجرا نیست. کدِ probe موجود است (try/ping/catch) اما بدون سرورِ واقعی قابل اعتبارسنجی نیست.
 - وضعیت: [ ] در انتظار (نیازمند Redis سرور یا mock تزریق‌شده برای آزمون کامل)
+
+---
+
+## گروه ۴ — ماندگاری (Persistence) — بازنویسی کامل + رفع ۸ HIGH
+
+### DOC-ENG-014 — DatabaseEngine (src/Engines/database/)
+- نوع: [x] مغایر
+- یافتهٔ کد: تزریق شناسه خام (concat) در سراسر گروه؛ `mkdir(...,0777)`؛ `getMessage()` در پیام استثنا (نشت schema)؛ `lastInsertId()` int-cast اجباری؛ `isHealthyCheck` همیشه true (بدون ping)؛ `dependsOn engine.config` استفاده‌نشده.
+- تصحیح: `Quoter` متمرکز + `quoteIdentifier()` (ریشهٔ رفع SQLi) با nameHash در صورت نامعتبر؛ `mkdir` با `0700` + umask؛ پیام ایمن (`database connection failed`) + خطای خام فقط در context (مسیر برای SQLite مجاز)؛ `createPdo()` برای استخر؛ `lastInsertId(): string` (PG string-PK حفظ)؛ `isHealthyCheck` با `SELECT 1` ping (وصل‌نشده = boot-مستقل true)؛ `use()` deprecated؛ `dependsOn` → `[]`.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-015 — QueryBuilderEngine (src/Engines/querybuilder/)
+- نوع: [x] مغایر
+- یافتهٔ کد: شناسه‌ها و اپراتور مستقیماً در SQL concat (تزریق تک‌دستوری HIGH)؛ بدون allowlist اپراتور؛ IN بدون بسط آرایه؛ نشت حالت بین ساخت‌ها؛ `dependsOn engine.database` در سازندهٔ خالص.
+- تصحیح: هر شناسه از `Quoter::quote` (از طریق `QueryRenderer`)؛ `OPERATORS` allowlist + ردِ نامعتبر با opHash؛ IN/NOT IN بسط `(?, ?, ?)` + push پارامترها؛ `*` فقط در select؛ reset در پایان هر toXxx (نشتی نیست)؛ `QueryRenderer` جدا شده؛ `dependsOn` → `[]` (سازندهٔ خالص، Quoter استاتیک).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-016 — MigrationEngine (src/Engines/migration/)
+- نوع: [x] مغایر
+- یافتهٔ کد: بدون تراکنشِ هر مهاجرت؛ بدون rollback؛ `_migrations` بدون batch؛ `dependsOn engine.query-builder` استفاده‌نشده؛ نام مهاجرت اعتبارسنجی‌نشده؛ بدون sentinel تخریبی.
+- تصحیح: هر مهاجرت در `TransactionEngine->run()` (DDL تراکنشی در SQLite) + بستهٔ اتمیک با تراکنش بیرونی (شکست یکی → کل بسته rollback)؛ `rollback(targetVersion)` بازگردانی LIFO با رجیستر down؛ ستون `batch`؛ اعتبارسنجی نام `^[a-zA-Z0-9_-]+$`؛ `destructive:true` نیازمند force؛ `dependsOn` → `[engine.database, engine.transaction]`.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-017 — TransactionEngine (src/Engines/transaction/)
+- نوع: [x] مغایر
+- یافتهٔ کد: تودرتوی جعلی (بدون SAVEPOINT)؛ سوراخ rollback هنگام شکست commit؛ commit/rollback در سطح ۰ پرتاب می‌کرد؛ `run()` بدون finally؛ بدون retry deadlock.
+- تصحیح: SAVEPOINT واقعی (`tavaan_sp_<level>`)؛ commit/rollback idempotent در سطح ۰؛ commit شکست → rollBack اجباری پیش از rethrow؛ `run()` با retry deadlock روی SQLSTATE 40001/40P01 (max 3, backoff نمایی)؛ DatabaseConnection interface (تزریق mock برای تست commit-failure).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-018 — RepositoryEngine (src/Engines/repository/)
+- نوع: [x] مغایر
+- یافتهٔ کد: `dependsOn engine.query-builder` استفاده‌نشده؛ بدون قرارداد مخزن.
+- تصحیح: `RepositoryContract<T>` interface + `for()` آن را برمی‌گرداند (OrmCore anonymous class با جراحی کمینه پیاده می‌کند)؛ `dependsOn` → `[engine.orm-core]` (qb حذف).
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-019 — ConnectionPoolEngine (src/Engines/connectionpool/)
+- نوع: [x] مغایر
+- یافتهٔ کد: PDO دستی می‌سازد (dependsOn engine.database تعریف‌شده ولی استفاده‌نشده)؛ بدون `withConnection` try/finally؛ بدون ریست حالت در release؛ بدون ping-on-acquire؛ بدون idle-eviction.
+- تصحیح: تزریق `DatabaseConnection` + `createPdo()` (نه PDO دستی)؛ `withConnection` با finally؛ release → rollBack بازمانده + ریست ATTR؛ acquire → ping `SELECT 1` و دورریزی مرده؛ idle-eviction با idleTimeout؛ `dependsOn engine.database` اکنون صادقانه.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-020 — SeederEngine (src/Engines/seeder/)
+- نوع: [x] مغایر
+- یافتهٔ کد: بدون محافظ تولید؛ بدون idempotency؛ شناسه‌ها concat؛ خروجی int.
+- تصحیح: محافظ تولید (`APP_ENV=production` بدون `--force` → استثنا)؛ حالت‌های `insert|upsert|truncate` (truncate نیازمند force)؛ شناسه‌ها از Quoter؛ خروجی ساخت‌یافته `['inserted','skipped','table']`.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-122 — SchemaBuilderEngine (src/Engines/schemabuilder/)
+- نوع: [x] مغایر
+- یافتهٔ کد: `$definition` رشتهٔ خام DDL (تزریق در DDL)؛ شناسه‌ها concat در drop/columns.
+- تصحیح: `ColumnSpec` VO + `ColumnType` enum allowlist (INTEGER/TEXT/REAL/BLOB/NUMERIC/BOOLEAN/DATE/DATETIME/VARCHAR)؛ `renderColumn` فقط نشانه‌های allowlist؛ شناسه‌ها از Quoter؛ `alterTable(AlterAction)` برای add/drop/rename؛ پیش‌فرض با escape نوع‌محور.
+- وضعیت: [x] بروزرسانی شد
+
+### DOC-ENG-105 — OrmCoreEngine (src/Engines/ormcore/) — جراحی کمینه (بازنویسی کامل = گروه ۵)
+- نوع: [x] جراحی کمینه (compat)
+- یافتهٔ کد: الگوی تزریق شناسهٔ خام (concat) مشابه بقیهٔ گروه — بازنویسی کامل در گروه ۵.
+- تصحیحِ این گروه: `(int)` cast روی `lastInsertId()` (compat با نوع بازگشتی `: int` پس از تغییر DatabaseEngine به string)؛ anonymous class `implements RepositoryContract`.
+- وضعیت: [x] بروزرسانی شد (بازنویسی کامل → DOC-FOLLOWUP-011)
+
+### اصلاحات dependsOn (کد ↔ دیسک JSON هم‌سنگ شد)
+- engine.database: `[engine.config]` → `[]` (استفاده‌نشده بود).
+- engine.query-builder: `[engine.database]` → `[]` (سازندهٔ خالص، Quoter استاتیک).
+- engine.migration: `[engine.database, engine.query-builder]` → `[engine.database, engine.transaction]` (qb استفاده‌نشده، transaction اکنون تزریق می‌شود).
+- engine.repository: `[engine.query-builder, engine.orm-core]` → `[engine.orm-core]` (qb استفاده‌نشده).
+- engine.connection-pool: `[engine.database]` حفظ — اکنون صادقانه (قبلاً تعریف‌شده ولی PDO دستی؛ اکنون `createPdo` از DatabaseEngine).
+- engine.transaction/engine.seeder/engine.schema-builder: بدون تغییر `[engine.database]`.
+
+### DOC-FOLLOWUP-010 — بازسیمی eventstore/outbox/queue روی engine.database (MEDIUM)
+- نوع: [ ] در انتظار
+- یافته: بستر ماندگاری (engine.database + Quoter + Transaction SAVEPOINT + ConnectionPool) اکنون آماده است؛ موتورهای رویداد (گروه ۳: EventStore/Outbox/Queue) درون‌حافظه‌ای‌اند و هنوز روی engine.database سیم‌کشی نشده‌اند.
+- تصحیح: بازسیمیِ EventStore/Outbox به جدول‌های پایدار (با Quoter + Transaction) و Queue به استخر/جدول کار — معوق به گروه/فاز بعدی.
+- وضعیت: [ ] در انتظار (substrate ready، rewiring deferred)
+
+### DOC-FOLLOWUP-011 — OrmCore تزریق شناسهٔ انتقالی (HIGH — گروه ۵)
+- نوع: [ ] در انتظار
+- یافته: OrmCoreEngine (`persist`/`find`/`findBy`/`delete`/`repository`) همچنان شناسه‌ها را با concat خام در SQL می‌نویسد (`'"' . $table . '"'` و `'"' . $column . '"'`). PDO prepare از تزریق چنددستوری جلوگیری می‌کند اما تزریق تک‌دستوری شناسه/اپراتور همچنان HIGH است. در محیط تست (شناسه‌های معتبر) سبز است.
+- تصحیح: هنگام بازنویسی کامل OrmCore در گروه ۵، همهٔ شناسه‌ها از `Quoter::quote` عبور کنند.
+- وضعیت: [ ] در انتظار (group 5 owns full OrmCore rewrite)

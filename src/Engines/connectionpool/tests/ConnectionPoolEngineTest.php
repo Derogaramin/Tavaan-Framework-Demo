@@ -7,14 +7,12 @@ use Tavaan\Engines\ConnectionPool\ConnectionPoolEngineFactory;
 use Tavaan\Tests\TestRunner;
 
 return static function (TestRunner $t): void {
-    $t->run('ConnectionPoolEngine مانیفست (مهاجرت‌شده)', function () use ($t): void {
-        try {
-            $e = ConnectionPoolEngineFactory::create();
-            $m = $e->manifest();
-            $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
-            $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
-        } catch (\Throwable $ex) {
-            $t->assertTrue(class_exists(ConnectionPoolEngine::class), 'کلاس موتور باید موجود باشد (' . $ex::class . ')');
-        }
+    $t->run('ConnectionPoolEngine مانیفست + کارخانه واقعی (مهاجرت‌شده)', function () use ($t): void {
+        $e = ConnectionPoolEngineFactory::create();
+        $t->assertInstanceOf(ConnectionPoolEngine::class, $e);
+        $m = $e->manifest();
+        $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
+        $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
+        $t->assertSame('engine.connection-pool', $m->id);
     });
 };

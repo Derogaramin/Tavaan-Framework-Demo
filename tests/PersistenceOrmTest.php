@@ -19,7 +19,10 @@ use Tavaan\Engines\Database\DatabaseEngine;
 use Tavaan\Engines\Migration\MigrationEngine;
 use Tavaan\Engines\QueryBuilder\QueryBuilderEngine;
 use Tavaan\Engines\SchemaBuilder\SchemaBuilderEngine;
+use Tavaan\Engines\SchemaBuilder\ColumnSpec;
+use Tavaan\Engines\SchemaBuilder\ColumnType;
 use Tavaan\Engines\Seeder\SeederEngine;
+use Tavaan\Engines\Migration\Migration;
 use Tavaan\Exception\Infrastructure\IdentityMap as IdentityMapConflict;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
@@ -61,10 +64,10 @@ return static function (TestRunner $t): void {
         $qb->register();
         $qb->boot();
         $select = $qb->reset()->select(['id', 'name'])->from('users')->where('active', '=', 1)->orderBy('name', 'DESC')->limit(10, 20)->toSelect();
-        $t->assertSame('SELECT id, name FROM "users" WHERE "active" = ? ORDER BY "name" DESC LIMIT 10 OFFSET 20', $select['sql']);
+        $t->assertSame('SELECT "id", "name" FROM "users" WHERE "active" = ? ORDER BY "name" DESC LIMIT 10 OFFSET 20', $select['sql']);
         $t->assertSame([1], $select['params']);
         $insert = $qb->toInsert('users', ['name' => 'علی', 'email' => 'a@b.c']);
-        $t->assertSame('INSERT INTO "users" (name, email) VALUES (?, ?)', $insert['sql']);
+        $t->assertSame('INSERT INTO "users" ("name", "email") VALUES (?, ?)', $insert['sql']);
         $t->assertSame(['علی', 'a@b.c'], $insert['params']);
         $update = $qb->toUpdate('users', ['email' => 'new@x.y'], ['id' => 3]);
         $t->assertSame('UPDATE "users" SET "email" = ? WHERE "id" = ?', $update['sql']);
@@ -82,26 +85,47 @@ return static function (TestRunner $t): void {
         $schema = new SchemaBuilderEngine($db);
         $schema->register();
         $schema->boot();
-        $schema->createTable('users', ['id' => 'INTEGER PRIMARY KEY AUTOINCREMENT', 'name' => 'TEXT NOT NULL', 'email' => 'TEXT', 'deleted_at' => 'TEXT', 'created_at' => 'TEXT', 'updated_at' => 'TEXT']);
+        $schema->createTable('users', [
+            new ColumnSpec('id', ColumnType::INTEGER, nullable: false, primary: true),
+            new ColumnSpec('name', ColumnType::TEXT, nullable: false),
+            new ColumnSpec('email', ColumnType::TEXT),
+            new ColumnSpec('deleted_at', ColumnType::TEXT),
+            new ColumnSpec('created_at', ColumnType::TEXT),
+            new ColumnSpec('updated_at', ColumnType::TEXT),
+        ]);
         $t->assertTrue($schema->hasTable('users'));
         $t->assertFalse($schema->hasTable('ghost'));
         $t->assertTrue(in_array('name', $schema->columns('users'), true));
 
-        $migration = new MigrationEngine($db);
+        $tx = new Tavaan\Engines\Transaction\TransactionEngine($db);
+        $tx->register();
+        $tx->boot();
+        $migration = new MigrationEngine($db, $tx);
         $migration->register();
         $migration->boot();
         $calls = 0;
-        $first = $migration->run(['create-posts' => static function (DatabaseEngine $d) use (&$calls): void {
-            $calls++;
-            $d->execute('CREATE TABLE "posts" ("id" INTEGER PRIMARY KEY, "user_id" INTEGER, "title" TEXT)');
-        }]);
-        $second = $migration->run(['create-posts' => static function (DatabaseEngine $d) use (&$calls): void {
-            $calls++;
-        }]);
+        $first = $migration->run([new Migration(
+            'create-posts',
+            up: static function (DatabaseEngine $d) use (&$calls): void {
+                $calls++;
+                $d->execute('CREATE TABLE "posts" ("id" INTEGER PRIMARY KEY, "user_id" INTEGER, "title" TEXT)');
+            },
+            down: static function (DatabaseEngine $d): void {
+                $d->execute('DROP TABLE IF EXISTS "posts"');
+            },
+        )]);
+        $second = $migration->run([new Migration(
+            'create-posts',
+            up: static function (DatabaseEngine $d) use (&$calls): void {
+                $calls++;
+            },
+            down: static function (DatabaseEngine $d): void {},
+        )]);
         $t->assertSame(['create-posts'], $first);
         $t->assertSame([], $second, 'اجرای دوم باید رد شود');
         $t->assertSame(1, $calls);
         $t->assertSame(['create-posts'], $migration->applied());
+        $tx->shutdown();
         $db->shutdown();
     });
 
@@ -137,10 +161,13 @@ return static function (TestRunner $t): void {
 
     // ۵) Pool + Seeder
     $t->run('استخر اتصال و بذرکار سبز هستند', function () use ($t, $dbPath): void {
-        $pool = new ConnectionPoolEngine();
+        $db = new DatabaseEngine();
+        $db->register();
+        $db->boot();
+        $db->connect($dbPath);
+        $pool = new ConnectionPoolEngine($db, 2);
         $pool->register();
         $pool->boot();
-        $pool->configure($dbPath, 2);
         $a = $pool->acquire();
         $b = $pool->acquire();
         $t->assertSame(2, $pool->borrowedCount());
@@ -155,18 +182,14 @@ return static function (TestRunner $t): void {
         $pool->release($c);
         $pool->shutdown();
 
-        $db = new DatabaseEngine();
-        $db->register();
-        $db->boot();
-        $db->connect($dbPath);
         $seeder = new SeederEngine($db);
         $seeder->register();
         $seeder->boot();
-        $count = $seeder->seed('users', [
+        $result = $seeder->seed('users', [
             ['name' => 'کاربر یک', 'email' => 'u1@tavaan.local'],
             ['name' => 'کاربر دو', 'email' => 'u2@tavaan.local'],
         ]);
-        $t->assertSame(2, $count);
+        $t->assertSame(2, $result['inserted']);
         $t->assertSame(2, count($db->query('SELECT * FROM "users"')));
         $seeder->shutdown();
         $db->shutdown();

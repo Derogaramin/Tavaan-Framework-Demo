@@ -7,14 +7,12 @@ use Tavaan\Engines\Migration\MigrationEngineFactory;
 use Tavaan\Tests\TestRunner;
 
 return static function (TestRunner $t): void {
-    $t->run('MigrationEngine مانیفست (مهاجرت‌شده)', function () use ($t): void {
-        try {
-            $e = MigrationEngineFactory::create();
-            $m = $e->manifest();
-            $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
-            $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
-        } catch (\Throwable $ex) {
-            $t->assertTrue(class_exists(MigrationEngine::class), 'کلاس موتور باید موجود باشد (' . $ex::class . ')');
-        }
+    $t->run('MigrationEngine مانیفست + کارخانه واقعی (مهاجرت‌شده)', function () use ($t): void {
+        $e = MigrationEngineFactory::create();
+        $t->assertInstanceOf(MigrationEngine::class, $e);
+        $m = $e->manifest();
+        $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
+        $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
+        $t->assertSame('engine.migration', $m->id);
     });
 };
