@@ -206,3 +206,56 @@ origin/main (3680dec، پس از گروه ۳): ۵۰۸/۵۰۸ سبز، ۱۱۷ okU
 - **dependsOn اصلاح شد:** database `[]`، query-builder `[]`، migration `[database, transaction]`، repository `[orm-core]`، connection-pool `[database]` (honest).
 - **تعلیق:** DOC-FOLLOWUP-010 (rewiring بدهی persistence گروه ۳ — بستر آماده)؛ DOC-FOLLOWUP-012 (بازنویسی معماری کامل OrmCore — گروه ۵). DOC-FOLLOWUP-011 (OrmCore SQLi) → **resolved** در دور ۲.
 **وضعیت گروه:** [x] انجام شده — تأیید Coordinator (۸.۹/۱۰ ≥ ۸، CRITICAL=0، HIGH=0)
+
+---
+
+## مکالمهٔ ۵ — گروه ۵a ORM Core — ۱۴۰۴/۰۹/۱۸ (۲۰۲۶-۱۲-۰۶)
+
+### وضعیت پایه
+origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okUnit، ۰ نقص.
+
+### گروه ۵ — ORM & Domain (۱۴ موتور، split به ۵a + ۵b)
+واحدهای کار ۵a (۸ موتور هسته): OrmCoreEngine(105), HydratorEngine(106), IdentityMapEngine(107), UnitOfWorkEngine(108), RelationshipManagerEngine(109), LazyProxyEngine(110), EntityFactoryEngine(116), ValueObjectEngine(98)
+واحدهای کار ۵b (۶ leaf، پیگیری): DtoEngine(115), CollectionEngine(113), PaginationEngine(114), SoftDeleteEngine(111), TimestampableEngine(112), DomainEventEngine(97)
+
+**تصمیم split:** Architect توصیه کرد گروه ۵ (بزرگ‌ترین، ۱۴ موتور) به ۵a (۸ موتور هستهٔ耦合 — OrmCore full rewrite + ۷ وابسته) + ۵b (۶ leaf) تقسیم شود. Coordinator پذیرفت — ۵a اول (۲ CRITICAL + DOC-FOLLOWUP-012).
+
+**چرخهٔ ۶نقشه (۲ دور):**
+- Architect (Explore): تحلیل ۱۴ موتور — **۲ CRITICAL**: (۱) UnitOfWork SQLi regression (۳ سایت concat در خطوط ۶۶/۷۳/۷۸ — گروه ۴ هرگز لمس نکرد)، (۲) mass-assignment hole در ۴ موتور (OrmCore/Hydrator/EntityFactory/UnitOfWork — صفر fillable). ۸ HIGH (UoW rollback inconsistency، LazyProxy __debugInfo نشت Closure، Hydrator extract نشت private، IdentityMap بیکران، RelationshipManager N+1، SoftDelete scope opt-in، Timestampable date() نه Clock، DomainEvent بدون hook EventStore). ۸/۱۴ dependsOn نادرست. توصیهٔ split 5a/5b.
+- Implementer دور ۱ (general-purpose): رفع ۲ CRITICAL + ۸ HIGH + EntityMetadata VO + GenericRepository + OrmCore full rewrite (DOC-FOLLOWUP-012 resolved) + N+1 fix + LazyProxy debugInfo/recursion + ۳۴ آزمون رفتاری/امنیتی → commit 1edbc7e. ۴ فایل جدید (EntityMetadata, RelationshipSpec, GenericRepository, LazyProxy). ۶ dependsOn اصلاح.
+- QG + Sec (موازی، Explore): **هر دو APPROVE** — CRITICAL=0، HIGH=0 امنیتی، ۰ SQLi/mass-assignment جدید. QG ۲ HIGH correctness (S-1 StackFactory هم‌نمونه‌سازی stale reads، R-1 belongsTo inverted) + Sec ۴ LOW defense-in-depth.
+- Implementer دور ۲ (general-purpose): رفع ۳ correctness (S-1 StackFactory reorder + cross-eviction test، R-1 belongsTo inversion + test، U-1 empty-set UPDATE no-op) + ۳ آزمون → commit 4ef4ee8.
+
+**یافته‌ها (نهایی):**
+- CRITICAL: ۰ · HIGH امنیتی: ۰ · HIGH correctness: ۰ (دور ۲ رفع شد) → تأییدپذیر.
+- MEDIUM: ۱ (Hydrator assignProperty ۸-پارامتر — HydrationContext VO پیشنهاد).
+- LOW: ۴ (UnitOfWork registerRemoved raw strings، OrmCore public limit بدون upper bound، ValueObject extractVo (array) cast، LazyProxy بدون __serialize) — defense-in-depth، DOC-FOLLOWUP-014.
+
+**امتیاز روبریک (Coordinator، میانگین دو بازبین + دور ۲):**
+| محور | وزن | امتیاز |
+|---|---|---|
+| امنیت | ۲۵٪ | ۹.۵/۱۰ (SQLi regression بسته شد؛ mass-assignment ۴ موتور via EntityMetadata fillable؛ LazyProxy debugInfo نشت‌ناپذیر؛ Hydrator extract private نشت‌ناپذیر) |
+| معماری | ۲۵٪ | ۸.۴/۱۰ (EntityMetadata/GenericRepository/RelationshipSpec استخراج در src/Orm/) |
+| صحت عملکردی | ۲۰٪ | ۸.۷/۱۰ (تأیید مستقل ۵۷۶/۵۷۶ سبز؛ S-1/R-1/U-1 رفع شد) |
+| قابلیت نگهداری | ۲۰٪ | ۸.۴/۱۰ (Hydrator assignProperty ۸-پارامتر — MEDIUM) |
+| آمادگی Production | ۱۰٪ | ۸.۵/۱۰ (IdentityMap LRU، UoW rollback consistency، LazyProxy dispose، cross-eviction) |
+| **میانگین وزنی** | | **۸.۷/۱۰** |
+
+حداقل محور ۸.۴ (معماری/نگهداری — غیربلاک‌کننده).
+
+**تست‌ها:** ۵۴۲ → **۵۷۶/۵۷۶ سبز** (۲۱۱۱ سنجش) | gate: ۱۱۷ okUnit / **۰ نقص** | lint: ۰ خطا
+**commit:** 1edbc7e + 4ef4ee8 (main) | **push:** موفق
+**تصمیمات طراحی کلیدی:**
+- `EntityMetadata` VO (src/Orm/): `{table, class, fillable, guarded, primaryKey, relationships}` + `Quoter::isValid` در ساخت (evil identifier → DatabaseEngineException با nameHash). `guardFillable` (write-path reject) + `projectFillable` (read-path drop).
+- `UnitOfWork` SQLi: delegate به `QueryBuilderEngine::toInsert/toUpdate/toDelete` (structurally impossible to reintroduce) + optimistic-lock UPDATE via Quoter. Mass-assignment: `registerNew/registerDirty(EntityMetadata, row)` via guardFillable. Rollback: `$evict[]` local + `try/finally` (success → clear+apply, failure → preserve buffers + IdentityMap untouched).
+- `OrmCore` full rewrite (DOC-FOLLOWUP-012 resolved): `registerMetadata`/`metadataOf` (mapTable deprecated)، `persist(EntityMetadata, row)`، `GenericRepository` (IdentityMap consult/register + MAX_LIMIT=1000 + `with()` eager-load + fillable save)، `findFirst` (LIMIT 1)، `findManyWhereIn` (IN clause)، `manyToMany` (JOIN Quoter-routed)، `lastInsertId(): string`.
+- `Hydrator`: instance `hydrate(row, meta, map?, resolver?, depth)` + ReflectionClass + type coercion + readonly → Hydration + MAX_DEPTH=5 circular guard. `extract` fillable-only (no `(array)` cast → no private leak).
+- `LazyProxy`: `__debugInfo` (loaded+targetClass only، no Closure/target dump) + depth counter (self-return → Hydration not segfault) + null-target raise + `__isset/__set/__toString/dispose`.
+- `IdentityMap`: CAP=10000 + LRU eviction + `evict/invalidate/has` + conflict-raise.
+- `RelationshipManager`: `loadForMany` (single IN query، N+1 fix) + `hasOne` via findFirst (LIMIT 1) + `belongsTo` (parent PK، دور ۲ invert) + `manyToMany` (Quoter via OrmCore) + `RelationshipSpec` VO.
+- `ValueObject`: recursive `ksort` (order-independence) + `freezeClass` (constructor validation) + `equalsFrozen` + real isHealthyCheck.
+- **دور ۲:** S-1 StackFactory reorder (OrmCore هم‌نمونه‌سازی shared hydrator/identity-map → cross-eviction works)؛ R-1 belongsTo semantics invert (parent PK نه foreignKey)؛ U-1 empty-set UPDATE no-op.
+- **۶ dependsOn اصلاح شد:** orm-core `[database]`، hydrator `[]`، identity-map `[]`، lazy-proxy `[]`، entity-factory `[hydrator]`، unit-of-work `[transaction, identity-map, query-builder]`.
+- **BC break مستند:** `RepositoryEngine::for(EntityMetadata)` (was `for(string, string)`) — پاس‌دهندهٔ خالص، DOC-FOLLOWUP-012 resolved.
+- **تعلیق:** DOC-FOLLOWUP-013 (گروه ۵b — ۶ leaf: Dto toArray leak، Collection ArrayAccess/JsonSerializable، Pagination perPage cap، SoftDelete auto-scope، Timestampable Clock+UTC، DomainEvent EventStore hook DOC-FOLLOWUP-010)؛ DOC-FOLLOWUP-014 (۴ LOW defense-in-depth ۵a).
+**وضعیت گروه:** [x] ۵a انجام شده — تأیید Coordinator (۸.۷/۱۰ ≥ ۸، CRITICAL=0، HIGH=0) · [ ] ۵b پیگیری

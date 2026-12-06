@@ -11,7 +11,7 @@
 | ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ✅ انجام (مکالمهٔ ۲) |
 | ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ✅ انجام (مکالمهٔ ۳) |
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
-| ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ⬜ |
+| ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ ۵a (مکالمهٔ ۵) · ⬜ ۵b |
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ⬜ |
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
@@ -84,4 +84,22 @@
 - [x] بازبینی Quality Gate (دور ۱ APPROVE)
 - [x] بازبینی Security Auditor (دور ۱ REJECT — ۲ HIGH → دور ۲ APPROVE — هر دو رفع شد)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۹/۱۰، حداقل محور ۸.۶)
+- [x] مستندسازی و کامیت/پوش
+
+---
+
+## گروه ۵a — ORM Core ✅ (۵b پیگیری)
+وضعیت: [x] ۵a انجام شده (مکالمهٔ ۵) · [ ] ۵b پیگیری (Dto/Collection/Pagination/SoftDelete/Timestampable/DomainEvent — DOC-FOLLOWUP-013)
+موتورهای ۵a (۸): OrmCoreEngine(105, src/Engines/ormcore/), HydratorEngine(106, hydrator/), IdentityMapEngine(107, identitymap/), UnitOfWorkEngine(108, unitofwork/), RelationshipManagerEngine(109, relationshipmanager/), LazyProxyEngine(110, lazyproxy/), EntityFactoryEngine(116, entityfactory/), ValueObjectEngine(98, valueobject/)
+موتورهای ۵b (۶، پیگیری): DtoEngine(115), CollectionEngine(113), PaginationEngine(114), SoftDeleteEngine(111), TimestampableEngine(112), DomainEventEngine(97)
+وضعیت مستندات: [ ] دسترسی Tavaan-Docs در حال بررسی (DOCS-BACKLOG DOC-DOCS-ACCESS-003)
+امتیاز روبریک ۵a: امنیت ۹.۵/۱۰ | معماری ۸.۴/۱۰ | صحت ۸.۷/۱۰ | نگهداری ۸.۴/۱۰ | Production ۸.۵/۱۰ | **میانگین ۸.۷/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۲ CRITICAL: UnitOfWork SQLi regression + mass-assignment ۴ موتور؛ ۸ HIGH؛ توصیهٔ split 5a/5b)
+- [x] پیاده‌سازی دور ۱ (شاخه rewrite/group-5a-orm-core، commit 1edbc7e — رفع ۲ CRITICAL + ۸ HIGH + EntityMetadata VO + GenericRepository + OrmCore full rewrite DOC-FOLLOWUP-012 resolved + ۳۴ آزمون رفتاری/امنیتی)
+- [x] پیاده‌سازی دور ۲ (commit 4ef4ee8 — رفع ۲ HIGH correctness + ۱ MEDIUM: S-1 StackFactory هم‌نمونه‌سازی، R-1 belongsTo semantics، U-1 empty-set UPDATE)
+- [x] تست‌ها سبز (۵۴۲→۵۷۶/۵۷۶)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی Quality Gate (دور ۱ APPROVE + ۲ HIGH correctness → دور ۲ میکرو رفع)
+- [x] بازبینی Security Auditor (دور ۱ APPROVE — CRITICAL=0، HIGH=0، ۰ SQLi/mass-assignment جدید، ۴ LOW defense-in-depth)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۷/۱۰، حداقل محور ۸.۴)
 - [x] مستندسازی و کامیت/پوش
