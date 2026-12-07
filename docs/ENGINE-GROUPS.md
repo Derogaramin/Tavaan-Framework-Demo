@@ -11,7 +11,7 @@
 | ۲ | IO & Filesystem | Upload, HttpClient, Ulid, File, Slug, Archive, Process, Cookie, Url, Image, Stream | ۱۱ | ✅ انجام (مکالمهٔ ۲) |
 | ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ✅ انجام (مکالمهٔ ۳) |
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
-| ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ ۵a (مکالمهٔ ۵) · ⬜ ۵b |
+| ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ کامل (مکالمهٔ ۵) |
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ⬜ |
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
@@ -88,10 +88,10 @@
 
 ---
 
-## گروه ۵a — ORM Core ✅ (۵b پیگیری)
-وضعیت: [x] ۵a انجام شده (مکالمهٔ ۵) · [ ] ۵b پیگیری (Dto/Collection/Pagination/SoftDelete/Timestampable/DomainEvent — DOC-FOLLOWUP-013)
+## گروه ۵a — ORM Core ✅ (نیمهٔ اول گروه ۵)
+وضعیت: [x] انجام شده (مکالمهٔ ۵) — نیمهٔ اول گروه ۵ (۸ هسته)
 موتورهای ۵a (۸): OrmCoreEngine(105, src/Engines/ormcore/), HydratorEngine(106, hydrator/), IdentityMapEngine(107, identitymap/), UnitOfWorkEngine(108, unitofwork/), RelationshipManagerEngine(109, relationshipmanager/), LazyProxyEngine(110, lazyproxy/), EntityFactoryEngine(116, entityfactory/), ValueObjectEngine(98, valueobject/)
-موتورهای ۵b (۶، پیگیری): DtoEngine(115), CollectionEngine(113), PaginationEngine(114), SoftDeleteEngine(111), TimestampableEngine(112), DomainEventEngine(97)
+موتورهای ۵b (۶، انجام‌شده — زیربخش پایین): DtoEngine(115), CollectionEngine(113), PaginationEngine(114), SoftDeleteEngine(111), TimestampableEngine(112), DomainEventEngine(97)
 وضعیت مستندات: [ ] دسترسی Tavaan-Docs در حال بررسی (DOCS-BACKLOG DOC-DOCS-ACCESS-003)
 امتیاز روبریک ۵a: امنیت ۹.۵/۱۰ | معماری ۸.۴/۱۰ | صحت ۸.۷/۱۰ | نگهداری ۸.۴/۱۰ | Production ۸.۵/۱۰ | **میانگین ۸.۷/۱۰**
 - [x] تحلیل و طرح Architect (Explore — ۲ CRITICAL: UnitOfWork SQLi regression + mass-assignment ۴ موتور؛ ۸ HIGH؛ توصیهٔ split 5a/5b)
@@ -102,4 +102,18 @@
 - [x] بازبینی Quality Gate (دور ۱ APPROVE + ۲ HIGH correctness → دور ۲ میکرو رفع)
 - [x] بازبینی Security Auditor (دور ۱ APPROVE — CRITICAL=0، HIGH=0، ۰ SQLi/mass-assignment جدید، ۴ LOW defense-in-depth)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۷/۱۰، حداقل محور ۸.۴)
+- [x] مستندسازی و کامیت/پوش
+
+### گروه ۵b — Leaf engines ✅ (۶ موتور)
+وضعیت: [x] انجام شده (مکالمهٔ ۵، دور ۲)
+موتورها: DtoEngine(115), CollectionEngine(113), PaginationEngine(114), SoftDeleteEngine(111), TimestampableEngine(112), DomainEventEngine(97)
+امتیاز روبریک ۵b: امنیت ۹.۵/۱۰ | معماری ۸.۴/۱۰ | صحت ۹.۰/۱۰ | نگهداری ۹.۰/۱۰ | Production ۹.۰/۱۰ | **میانگین ۹.۱/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۲ CRITICAL: SoftDelete opt-in scope leak + Dto toArray/DomainEvent payload exposure؛ ۶ HIGH؛ یکپارچه‌سازی‌ها حل: ScopeInterface hook OrmCore، DomainEventSinkInterface در src/Domain/)
+- [x] پیاده‌سازی دور ۱ (commit c7ab310 — رفع ۲ CRITICAL + ۶ HIGH + ۷ فایل جدید + ۲ additive touch + ۴۱ آزمون)
+- [x] پیاده‌سازی دور ۲ (commit 3c75fad — رفع ۲ MEDIUM امنیتی + ۱ LOW: M-1 manyToMany scope consult → JOIN leak بسته، M-2 nested redactor recursion → nested payload leak بسته، L-1 findIgnoringScopes @internal)
+- [x] تست‌ها سبز (۵۷۶→۶۲۰/۶۲۰)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی QG (APPROVE) + Sec (APPROVE — ۲ MEDIUM امنیتی دور ۲ رفع شد)
+- [x] DOC-FOLLOWUP-010 resolved (DomainEventSinkInterface + EventStoreSink adapter) + DOC-FOLLOWUP-013 resolved
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۱/۱۰، حداقل محور ۸.۴)
 - [x] مستندسازی و کامیت/پوش

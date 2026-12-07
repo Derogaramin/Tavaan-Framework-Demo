@@ -282,4 +282,8 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 
 **residual LOW follow-up:** (۱) EventStore مستقیم implements DomainEventSinkInterface (حذف آداپتور) وقتی گروه ۳ بازسیم‌کشی کند؛ (۲) ColumnSpec `index: bool` (گروه ۴) برای راهنمای شمای ایندکس SoftDelete؛ (۳) DOC-FOLLOWUP-014 (۴ LOW defense-in-depth ۵a).
 
-**تست:** ۶۱۷/۶۱۷ سبز (۵۷۶ پایه + ۴۱ جدید)، gate ۱۱۷ okUnit/۰ نقص. **گروه ۵ کامل (هر ۱۴ موتور).**
+**تست (دور ۱):** ۶۱۷/۶۱۷ سبز (۵۷۶ پایه + ۴۱ جدید)، gate ۱۱۷ okUnit/۰ نقص.
+
+**دور ۲ (commit 3c75fad) — رفع ۲ MEDIUM امنیتی + ۱ LOW:** QG + Sec هر دو APPROVE دادند امّا Sec ۲ MEDIUM در همان دستهٔ CRITICALهای ۵b یافت: (M-1) `OrmCore::manyToMany()` (JOIN) scopeها را مشورت نمی‌کرد → کاربران حذف‌شده از طریق JOIN نشت می‌کردند (پوشش scope ۴→۵ مسیر خواندن)؛ (M-2) `SensitiveFieldRedactor` فقط top-level را redact می‌کرد → payload تودرتو (`['user'=>['password'=>'p']]`) نشت می‌کرد (recursion با MAX_DEPTH=۱۰)؛ (L-1) `findIgnoringScopes` بدون `@internal`. رفع: `scopeClause` helper مشترک (همهٔ ۴ مسیر خواندن + manyToMany) + recursion + `@internal`. ۳ تست جدید (manyToMany-scope + nested-redaction local + sink).
+
+**تست (دور ۲):** ۶۲۰/۶۲۰ سبز (۲۲۴۷ سنجش). **گروه ۵ کامل (هر ۱۴ موتور — ۵a + ۵b).**
