@@ -287,3 +287,32 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **دور ۲ (commit 3c75fad) — رفع ۲ MEDIUM امنیتی + ۱ LOW:** QG + Sec هر دو APPROVE دادند امّا Sec ۲ MEDIUM در همان دستهٔ CRITICALهای ۵b یافت: (M-1) `OrmCore::manyToMany()` (JOIN) scopeها را مشورت نمی‌کرد → کاربران حذف‌شده از طریق JOIN نشت می‌کردند (پوشش scope ۴→۵ مسیر خواندن)؛ (M-2) `SensitiveFieldRedactor` فقط top-level را redact می‌کرد → payload تودرتو (`['user'=>['password'=>'p']]`) نشت می‌کرد (recursion با MAX_DEPTH=۱۰)؛ (L-1) `findIgnoringScopes` بدون `@internal`. رفع: `scopeClause` helper مشترک (همهٔ ۴ مسیر خواندن + manyToMany) + recursion + `@internal`. ۳ تست جدید (manyToMany-scope + nested-redaction local + sink).
 
 **تست (دور ۲):** ۶۲۰/۶۲۰ سبز (۲۲۴۷ سنجش). **گروه ۵ کامل (هر ۱۴ موتور — ۵a + ۵b).**
+
+### گروه ۶a — ۵ موتور رمزنگاری/هویت Security (مکالمهٔ ۶)
+
+**۵ موتور بازنویسی شد:** HashingEngine(22)، EncryptionEngine(21)، SecretEngine(29)، PasswordEngine(23)، CaptchaEngine(28).
+
+**۲ CRITICAL رفع شد:**
+- **C-1 Captcha factory TypeError**: `CaptchaEngineFactory::create()` و `init.php` با zero-arg `new CaptchaEngine()` می‌ساختند امّا سازنده `HashingEngine` لازم داشت → `ArgumentCountError` (موتور از طریق factory خودش غیرقابل استفاده بود، تست stub پنهانش می‌کرد). رفع: factory + init اکنون `HashingEngine` + `ClockEngine` + `$serverSecret` تزریق می‌کنند.
+- **C-2 Captcha hardcoded static HMAC key**: کلید HMAC رشتهٔ ثابت `'tavaan-captcha'` بود → توکن = HMAC(answer, static key) → تنها ۱۵ مجموع ممکن → مهاجم در ~۱۵ مشاهده جدول lookup می‌سازد → captcha برای همیشه دور زده می‌شد. رفع: کلید از `$serverSecret` تزریق‌شده (از Secret در production) + nonce(۱۶B) + expiry(۴B) در توکن؛ توکن = base64(nonce.expiry.HMAC-SHA256(answer:nonce:expiry, secret)). تست secret-A-vs-secret-B اثبات می‌کند کلید به secret متصل است.
+
+**۵ HIGH رفع شد:**
+- **Secret verify + zeroization**: `verify($key,$provided): bool` با `hash_equals` (نه exception اگر کلید مفقود)؛ `doShutdown` با `sodium_memzero` مقادیر را صفر می‌کند.
+- **Encryption HKDF + empty-plaintext + AAD**: `useKeyHex` اکنون `$this->hashing->hkdf(hex2bin($hex), 0, 'tavaan-encryption/v1')` (نه `hash('sha256', hex2bin(...))`)؛ threshold `<۲۸` (empty plaintext round-trip برمی‌گردد)؛ `encrypt/decrypt($x, $aad='')` برای context-binding.
+- **Password Argon2id**: `PASSWORD_BCRYPT`→`PASSWORD_ARGON2ID` با `Argon2Params` VO (OWASP ۶۴MiB/۴/۱)؛ `needsRehash` مهاجرت شفاف BCRYPT→Argon2id؛ `isStrong` ≥۱۰ کاراکتر + ≥۳ کلاس.
+- **Captcha nonce + expiry**: nonce(۱۶B CSPRNG) + expiry(۳۰۰s) + `consume($nonce)` hook برای ۶b Session single-use.
+- **phantom dependsOn**: Password `["engine.hashing"]`→`[]` (هرگز استفاده نمی‌کرد).
+
+**۱ MEDIUM:** Hashing `hkdf()` اضافه شد (مالک یکتای KDF/MAC، SRP) — Encryption به آن وابسته می‌شود.
+
+**۲ VO جدید:** `CaptchaChallenge` ({question, token, nonce, expiresAt})، `Argon2Params` ({memoryCost, timeCost, threads}).
+
+**۵ استثنای dead حذف شد** (کدهای ۹۴۸۳-۹۴۹۲) — موتورها از مرکزی `\Tavaan\Exception\Security\*` استفاده می‌کنند.
+
+**۵ dependsOn اصلاح** (code↔disk JSON هم‌سنگ): Encryption `[]`→`["engine.hashing"]`، Password `["engine.hashing"]`→`[]`، Captcha `["engine.request"]`→`["engine.hashing","engine.clock"]`. Hashing/Secret `[]` حفظ. id/version/phase/group/number دست‌نخورده.
+
+**تست:** ۶۲۰→۶۵۰/۶۵۰ سبز (+۳۰ آزمون رفتاری/امنیتی شامل factory-TypeError، secret-A-vs-secret-B، HKDF+AAD+empty-plaintext، Argon2id+needsRehash، zeroization، nonce/tamper/expiry). gate ۱۱۷ okUnit/۰ نقص.
+
+**residual LOW follow-up:** (۱) Captcha operator randomization (`+`/`-`/`×`) — single `+` با secret+nonce تهدیدی نیست امّا hardening؛ (۲) Encryption key zeroization در `doShutdown` برای parity با Secret؛ (۳) HMAC length-prefix به جای `:`-delimiter (defensive)؛ (۴) SecurityMonitor (۱۴مین موتور امنیتی) unmanifested → ۶b.
+
+**وضعیت گروه:** [x] ۶a انجام شده — تأیید Coordinator (۸.۹/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · [ ] ۶b پیگیری (Session/FileSessionDriver/Csrf/RateLimit/Honeypot/Rbac/Auth/SecurityMonitor/AuditTrail — ۹ موتور).

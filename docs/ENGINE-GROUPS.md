@@ -12,7 +12,7 @@
 | ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ✅ انجام (مکالمهٔ ۳) |
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ کامل (مکالمهٔ ۵) |
-| ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ⬜ |
+| ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ✅ ۶a (مکالمهٔ ۶) · ⬜ ۶b |
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
 | ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ⬜ |
@@ -116,4 +116,17 @@
 - [x] بازبینی QG (APPROVE) + Sec (APPROVE — ۲ MEDIUM امنیتی دور ۲ رفع شد)
 - [x] DOC-FOLLOWUP-010 resolved (DomainEventSinkInterface + EventStoreSink adapter) + DOC-FOLLOWUP-013 resolved
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۱/۱۰، حداقل محور ۸.۴)
+- [x] مستندسازی و کامیت/پوش
+
+### گروه ۶a — Crypto/Identity primitives ✅ (۵ موتور)
+وضعیت: [x] انجام شده (مکالمهٔ ۶)
+موتورها: HashingEngine(22), EncryptionEngine(21), SecretEngine(29), PasswordEngine(23), CaptchaEngine(28)
+امتیاز روبریک ۶a: امنیت ۹.۳/۱۰ | معماری ۸.۸/۱۰ | صحت ۹.۰/۱۰ | نگهداری ۹.۰/۱۰ | Production ۸.۸/۱۰ | **میانگین ۸.۹/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۲ CRITICAL: Captcha factory TypeError + hardcoded static HMAC key؛ ۵ HIGH؛ یکپارچه‌سازی‌ها حل: HKDF در Hashing، Captcha stateless با nonce+expiry)
+- [x] پیاده‌سازی (commit ee65872 — رفع ۲ CRITICAL + ۵ HIGH + ۱ MEDIUM + ۲ VO جدید (CaptchaChallenge، Argon2Params) + Hashing::hkdf() + حذف ۵ استثنای dead + ۳۵ آزمون)
+- [x] تست‌ها سبز (۶۲۰→۶۵۰/۶۵۰)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی QG (APPROVE) + Sec (APPROVE — هر ۲ CRITICAL با تست اثبات‌شده بسته شد)
+- [x] dependsOn اصلاح (۵: Encryption→[hashing]، Password→[]، Captcha→[hashing,clock])
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۹/۱۰، حداقل محور ۸.۸)
 - [x] مستندسازی و کامیت/پوش
