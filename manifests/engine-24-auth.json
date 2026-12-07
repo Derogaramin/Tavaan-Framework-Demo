@@ -14,7 +14,8 @@
     "survival": "vital",
     "depends_on": [
         "engine.password",
-        "engine.session"
+        "engine.session",
+        "engine.rate-limit"
     ],
     "swappable": false,
     "min_implementations": 1,

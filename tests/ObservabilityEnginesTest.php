@@ -84,7 +84,7 @@ return static function (TestRunner $t): void {
 
     // ۴) Audit Trail: زنجیرهٔ هش‌متصل + کشف دستکاری
     $t->run('رد ممیزی زنجیره‌شده دستکاری را آشکار می‌کند', function () use ($t): void {
-        $trail = new AuditTrailEngine();
+        $trail = new AuditTrailEngine(new \Tavaan\Engines\Hashing\HashingEngine(), new \Tavaan\Engines\Clock\ClockEngine());
         $trail->register();
         $trail->boot();
         $trail->append('user.created', 'admin', ['user' => 'amir']);

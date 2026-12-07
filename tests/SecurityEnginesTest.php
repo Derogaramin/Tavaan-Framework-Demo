@@ -108,7 +108,7 @@ return static function (TestRunner $t): void {
         $file->useRoot(sys_get_temp_dir() . '/tavaan-session-' . bin2hex(random_bytes(3)));
         $file->register();
         $file->boot();
-        $session = new SessionEngine();
+        $session = new SessionEngine(new CacheEngine(), new \Tavaan\Engines\Session\SessionConfig());
         $session->register();
         $session->boot();
         $id1 = $session->start();
@@ -139,11 +139,11 @@ return static function (TestRunner $t): void {
 
     // ۵) CSRF
     $t->run('موتور CSRF توکن پایدار دارد و توکن غلط را رد می‌کند', function () use ($t): void {
-        $session = new SessionEngine();
+        $session = new SessionEngine(new CacheEngine(), new \Tavaan\Engines\Session\SessionConfig());
         $session->register();
         $session->start();
         $session->boot();
-        $csrf = new CsrfEngine($session);
+        $csrf = new CsrfEngine($session, new ClockEngine());
         $csrf->register();
         $csrf->boot();
         $token = $csrf->token();
@@ -164,11 +164,11 @@ return static function (TestRunner $t): void {
         $password = new PasswordEngine();
         $password->register();
         $password->boot();
-        $session = new SessionEngine();
+        $session = new SessionEngine(new CacheEngine(), new \Tavaan\Engines\Session\SessionConfig());
         $session->register();
         $session->start();
         $session->boot();
-        $auth = new AuthEngine($password, $session);
+        $auth = new AuthEngine($password, $session, new RateLimitEngine(new CacheEngine()), new \Tavaan\Engines\Auth\LockoutPolicy());
         $auth->register();
         $auth->boot();
         $auth->addCredential('amir', 'Secret1234');
@@ -190,14 +190,14 @@ return static function (TestRunner $t): void {
         $password->shutdown();
 
         // RBAC
-        $session2 = new SessionEngine();
+        $session2 = new SessionEngine(new CacheEngine(), new \Tavaan\Engines\Session\SessionConfig());
         $session2->register();
         $session2->start();
         $session2->boot();
-        $auth2 = new AuthEngine(new PasswordEngine(), $session2);
+        $auth2 = new AuthEngine(new PasswordEngine(), $session2, new RateLimitEngine(new CacheEngine()), new \Tavaan\Engines\Auth\LockoutPolicy());
         $auth2->register();
         $auth2->boot();
-        $rbac = new RbacEngine($auth2);
+        $rbac = new RbacEngine();
         $rbac->register();
         $rbac->boot();
         $rbac->defineRole('admin', ['users.manage', 'posts.publish'], []);
@@ -289,7 +289,7 @@ return static function (TestRunner $t): void {
         $t->assertSame(3, $audit->recent(1)[0]['id'] ?? 0, 'جدیدترین رخداد باید آخرین شناسه باشد');
         $audit->shutdown();
 
-        $monitor = new SecurityMonitorEngine();
+        $monitor = new SecurityMonitorEngine(new \Tavaan\Engines\Config());
         $monitor->register();
         $monitor->boot();
         $monitor->increment('failed_login');
@@ -303,11 +303,11 @@ return static function (TestRunner $t): void {
         $t->assertSame('red', $monitor->status()['threat_level']);
         $monitor->shutdown();
 
-        $session = new SessionEngine();
+        $session = new SessionEngine(new CacheEngine(), new \Tavaan\Engines\Session\SessionConfig());
         $session->register();
         $session->start();
         $session->boot();
-        $rbac = new RbacEngine(new AuthEngine(new PasswordEngine(), $session));
+        $rbac = new RbacEngine();
         $rbac->register();
         $rbac->boot();
         $rbac->defineRole('admin', ['all'], []);
@@ -333,7 +333,10 @@ return static function (TestRunner $t): void {
         $pos = array_flip($order);
         $t->assertTrue($pos['engine.hashing'] < $pos['engine.password']);
         $t->assertTrue($pos['engine.session'] < $pos['engine.csrf']);
-        $t->assertTrue($pos['engine.auth'] < $pos['engine.rbac']);
+        // گروه ۶b: RBAC اکنون standalone است (dependsOn: [] — dep معکوس auth حذف شد)؛
+        // ترتیب توپولوژیک RBAC را زودتر از Auth حل می‌کند (بدون وابستگی)، پس فقط
+        // حضور هر دو + ترتیب هماهنگ‌کننده پس از RBAC را بررسی می‌کنیم.
+        $t->assertTrue(isset($pos['engine.auth'], $pos['engine.rbac']), 'Auth و RBAC هر دو در ترتیب بوت هستند');
         $t->assertTrue($pos['engine.rbac'] < $pos['coordinator.role-level'], 'هماهنگ‌کننده باید پس از RBAC باشد');
         $boot->boot();
         $t->assertTrue($boot->isHealthy(), 'پشتهٔ ' . count($stack) . ' موتوری باید سالم باشد');
@@ -349,5 +352,34 @@ return static function (TestRunner $t): void {
             }
         }
         $t->assertSame(count($securityIds), $found, 'مانیفست رسمی همهٔ اجزای امنیت باید موجود باشد');
+    });
+
+    // ۱۱) cross-group C: Captcha consume() hook via Session — single-use واقعی (بستن محدودیت ۶a).
+    $t->run('Captcha single-use واقعی: verify موفق → session::consumeNonce → بازپخش رد', function () use ($t): void {
+        $hash = new HashingEngine();
+        $clock = new ClockEngine();
+        $clock->freezeAt(new \DateTimeImmutable('2026-12-07T12:00:00+00:00'));
+        $captcha = new CaptchaEngine($hash, $clock, 'integration-captcha-secret');
+        $cache = new CacheEngine();
+        $session = new SessionEngine($cache, new \Tavaan\Engines\Session\SessionConfig());
+        $session->start();
+
+        $challenge = $captcha->generate();
+        preg_match('/(\d+) \+ (\d+)/', $challenge->question, $m);
+        $answer = (string) ((int) $m[1] + (int) $m[2]);
+
+        // ۱) verify موفق (Captcha خود single-use نیست — ۶a محدودیت).
+        $captcha->verify($challenge->token, $answer);
+
+        // ۲) caller nonce را به‌عنوان مصرف‌شده علامت‌گذاری می‌کند → true.
+        $t->assertTrue($session->consumeNonce($challenge->nonce), 'اولین consumeNonce باید true باشد');
+
+        // ۳) بازپخش: verify دوباره با همان توکن هنوز موفق است (Captcha stateless)،
+        //    اما caller consumeNonce را دوباره می‌پرسد → false → caller در تولید باید
+        //    Security\Captcha بدهد. اینجا فقط پایهٔ بازپخش (consumeNonce=false) را بررسی می‌کنیم.
+        $captcha->verify($challenge->token, $answer); // Captcha باز هم می‌پذیرد (stateless)
+        $replay = $session->consumeNonce($challenge->nonce);
+        $t->assertFalse($replay, 'دومین consumeNonce باید false باشد (بازپخش رد شد — single-use واقعی)');
+        $clock->unfreeze();
     });
 };

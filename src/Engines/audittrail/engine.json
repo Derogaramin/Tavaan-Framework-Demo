@@ -18,6 +18,8 @@
     ],
     "survival": "non-vital",
     "depends_on": [
+        "engine.hashing",
+        "engine.clock",
         "engine.logger",
         "engine.audit"
     ],

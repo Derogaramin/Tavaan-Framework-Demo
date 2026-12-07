@@ -577,3 +577,70 @@
 - **SecurityMonitor (موتور ۱۴مین امنیت) unmanifested است** — معوق به ۶b (deferred). این گروه ۵ موتور crypto/identity را پوشش می‌دهد؛ SecurityMonitor/Audit/Honeypot/Csrf/RateLimit/Session/Auth/Rbac در گروه‌های دیگر/قبلی پوشش داده شده‌اند.
 - **Captcha single-use trade-off**: ۶a بازپخشِ درونِ پنجرهٔ انقضای ۵ دقیقه را می‌پذیرد (consume no-op)؛ ۶b Session با فراخوانی `consume($nonce)` و نگه‌داری مجموعهٔ nonce‌های مصرف‌شده single-use واقعی را پیاده می‌کند.
 - وضعیت: [x] رفع‌شده (گروه ۶a — ۶۵۰/۶۵۰ سبز، 117 okUnits، critical grep صفر)
+
+---
+
+## گروه ۶b — Access/Session/Monitoring (۹ موتور: Session/FileSessionDriver/Csrf/RateLimit/Honeypot/Rbac/Auth/SecurityMonitor/AuditTrail) — گروه ۶ کامل
+
+### DOC-FOLLOWUP-015 — گروه ۶b: ۹ موتور access/session/monitoring + ۴ HIGH access-control + متادیفکت کارخانه (گروه ۶b)
+- نوع: [x] رفع‌شده (گروه ۶b)
+- زمینه: ۹ موتور دسترسی/نشست/پایش بازنویسی شدند. ۴ HIGH access-control (Auth قفل‌حساب+برابرسازی زمان+bazتولید، Session کوکی+Cache، Rbac بازگشتی+چرخه+deny، AuditTrail پایدارسازی+redact) + متادیفکت: همهٔ ۹ کارخانه no-arg بودند (`new Engine()` صفرآرگومان با سازندهٔ چندآرگومان → ArgumentCountError؛ تست manifest-stub با try/catch→class_exists پوشاند). ۵ dependsOn phantom/معکوس اصلاح.
+- تصحیح: ۹ فایل جدید (SessionConfig، SessionDriverContract، LockoutPolicy، RbacRole، AuditRecord، Redactor، CsrfConfig، HoneypotConfig، RateLimitConfig)؛ ۹ استثنای dead حذف شد؛ ۹ تست manifest-stub با تست‌های رفتاری/امنیتی واقعی جایگزین شدند (۶۶ تست جدید: timing-equalization، lockout+retryAfter، regenerate-on-login، logout-invalidates، needsRehash BCRYPT→Argon2id، cookie HttpOnly+SameSite، regenerate-deletes-old-Cache، destroy+expired-cookie، resume-second-request، consumeNonce single-use، recursive ۳-level، cycle terminates، deny-precedence، verifyChain+mutate، redaction، frozen-Clock deterministic hash، Logger forwarding، persisted-chain reload، at-rest encryption، tampered-load raises، flock no-corruption، AAD cross-session replay، gc، single-use TTL، rotate، field()، multi-signal isBot، bait UA، red+logger، clear→green، windowed decay، threshold-from-Config، sliding-window decay، clear). Captcha consume() hook در Session پیاده شد (closes ۶a limitation). SecurityMonitor manifest EXISTS (۶a miscount corrected). StackFactory و SecurityEnginesTest + ObservabilityEnginesTest برای تزریق Cache/Clock/Hashing/Encryption/RateLimit/LockoutPolicy/SessionConfig/Config/Logger/Audit/File/Redactor به‌روز شدند. تست: ۷۱۶/۷۱۶ سبز (۶۵۰ پایه + ۶۶ جدید، ۲۵۴۷ سنجش)، gate ۱۱۷ okUnit/۰ نقص.
+- **انحراف مستند**: SecurityMonitorConfig VO ساخته نشد — به‌جای آن `ConfigEngine` مرکزی (آستانه/پنجره از `security.monitor.threshold`/`window_seconds`) + ClockEngine اختیاری تزریق شد، مطابق spec سازندهٔ `(Config, ?Cache, ?Logger, ?Clock)`. RateLimitEngine نیز `?ClockEngine` اختیاری گرفت (برای تست قطعی sliding-window). هر دو بدون تغییر dependsOn رسمی (Clock به‌عنوان aid تست‌زمان، نه dep سخت).
+- **گروه ۶ کامل**: پس از ۶b، هر ۱۴ موتور امنیتی (۵ crypto/identity از ۶a + ۹ access/session/monitoring از ۶b) بازنویسی‌شده‌اند.
+- وضعیت: [x] رفع‌شده (گروه ۶b — ۷۱۶/۷۱۶ سبز، 117 okUnits، critical grep صفر، گروه ۶ کامل)
+
+### DOC-ENG-024 — AuthEngine (src/Engines/auth/) — بازنویسی کامل + HIGH access-control (گروه ۶b)
+- نوع: [x] بازنویسی کامل + رفع HIGH (cross-group A)
+- یافتهٔ کد: قفل‌حساب پس از verify (نه قبل — deny timing روی حساب قفل)؛ کاربر ناموجود بدون تأیید هش → enumeration oracle زمان‌سنجی؛ بدون بازتولید شناسه روی ورود (session fixation)؛ بدون مهاجرت needsRehash؛ کارخانه `new AuthEngine()` صفرآرگومان با ctor دوآرگومان.
+- تصحیح: ctor `(PasswordEngine, SessionEngine, RateLimitEngine, LockoutPolicy)`؛ `attempt`: قفل‌حساب از RateLimit اول (`rateLimit->attempt('login:'.$user, maxAttempts, windowSeconds)` → `!allowed` ⇒ `Access\AccountLocked` با retryAfter، بدون کار رمز)؛ برابرسازی زمان با `dummyHash` Argon2id در LockoutPolicy (کاربر ناموجود ≈ کاربر واقعی، ±باند)؛ ناموفق → `InvalidCredentials` (بدون نشت)؛ موفق → `rateLimit->clear` + `session->regenerate` + set + `needsRehash`→rehash. `logout` regenerate+remove. `user/check/id`. VO `LockoutPolicy` (maxAttempts=5، windowSeconds=300، lockoutSeconds=900، dummyHash پیش‌محاسبه‌شده). `dependsOn`: `[password,session]`→`[password,session,rate-limit]`. Factory+init تزریق ۴ dep. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-025 — RbacEngine (src/Engines/rbac/) — بازنویسی کامل + HIGH (گروه ۶b)
+- نوع: [x] بازنویسی کامل + رفع HIGH (cross-group D)
+- یافتهٔ کد: `roleCan` تنها یک‌سطح ارث‌بری (نه بازگشتی)؛ بدون تشخیص چرخه (A→B→A هنگ)؛ بدون deny-precedence؛ dependsOn معکوس (`engine.auth` — Auth از RBAC استفاده می‌کند، نه برعکس).
+- تصحیح: `roleCan` بازگشتی با visited-set (cycle guard → terminates و false)؛ deny-precedence (`!perm` در لیست → false فوری، قبل از allow)؛ `defineRole` فرم آرایه‌ای قدیمی OR `RbacRole` VO (allows/denies/inherits جدا)؛ signature `string $user` decoupled. `dependsOn`: `[auth]`→`[]` (standalone). VO `RbacRole`. Factory+init بدون dep. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-026 — CsrfEngine (src/Engines/csrf/) — افزایش + MEDIUM (گروه ۶b)
+- نوع: [x] افزایش + رفع MEDIUM
+- یافتهٔ کد: `validate` از `token()` می‌خواند که توکن تنبلی ضرب می‌کرد (side-effect — validate توکن می‌ساخت)؛ بدون TTL؛ بدون single-use؛ بدون field helper.
+- تصحیح: ctor `(SessionEngine, ClockEngine, CsrfConfig)`؛ توکن به‌فرم `{token, issuedAt}` در نشست؛ `validate` توکن ذخیره‌شده را مستقیم می‌خواند (نه ضرب تنزل) → `Access\Csrf` اگر نباشد؛ بررسی TTL (`now - issuedAt > ttl`)؛ `singleUse` → چرخش پس از موفقیت؛ `field()`/`meta()`. VO `CsrfConfig` (singleUse=false، ttlSeconds=3600). `dependsOn`: `[session]`→`[session,clock]`. Factory+init تزریق Session+Clock. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-027 — RateLimitEngine (src/Engines/ratelimit/) — افزایش + LOW (گروه ۶b)
+- نوع: [x] افزایش + رفع LOW
+- یافتهٔ کد: بدون `clear` (Auth نمی‌توانست پس از ورود موفق شمارنده را بازنشانی کند)؛ تنها پنجرهٔ ثابت؛ پیشوند کلید هاردکد.
+- تصحیح: `clear(string $key)` → `cache->delete(prefix.key)`؛ استراتژی `sliding` (فهرست مهرهای زمانی + هرس بازگشتی + count=length) در کنار `fixed`؛ پیشوند قابل‌پیکربندی؛ `?ClockEngine` اختیاری برای تست قطعی؛ `isHealthyCheck`. VO `RateLimitConfig` (strategy=fixed، prefix='rl:'). `dependsOn`: `[cache]` (هم‌سنگ). Factory+init تزریق Cache. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-031 — SessionEngine (src/Engines/session/) — بازنویسی کامل + HIGH (گروه ۶b)
+- نوع: [x] بازنویسی کامل + رفع HIGH (cross-group B)
+- یافتهٔ کد: بار نشست درون‌حافظه‌ای (نه Cache-backed با وجود dependsOn `[cache]`)؛ بدون پارامتر کوکی (HttpOnly/SameSite/Secure)؛ regenerate کلید قدیم را حذف نمی‌کرد؛ destroy کوکی منقضی پخش نمی‌کرد؛ بدون هوک consume.
+- تصحیح: ctor `(CacheEngine, SessionConfig)`؛ بار در Cache با TTL=lifetime؛ `start` mint ID + persist + applyCookieIni؛ `regenerate` انتقال داده + حذف کلید Cache قدیم (session_regenerate_id(true))؛ `destroy` حذف کلید + کوکی منقضی؛ `set/get/has/remove` write-through؛ `resume(id)` برای درخواست دوم + strict mode؛ `cookieHeader()` (HttpOnly; SameSite=Lax; Secure از HTTPS)؛ `consumeNonce`/`isNonceConsumed` (single-use کپچا، TTL ۳۰۰ثانیه، cross-group C). VO `SessionConfig` (cookieName, lifetime, httpOnly, secure, sameSite, useStrictMode) + cookie helpers. `SessionDriverContract` استخراج شد. `dependsOn`: `[cache]` (هم‌سنگ). Factory+init تزریق Cache+SessionConfig. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-032 — FileSessionDriverEngine (src/Engines/filesessiondriver/) — افزایش + MEDIUM (گروه ۶b)
+- نوع: [x] افزایش + رفع MEDIUM
+- یافتهٔ کد: بار به‌صورت JSON خوانا (نه رمزنگاری‌شده درجا)؛ بدون قفل (فساد رقابتی)؛ بدون GC؛ File اختیاری.
+- تصحیح: ctor `(SessionEngine, FileEngine, ?EncryptionEngine)` (File الزامی)؛ at-rest encryption با AAD=sessionId (بازپخش متقاطع بسته)؛ قفل flock هر نشست (`sessions/.lock.<id>`، release در finally)؛ `gc(maxLifetime, probability)` هرس فایل‌های منقضی؛ پیاده‌ساز `SessionDriverContract`. `dependsOn`: `[session]`→`[session,file,encryption]`. Factory+init تزریق Session+File+Encryption. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-036 — AuditTrailEngine (src/Engines/audittrail/) — بازنویسی کامل + HIGH (گروه ۶b)
+- نوع: [x] بازنویسی کامل + رفع HIGH
+- یافتهٔ کد: هش از `hash('sha256',...)` خام (نه HashingEngine — نقض SRP)؛ مهر زمان از `date('c')` (نه قطعی)؛ بدون پایدارسازی؛ بدون redaction؛ dependsOn phantom `[logger,audit]` (هیچ‌کدام تزریق نمی‌شدند)؛ کارخانه صفرآرگومان.
+- تصحیح: ctor `(HashingEngine, ClockEngine, ?LoggerEngine, ?AuditEngine, ?FileEngine, ?Redactor)`؛ هش از `hashing->sha256`؛ مهر زمان از `clock->nowUtc()->format('c')`؛ پایدارسازی append-only (`audit/chain.jsonl` via File)؛ `verifyChain` از فایل می‌خواند اگر File تزریق‌شده + تشخیص شکاف seq؛ `Redactor` (`password/secret/token/authorization/cookie`→`[REDACTED]`، بازگشتی)؛ هدایت به Logger+Audit. VO `AuditRecord` + `Redactor`. `dependsOn`: `[logger,audit]`→`[hashing,clock,logger,audit]`. Factory+init تزریق Hashing+Clock+(اختیاری‌ها). استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-037 — SecurityMonitorEngine (src/Engines/securitymonitor/) — بازنویسی کامل + MEDIUM (گروه ۶b)
+- نوع: [x] بازنویسی کامل + رفع MEDIUM
+- یافتهٔ کد: شمارنده‌های درون‌حافظه‌ای (نه Cache-backed با وجود dependsOn `[config]`)؛ بدون پنجرهٔ زمانی/decay؛ بدون هشدار Logger؛ بدون clear؛ آستانه هاردکد/`useThreshold` نه از Config؛ کارخانه صفرآرگومان.
+- تصحیح: ctor `(Config, ?CacheEngine, ?LoggerEngine, ?ClockEngine)`؛ آستانه/پنجره از Config (`security.monitor.threshold`/`window_seconds`، per-event اختیاری)؛ شمارنده‌های پنجره‌ای با decay در Cache؛ گذار به red → `logger->error('security.red')` + هوک `onRed`؛ `clear(?event)` برای بازیابی؛ `?ClockEngine` برای تست قطعی. `dependsOn`: `[config]`→`[config,cache,logger]`. Factory+init تزریق Config. استثنای dead حذف. (manifest از قبل موجود — ۶a miscount corrected.)
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+
+### DOC-ENG-121 — HoneypotEngine (src/Engines/honeypot/) — افزایش + MEDIUM (گروه ۶b)
+- نوع: [x] افزایش + رفع MEDIUM
+- یافتهٔ کد: تنها سیگنال فیلد تله (نه چندسیگنالی)؛ بدون field helper؛ بدون آستانهٔ زمان/UA bait؛ dependsOn phantom `[request]` (input-as-arg است، نه وابستگی).
+- تصحیح: ctor `(HoneypotConfig)`؛ `isBot(input, ?formRenderedAt, ?userAgent)` ترکیب ۳ سیگنال (فیلد تله پر / ارسال سریع‌تر از آستانه / UA طعمه)؛ `field()` فیلد مخفی aria-hidden + tabindex -1 + autocomplete off؛ `guard` بات→PermissionDenied، غیربات→`{bot:false}`. VO `HoneypotConfig` (fieldName, timeThresholdSeconds=2.0, baitUserAgents). `dependsOn`: `[request]`→`[]`. Factory+init بدون dep. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۶b)
+

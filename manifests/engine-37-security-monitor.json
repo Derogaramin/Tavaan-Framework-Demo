@@ -13,7 +13,9 @@
     ],
     "survival": "non-vital",
     "depends_on": [
-        "engine.config"
+        "engine.config",
+        "engine.cache",
+        "engine.logger"
     ],
     "swappable": false,
     "min_implementations": 1,

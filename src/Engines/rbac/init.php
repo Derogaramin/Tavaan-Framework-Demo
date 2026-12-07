@@ -18,7 +18,7 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
         return;
     }
     $rest = \str_replace('\\', '/', \substr($class, \strlen($prefix)));
-    foreach (['src', 'contracts', 'exceptions'] as $sub) {
+    foreach (['src', 'contracts'] as $sub) {
         $path = __DIR__ . '/' . $sub . '/' . $rest . '.php';
         if (\is_file($path)) {
             require $path;

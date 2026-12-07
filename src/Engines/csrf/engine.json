@@ -18,7 +18,8 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.session"
+        "engine.session",
+        "engine.clock"
     ],
     "swappable": false,
     "min_implementations": 1,

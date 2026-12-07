@@ -13,7 +13,9 @@
     ],
     "survival": "non-vital",
     "depends_on": [
-        "engine.session"
+        "engine.session",
+        "engine.file",
+        "engine.encryption"
     ],
     "swappable": true,
     "min_implementations": 1,

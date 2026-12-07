@@ -210,20 +210,37 @@ function tavaanTestStack(): array
         // ظرف واقعی این کلید را از Config/Secret در بوت می‌گیرد.
         $engines['engine.encryption']->useKeyHex(str_repeat('ab', 32));
         $engines['engine.password'] = new Tavaan\Engines\Password\PasswordEngine();
-        $session = new Tavaan\Engines\Session\SessionEngine();
+        // گروه ۶b: Session اکنون Cache-backed با SessionConfig است.
+        $cache = $engines['engine.cache'] ?? new Tavaan\Engines\CacheEngine();
+        $session = new Tavaan\Engines\Session\SessionEngine(
+            $cache,
+            new Tavaan\Engines\Session\SessionConfig(),
+        );
         $engines['engine.session'] = $session;
+        // FileSessionDriver: File الزامی + Encryption اختیاری (رمزنگاری درجا با AAD=sessionId).
         $engines['engine.session.file-driver'] = new Tavaan\Engines\FileSessionDriver\FileSessionDriverEngine(
             $session,
-            $engines['engine.file'] ?? null,
+            $engines['engine.file'] ?? new Tavaan\Engines\File\FileEngine(),
+            $engines['engine.encryption'],
         );
-        $engines['engine.csrf'] = new Tavaan\Engines\Csrf\CsrfEngine($session);
+        // Csrf: Session + Clock (تأیید TTL).
+        $engines['engine.csrf'] = new Tavaan\Engines\Csrf\CsrfEngine(
+            $session,
+            $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
+        );
+        // RateLimit: Cache (clear() برای Auth پس از ورود موفق).
+        $rateLimit = new Tavaan\Engines\RateLimit\RateLimitEngine($cache);
+        $engines['engine.rate-limit'] = $rateLimit;
+        // Auth: Password + Session + RateLimit + LockoutPolicy (قفل‌حساب + برابرسازی زمان).
         $auth = new Tavaan\Engines\Auth\AuthEngine(
             $engines['engine.password'],
             $session,
+            $rateLimit,
+            new Tavaan\Engines\Auth\LockoutPolicy(),
         );
         $engines['engine.auth'] = $auth;
-        $engines['engine.rbac'] = new Tavaan\Engines\Rbac\RbacEngine($auth);
-        $engines['engine.rate-limit'] = new Tavaan\Engines\RateLimit\RateLimitEngine($engines['engine.cache']);
+        // RBAC: standalone (dep معکوس حذف شد — Auth از RBAC استفاده می‌کند، نه برعکس).
+        $engines['engine.rbac'] = new Tavaan\Engines\Rbac\RbacEngine();
         $engines['engine.captcha'] = new Tavaan\Engines\Captcha\CaptchaEngine(
             $hashing,
             $engines['engine.clock'],
@@ -231,7 +248,12 @@ function tavaanTestStack(): array
         );
         $engines['engine.honeypot'] = new Tavaan\Engines\Honeypot\HoneypotEngine();
         $engines['engine.audit'] = new Tavaan\Engines\Audit\AuditEngine(null);
-        $engines['engine.security-monitor'] = new Tavaan\Engines\SecurityMonitor\SecurityMonitorEngine();
+        // SecurityMonitor: Config + Cache + Logger (آستانه/پنجره از پیکربندی).
+        $engines['engine.security-monitor'] = new Tavaan\Engines\SecurityMonitor\SecurityMonitorEngine(
+            $engines['engine.config'] ?? new Tavaan\Engines\Config(),
+            $cache,
+            null,
+        );
     }
     if (class_exists(Tavaan\Coordination\RoleLevelCoordinator::class)) {
         $engines['coordinator.role-level'] = new Tavaan\Coordination\RoleLevelCoordinator(
@@ -254,7 +276,15 @@ function tavaanTestStack(): array
         $engines['engine.logger'] = $logger;
         $engines['engine.metrics'] = new Tavaan\Engines\Metrics\MetricsEngine();
         $engines['engine.tracer'] = new Tavaan\Engines\Tracer\TracerEngine();
-        $engines['engine.audit-trail'] = new Tavaan\Engines\AuditTrail\AuditTrailEngine();
+        // گروه ۶b: AuditTrail با Hashing + Clock + Logger + Audit + File + Redactor تزریق می‌شود.
+        $engines['engine.audit-trail'] = new Tavaan\Engines\AuditTrail\AuditTrailEngine(
+            $engines['engine.hashing'] ?? new Tavaan\Engines\Hashing\HashingEngine(),
+            $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
+            $logger,
+            $engines['engine.audit'] ?? null,
+            $engines['engine.file'] ?? null,
+            new Tavaan\Engines\AuditTrail\Redactor(),
+        );
     }
 
     // نمایش و اعتبارسنجی (گام ۷)

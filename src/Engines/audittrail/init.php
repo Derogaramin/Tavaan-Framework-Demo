@@ -2,6 +2,10 @@
 
 /**
  * Standalone entry point for engine.audit-trail (ساختار جدید.md، بخش ۱۰.۹).
+ *
+ * در حالت standalone وابستگی‌های واقعی تزریق می‌شوند: HashingEngine (هش زنجیره)
+ * و ClockEngine (مهر زمان قطعی). Redactor پیش‌فرض برای پنهان‌کردن بار حساس.
+ * درون فریمورک (TAVAAN_KERNEL_ACTIVE) بی‌اثر است.
  */
 
 declare(strict_types=1);
@@ -18,7 +22,7 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
         return;
     }
     $rest = \str_replace('\\', '/', \substr($class, \strlen($prefix)));
-    foreach (['src', 'contracts', 'exceptions'] as $sub) {
+    foreach (['src', 'contracts'] as $sub) {
         $path = __DIR__ . '/' . $sub . '/' . $rest . '.php';
         if (\is_file($path)) {
             require $path;
@@ -28,4 +32,8 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new AuditTrailEngine();
+// مسیر standalone: HashingEngine + ClockEngine محلی + Redactor پیش‌فرض.
+$hashing = new \Tavaan\Engines\Hashing\HashingEngine();
+$clock = new \Tavaan\Engines\Clock\ClockEngine();
+
+return new AuditTrailEngine($hashing, $clock, null, null, null, new Redactor());
