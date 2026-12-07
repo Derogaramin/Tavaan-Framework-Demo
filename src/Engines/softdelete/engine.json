@@ -18,6 +18,7 @@
     ],
     "survival": "vital",
     "depends_on": [
+        "engine.clock",
         "engine.orm-core"
     ],
     "swappable": false,

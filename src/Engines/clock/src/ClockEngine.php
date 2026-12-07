@@ -55,6 +55,19 @@ final class ClockEngine extends AbstractEngine
         return $this->frozenAt ?? new \DateTimeImmutable('now', $this->timezone);
     }
 
+    /**
+     * زمان جاری در UTC — منبع یکتای حقیقت UTC (گروه ۵b، DOC-FOLLOWUP-013).
+     *
+     * Timestampable/SoftDelete از این منبع استفاده می‌کنند تا مهر زمانی همواره
+     * ISO-8601 با اثر UTC (+00:00) باشد، مستقل از منطقهٔ زمانی پیش‌فرض موتور
+     * (Asia/Tehran). ساعت قفل‌شده (frozen) را به UTC تبدیل می‌کند تا تست قطعی
+     * همچنان کار کند.
+     */
+    public function nowUtc(): \DateTimeImmutable
+    {
+        return $this->now()->setTimezone(new \DateTimeZone('UTC'));
+    }
+
     public function timestamp(): int
     {
         return $this->now()->getTimestamp();

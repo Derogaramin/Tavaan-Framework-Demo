@@ -257,5 +257,29 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 - **دور ۲:** S-1 StackFactory reorder (OrmCore هم‌نمونه‌سازی shared hydrator/identity-map → cross-eviction works)؛ R-1 belongsTo semantics invert (parent PK نه foreignKey)؛ U-1 empty-set UPDATE no-op.
 - **۶ dependsOn اصلاح شد:** orm-core `[database]`، hydrator `[]`، identity-map `[]`، lazy-proxy `[]`، entity-factory `[hydrator]`، unit-of-work `[transaction, identity-map, query-builder]`.
 - **BC break مستند:** `RepositoryEngine::for(EntityMetadata)` (was `for(string, string)`) — پاس‌دهندهٔ خالص، DOC-FOLLOWUP-012 resolved.
-- **تعلیق:** DOC-FOLLOWUP-013 (گروه ۵b — ۶ leaf: Dto toArray leak، Collection ArrayAccess/JsonSerializable، Pagination perPage cap، SoftDelete auto-scope، Timestampable Clock+UTC، DomainEvent EventStore hook DOC-FOLLOWUP-010)؛ DOC-FOLLOWUP-014 (۴ LOW defense-in-depth ۵a).
-**وضعیت گروه:** [x] ۵a انجام شده — تأیید Coordinator (۸.۷/۱۰ ≥ ۸، CRITICAL=0، HIGH=0) · [ ] ۵b پیگیری
+- **تعلیق:** ~~DOC-FOLLOWUP-013 (گروه ۵b — ۶ leaf: Dto toArray leak، Collection ArrayAccess/JsonSerializable، Pagination perPage cap، SoftDelete auto-scope، Timestampable Clock+UTC، DomainEvent EventStore hook DOC-FOLLOWUP-010)~~ **resolved در ۵b**؛ DOC-FOLLOWUP-014 (۴ LOW defense-in-depth ۵a).
+**وضعیت گروه:** [x] ۵a انجام شده — تأیید Coordinator (۸.۷/۱۰ ≥ ۸، CRITICAL=0، HIGH=0) · [x] ۵b انجام شده
+
+### گروه ۵b — ۶ موتور برگ ORM & Domain (مکالمهٔ ۵b)
+
+**۶ موتور بازنویسی شد:** DtoEngine(115)، CollectionEngine(113)، PaginationEngine(114)، SoftDeleteEngine(111)، TimestampableEngine(112)، DomainEventEngine(97).
+
+**۲ CRITICAL امنیتی رفع شد:**
+- **C-1 SoftDelete auto-scope leak**: `activeScope()` رشتهٔ خام opt-in بود → هر مسیر queryی که فراموش کند نشت می‌داد. رفع: `ScopeInterface` (src/Orm/) + `SoftDeleteScope` VO (شناسه از Quoter)؛ OrmCore در `buildSelect`/`find`/`findManyWhereIn` به‌صورت خودکار scope ثبت‌شده را به WHERE می‌AND کند (نشست در منبع، نه opt-in). table بدون scope رفتار دست‌نخورده (۵۷۶ تست سبز).
+- **C-2 Dto toArray leak + DomainEvent payload exposure**: Dto `toArray` همهٔ فیلدها را برهنه نشت می‌داد؛ DomainEvent payload خام (UserPasswordChanged هش). رفع: `DtoSchema` VO (fillable + hidden) → `toArray`/`jsonSerialize` فیلدهای hidden را حذف می‌کنند (`array_diff_key` با `array_flip(hidden)`)؛ `PayloadRedactorInterface` + `SensitiveFieldRedactor` (password/token/secret/hash/api_key/pin → '[redacted]') پیش از سپردن به سینک اعمال می‌شود.
+
+**۷ فایل جدید:** `src/Domain/DomainEventSinkInterface.php`، `PayloadRedactorInterface.php`، `EventStoreSink.php`، `SensitiveFieldRedactor.php`، `DtoSchema.php` + `src/Orm/ScopeInterface.php` + `src/Engines/softdelete/src/SoftDeleteScope.php`.
+
+**۲ cross-batch additive touch:**
+- **OrmCore scope-hook** (گروه ۵a، ~۲۰ خط additive): `registerScope(table, ScopeInterface)` + `findIgnoringScopes(table, id)` (متقارن bypass برای restore) + مشورت `$this->scopes[table]` در buildSelect/find/findManyWhereIn. بدون تغییر امضا/رفتار برای table‌های بدون scope.
+- **ClockEngine::nowUtc()** (گروه ۱، ۱ خط): منبع یکتای UTC (`now()->setTimezone(UTC)`) — Timestampable/SoftDelete از آن استفاده می‌کنند.
+
+**DOC-FOLLOWUP-010 resolved (partially):** `DomainEventSinkInterface` + `EventStoreSink` آداپتور (روی EventStoreEngine درون‌حافظه‌ای) — DomainEventEngine رخدادها را پس از redaction به سینک سپرده و شمای کامل EventStore برمی‌گرداند. rewiring پایدار روی engine.database معوق به گروه ۳ (LOW: EventStore مستقیم implements DomainEventSinkInterface).
+
+**۳ dependsOn اصلاح شد (code↔disk JSON هم‌سنگ):** Pagination `[query-builder]`→`[query-builder, database]`، SoftDelete `[orm-core]`→`[clock, orm-core]`، Timestampable `[orm-core]`→`[clock]`. Dto/Collection/DomainEvent `[]` حفظ. id/version/phase/group/number برای هر ۶ موتور دست‌نخورده.
+
+**۶ تست stub با تست‌های رفتاری/امنیتی واقعی جایگزین شد (۴۱ تست جدید):** auto-scope leak prevention (findBy/find/findManyWhereIn)، payload redaction + sink forwarding، schema هم‌راستایی EventStore، perPage cap (DoS)، Clock freeze/UTC، hidden-field exclusion + mass-assignment، ArrayAccess immutability، forceDelete + restore conflict.
+
+**residual LOW follow-up:** (۱) EventStore مستقیم implements DomainEventSinkInterface (حذف آداپتور) وقتی گروه ۳ بازسیم‌کشی کند؛ (۲) ColumnSpec `index: bool` (گروه ۴) برای راهنمای شمای ایندکس SoftDelete؛ (۳) DOC-FOLLOWUP-014 (۴ LOW defense-in-depth ۵a).
+
+**تست:** ۶۱۷/۶۱۷ سبز (۵۷۶ پایه + ۴۱ جدید)، gate ۱۱۷ okUnit/۰ نقص. **گروه ۵ کامل (هر ۱۴ موتور).**

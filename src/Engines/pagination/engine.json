@@ -18,7 +18,8 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.query-builder"
+        "engine.query-builder",
+        "engine.database"
     ],
     "swappable": false,
     "min_implementations": 1,

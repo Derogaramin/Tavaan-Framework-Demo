@@ -179,7 +179,16 @@ function tavaanTestStack(): array
         $engines['engine.event-emitter'] = new Tavaan\Engines\EventEmitter\EventEmitterEngine();
     }
     if (class_exists(Tavaan\Engines\DomainEvent\DomainEventEngine::class)) {
-        $engines['engine.domain-event'] = new Tavaan\Engines\DomainEvent\DomainEventEngine();
+        // گروه ۵b (DOC-FOLLOWUP-010 resolved): DomainEvent به EventStoreSink (آداپتور
+        // روی EventStoreEngine) + SensitiveFieldRedactor تزریق می‌شود تا رخدادها
+        // پس از redaction به EventStore سپرده شوند و payload حساس نشت نکند.
+        $sink = ($engines['engine.event-store'] ?? null) instanceof Tavaan\Engines\EventStore\EventStoreEngine
+            ? new Tavaan\Domain\EventStoreSink($engines['engine.event-store'])
+            : null;
+        $engines['engine.domain-event'] = new Tavaan\Engines\DomainEvent\DomainEventEngine(
+            $sink,
+            new Tavaan\Domain\SensitiveFieldRedactor(),
+        );
     }
     if (class_exists(Tavaan\Engines\ValueObject\ValueObjectEngine::class)) {
         $engines['engine.value-object'] = new Tavaan\Engines\ValueObject\ValueObjectEngine();
@@ -286,8 +295,11 @@ function tavaanTestStack(): array
         );
         $engines['engine.relationship-manager'] = new Tavaan\Engines\RelationshipManager\RelationshipManagerEngine($engines['engine.orm-core']);
         $engines['engine.lazy-proxy'] = new Tavaan\Engines\LazyProxy\LazyProxyEngine();
-        $engines['engine.soft-delete'] = new Tavaan\Engines\SoftDelete\SoftDeleteEngine();
-        $engines['engine.timestampable'] = new Tavaan\Engines\Timestampable\TimestampableEngine();
+        // گروه ۵b (DOC-FOLLOWUP-013): SoftDelete/Timestampable از ClockEngine، DomainEvent
+        // از EventStoreSink + SensitiveFieldRedactor تزریق می‌شوند (سازنده‌ها nullable‌اند
+        // → standalone-safe؛ اینجا اتصال واقعی stack برقرار می‌شود).
+        $engines['engine.soft-delete'] = new Tavaan\Engines\SoftDelete\SoftDeleteEngine($engines['engine.clock'] ?? null);
+        $engines['engine.timestampable'] = new Tavaan\Engines\Timestampable\TimestampableEngine($engines['engine.clock'] ?? null);
         $engines['engine.collection'] = new Tavaan\Engines\Collection\CollectionEngine();
         $engines['engine.pagination'] = new Tavaan\Engines\Pagination\PaginationEngine();
         $engines['engine.dto'] = new Tavaan\Engines\Dto\DtoEngine();

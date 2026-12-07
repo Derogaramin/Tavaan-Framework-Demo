@@ -13,6 +13,7 @@ use Tavaan\Engines\IdentityMap\IdentityMapEngine;
 use Tavaan\Engines\RelationshipManager\RelationshipManagerEngine;
 use Tavaan\Exception\Infrastructure\Hydration;
 use Tavaan\Orm\EntityMetadata;
+use Tavaan\Orm\ScopeInterface;
 
 /**
  * موتور ۱۰۵ — ORM Core: هاب ماندگاری موجودیت‌ها (phase 270، orm).
@@ -42,6 +43,17 @@ final class OrmCoreEngine extends AbstractEngine
 
     private ?IdentityMapEngine $lazyMap = null;
 
+    /**
+     * قلاب Scope افزوده (گروه ۵b، DOC-FOLLOWUP-013): table → ScopeInterface.
+     *
+     * در صورت ثبت، هر پرس‌وجوی خواندن (find/findFirst/findBy/findManyWhereIn)
+     * قطعهٔ scope را به WHERE می‌AND کند تا ردیف‌های ناخواسته (مانند حذف‌شدهٔ نرم)
+     * هرگز نشت نکنند. table بدون scope رفتار کاملاً دست‌نخورده می‌ماند (۵۷۶ تست سبز).
+     *
+     * @var array<string, ScopeInterface>
+     */
+    private array $scopes = [];
+
     public function __construct(
         private readonly DatabaseEngine $database,
         private readonly ?HydratorEngine $hydrator = null,
@@ -51,6 +63,17 @@ final class OrmCoreEngine extends AbstractEngine
     public function registerMetadata(string $entityClass, EntityMetadata $meta): void
     {
         $this->metadataMap[$entityClass] = $meta;
+    }
+
+    /**
+     * ثبت یک Scope افزوده برای یک table (گروه ۵b — DOC-FOLLOWUP-013).
+     *
+     * پس از ثبت، find/findFirst/findBy/findManyWhereIn روی این table قطعهٔ
+     * scope را به WHERE می‌AND کنند. table بدون scope دست‌نخورده می‌ماند.
+     */
+    public function registerScope(string $table, ScopeInterface $scope): void
+    {
+        $this->scopes[$table] = $scope;
     }
 
     public function metadataOf(string $entityClass): EntityMetadata
@@ -95,8 +118,36 @@ final class OrmCoreEngine extends AbstractEngine
     /** @return array<string, mixed>|null */
     public function find(string $table, int $id): ?array
     {
+        $sql = 'SELECT * FROM ' . Quoter::quote($table)
+            . ' WHERE ' . Quoter::quote('id') . ' = ?';
+        $params = [$id];
+        $scope = $this->scopes[$table] ?? null;
+        if ($scope !== null) {
+            $fragment = $scope->apply();
+            $sql .= ' AND (' . $fragment['sql'] . ')';
+            array_push($params, ...$fragment['params']);
+        }
+        $sql .= ' LIMIT 1';
+
+        $rows = $this->database->query($sql, $params);
+
+        return $rows[0] ?? null;
+    }
+
+    /**
+     * خواندن یک ردیف با PK بدون اعمال scope‌ها (بypass) — گروه ۵b (DOC-FOLLOWUP-013).
+     *
+     * متقارنِ find() با scope: برای مسیرهای مدیریتی که باید ردیف حذف‌شدهٔ نرم را
+     * ببینند (مانند SoftDelete::restore برای چک تعارض). بدون تغییر امضای/رفتار
+     * find() برای فراخوان‌های موجود. شناسه‌ها همچنان از Quoter::quote.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findIgnoringScopes(string $table, int $id): ?array
+    {
         $rows = $this->database->query(
-            'SELECT * FROM ' . Quoter::quote($table) . ' WHERE ' . Quoter::quote('id') . ' = ? LIMIT 1',
+            'SELECT * FROM ' . Quoter::quote($table)
+                . ' WHERE ' . Quoter::quote('id') . ' = ? LIMIT 1',
             [$id],
         );
 
@@ -127,10 +178,17 @@ final class OrmCoreEngine extends AbstractEngine
         }
         $placeholders = implode(', ', array_fill(0, count($values), '?'));
         $sql = 'SELECT * FROM ' . Quoter::quote($table)
-            . ' WHERE ' . Quoter::quote($column) . ' IN (' . $placeholders . ')'
-            . ' LIMIT ' . max(1, $limit);
+            . ' WHERE ' . Quoter::quote($column) . ' IN (' . $placeholders . ')';
+        $params = array_values($values);
+        $scope = $this->scopes[$table] ?? null;
+        if ($scope !== null) {
+            $fragment = $scope->apply();
+            $sql .= ' AND (' . $fragment['sql'] . ')';
+            array_push($params, ...$fragment['params']);
+        }
+        $sql .= ' LIMIT ' . max(1, $limit);
 
-        return $this->database->query($sql, array_values($values));
+        return $this->database->query($sql, $params);
     }
 
     public function delete(string $table, int $id): void
@@ -223,6 +281,12 @@ final class OrmCoreEngine extends AbstractEngine
             $sql .= ($hasWhere ? ' AND' : ' WHERE') . ' ' . Quoter::quote($column) . ' = ?';
             $hasWhere = true;
             $params[] = $value;
+        }
+        $scope = $this->scopes[$table] ?? null;
+        if ($scope !== null) {
+            $fragment = $scope->apply();
+            $sql .= ($hasWhere ? ' AND' : ' WHERE') . ' (' . $fragment['sql'] . ')';
+            array_push($params, ...$fragment['params']);
         }
         $sql .= ' LIMIT ' . max(1, $limit);
 

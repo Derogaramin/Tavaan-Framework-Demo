@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Tavaan\Engines\Collection\CollectionEngine;
 use Tavaan\Engines\Dto\DtoEngine;
+use Tavaan\Domain\DtoSchema;
 use Tavaan\Engines\EntityFactory\EntityFactoryEngine;
 use Tavaan\Engines\Hydrator\HydratorEngine;
 use Tavaan\Engines\IdentityMap\IdentityMapEngine;
@@ -377,7 +378,7 @@ return static function (TestRunner $t): void {
         $over = $pager->paginate($items, 99, 10);
         $t->assertSame(3, $over['page'], 'صفحهٔ بیش از حد باید به آخرین صفحه برود');
 
-        $dto = (new DtoEngine())->make(['name' => 'توان', 'version' => 1]);
+        $dto = (new DtoEngine())->make(['name' => 'توان', 'version' => 1], new DtoSchema(['name', 'version']));
         $t->assertSame('توان', $dto->name);
         $t->expectException(\Tavaan\Exception\Infrastructure\Hydration::class, static function () use ($dto): void {
             $dto->missing;

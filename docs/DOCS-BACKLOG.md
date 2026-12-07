@@ -461,7 +461,41 @@
 - تصحیح: `ksort` بازگشتی پیش از json_encode (رفع وابستگی به ترتیب)؛ try/catch → ValueObjectEngineException هنگام شکست encode؛ `freezeClass(voClass, args)` (اعتبارسنجی در سازندهٔ VO)؛ `equalsFrozen(a, b)` (هش استخراج via valueOf/public props)؛ `isHealthyCheck` واقعی (تأیید هش ۶۴hex). dependsOn `[]` (حفظ).
 - وضعیت: [x] بازنویشی شد
 
-### اصلاحات dependsOn (کد ↔ دیسک JSON هم‌سنگ شد)
+### DOC-ENG-111 — SoftDeleteEngine (src/Engines/softdelete/) — بازنویسی کامل + رفع CRITICAL (گروه ۵b)
+- نوع: [x] بازنویسی کامل
+- یافته: CRITICAL — `activeScope()` رشتهٔ خام `'"deleted_at" IS NULL'` برمی‌گرداند و scope کاملاً OPT-IN است (فراخوان باید دستی AND کند)؛ هر مسیر queryی که فراموش کند ردیف‌های حذف‌شده را نشت می‌دهد. Clock hardcoded `date('c')` (نه UTC، نه قابل‌کنترل). تعارض undelete روی ردیف فعال بررسی نمی‌شود. dependsOn `[engine.orm-core]` دروغ (orm-core استفاده نمی‌شد).
+- تصحیح: `SoftDeleteScope` VO (پیاده‌سازی ScopeInterface، شناسه از Quoter::quote نه رشتهٔ خام) در boot با `OrmCore::registerScope()` ثبت می‌شود → find/findFirst/findBy/findManyWhereIn به‌صورت خودکار ردیف‌های حذف‌شده را مستثنی می‌کنند (نشست در منبع، نه opt-in). تزریق ClockEngine؛ `markDeleted`/`restore` هر دو pure (spread). `forceDelete` (DELETE سخت، scope-bypass) + `restorePersisted` (با چک تعارض از طریق `findIgnoringScopes` → SoftDeleteEngineException). `schemaHint` ColumnSpec nullable DATETIME. `activeScope`/`activeOnly` helper دفاع در عمق نگه داشته شد. dependsOn `[engine.clock, engine.orm-core]` (هر دو استفاده می‌شوند).
+- وضعیت: [x] بازنویسی شد + CRITICAL رفع شد
+
+### DOC-ENG-112 — TimestampableEngine (src/Engines/timestampable/) — بازنویسی (گروه ۵b)
+- نوع: [x] بازنویسی
+- یافته: Clock hardcoded `date('c')` (نه قابل‌کنترل برای تست)؛ timezone محلی (نه UTC)؛ `stampUpdating` درجایي mutation می‌کند (نه pure).
+- تصحیح: تزریق ClockEngine؛ هر دو متد از `nowUtc()->format('c')` (ISO-8601 + UTC، منبع یکتای UTC). `stampUpdating` pure (spread، ورودی دست‌نخورده) — هم‌قرارداد با stampCreating. `stampCreating` created_at موجود را حفظ می‌کند. dependsOn `[engine.clock]` (was `[engine.orm-core]` — orm-core استفاده نمی‌شد).
+- وضعیت: [x] بازنویسی شد
+
+### DOC-ENG-113 — CollectionEngine (src/Engines/collection/) — بازنویسی (گروه ۵b)
+- نوع: [x] بازنویسی
+- یافته: فقط IteratorAggregate + Countable؛ ArrayAccess/JsonSerializable ناقص (`[]`/`isset`/`json_encode` رفتار ناقص)؛ `toArray` مرجع داخلی برمی‌گرداند (قابل تغییر از بیرون)؛ map اندیس‌ها را بازنمونه نمی‌کند.
+- تصحیح: پیاده‌سازی کامل \IteratorAggregate + \Countable + \ArrayAccess + \JsonSerializable. offsetSet/offsetUnset → Hydration (تغییرناپذیر). toArray کپی برمی‌گرداند. map/filter با array_values (اندیس‌های متوالی). سازنده array_values (نرمال‌سازی به فهرست). getIterator snapshot. dependsOn `[]` (حفظ).
+- وضعیت: [x] بازنویسی شد
+
+### DOC-ENG-114 — PaginationEngine (src/Engines/pagination/) — بازنویسی + رفع DoS (گروه ۵b)
+- نوع: [x] بازنویسی
+- یافته: HIGH DoS — بدون سقف perPage (می‌تواند کل جدول را بازگرداند: perPage=1_000_000)؛ `paginateQuery` برای مسیر DB وجود ندارد. dependsOn `[engine.query-builder]` دروغ.
+- تصحیح: `MAX_PER_PAGE=100` clamp در paginate/limitOffset/paginateQuery. `paginateQuery(QueryBuilder, Database, table, page, perPage, where)` — SELECT با LIMIT/OFFSET نوع‌دار از QueryBuilder + COUNT(*) با Quoter (mirrors OrmCore::buildSelect)؛ شمای ۷-کلیدی `{items, page, perPage, total, pages, from, to}`. dependsOn `[engine.query-builder, engine.database]` (هر دو توسط paginateQuery استفاده می‌شوند).
+- وضعیت: [x] بازنویسی شد + DoS رفع شد
+
+### DOC-ENG-115 — DtoEngine (src/Engines/dto/) — بازنویسی + رفع CRITICAL (گروه ۵b)
+- نوع: [x] بازنویسی کامل
+- یافته: CRITICAL — `toArray()` همهٔ فیلدها را برهنه نشت می‌دهد (password/token)؛ بدون guardFillable (کلید خارج از fillable بی‌صدا پذیرفته می‌شود)؛ jsonSerialize پیاده‌سازی نشده.
+- تصحیح: `DtoSchema` VO (fillable + hidden، اعتبارسنجی شناسه‌ها از Quoter::isValid در زمان ساخت — mirrors EntityMetadata). `make(data, DtoSchema)` کلید خارج از fillable → Hydration (mass-assignment guard). `toArray`/`jsonSerialize` فیلدهای hidden را با `array_diff_key($data, array_flip($hidden))` حذف می‌کنند. `withHidden` escape hatch برای فراخوان‌های مورد اعتماد. `__get` همچنان به hidden دسترسی می‌دهد (hidden = excluded از toArray/json ONLY، نه از __get). dependsOn `[]` (حفظ).
+- وضعیت: [x] بازنویسی شد + CRITICAL رفع شد
+
+### DOC-ENG-097 — DomainEventEngine (src/Engines/domainevent/) — بازنویسی + رفع CRITICAL + DOC-FOLLOWUP-010 (گروه ۵b)
+- نوع: [x] بازنویسی کامل
+- یافته: CRITICAL — payload خام برهنه نشت می‌کند (UserPasswordChanged هش را لو می‌دهد)؛ بدون hook به EventStore (DOC-FOLLOWUP-010)؛ شمای legacy `{id, type, payload, at}` با EventStore هم‌راستا نیست.
+- تصحیح: `DomainEventSinkInterface` + `PayloadRedactorInterface` (src/Domain/) + `EventStoreSink` آداپتور (روی EventStoreEngine) + `SensitiveFieldRedactor` (password/token/secret/hash/api_key/pin → '[redacted]'). `record(type, payload, aggregateId, schemaVersion, version)` payload را ابتدا redact می‌کند سپس به سینک می‌سپارد؛ رخداد کامل با شمای EventStore `{id, seq, type, payload, aggregateId, version, schemaVersion, recordedAt}` برمی‌گرداند (نه کلید legacy `at`). standalone-safe (sink/redactor nullable → ساخت محلی با همان شمای). `all`/`since`/`count` روی لیست محلی؛ `all` کپی سطحی (تغییرناپذیر). dependsOn `[]` (sink تزریق‌شده/قابل‌تعویض — الگوی Hydrator/IdentityMap تنبل OrmCore).
+- وضعیت: [x] بازنویسی شد + CRITICAL رفع شد + DOC-FOLLOWUP-010 hook resolved
 - engine.database: `[engine.config]` → `[]` (استفاده‌نشده بود).
 - engine.query-builder: `[engine.database]` → `[]` (سازندهٔ خالص، Quoter استاتیک).
 - engine.migration: `[engine.database, engine.query-builder]` → `[engine.database, engine.transaction]` (qb استفاده‌نشده، transaction اکنون تزریق می‌شود).
@@ -470,10 +504,11 @@
 - engine.transaction/engine.seeder/engine.schema-builder: بدون تغییر `[engine.database]`.
 
 ### DOC-FOLLOWUP-010 — بازسیمی eventstore/outbox/queue روی engine.database (MEDIUM)
-- نوع: [ ] در انتظار
+- نوع: [ ] در انتظار (rewiring پایدار) · [x] partially resolved (hook قرارداد)
 - یافته: بستر ماندگاری (engine.database + Quoter + Transaction SAVEPOINT + ConnectionPool) اکنون آماده است؛ موتورهای رویداد (گروه ۳: EventStore/Outbox/Queue) درون‌حافظه‌ای‌اند و هنوز روی engine.database سیم‌کشی نشده‌اند.
 - تصحیح: بازسیمیِ EventStore/Outbox به جدول‌های پایدار (با Quoter + Transaction) و Queue به استخر/جدول کار — معوق به گروه/فاز بعدی.
-- وضعیت: [ ] در انتظار (substrate ready، rewiring deferred)
+- ** partially resolved (گروه ۵b)**: قرارداد `DomainEventSinkInterface` (src/Domain/) + آداپتور `EventStoreSink` (روی EventStoreEngine درون‌حافظه‌ای) + `PayloadRedactorInterface`/`SensitiveFieldRedactor` افزوده شد. DomainEventEngine اکنون رخدادها را پس از redaction به سینک سپرده می‌کند و شمای کامل EventStore را برمی‌گرداند. EventStore درون‌حافظه‌ای امروز سینک زنده است؛ وقتی گروه ۳ EventStore را روی engine.database بازسیم‌کشی کند، خود EventStoreEngine مستقیماً DomainEventSinkInterface را پیاده می‌کند و آداپتور حذف می‌شود (LOW follow-up).
+- وضعیت: [x] hook قرارداد resolved (گروه ۵b) · [ ] rewiring پایدار معوق به گروه ۳
 
 ### DOC-FOLLOWUP-011 — OrmCore تزریق شناسهٔ انتقالی (HIGH — گروه ۵)
 - نوع: [x] رفع‌شده (دور ۲ گروه ۴)
@@ -488,7 +523,7 @@
 - وضعیت: [x] رفع‌شده (گروه ۵a — ۵۷۳/۵۷۳ سبز، 117 okUnits، static=0، critical grep صفر)
 
 ### DOC-FOLLOWUP-013 — گروه ۵b: ۶ موتور برگ ORM (Dto, Collection, Pagination, SoftDelete, Timestampable, DomainEvent) (HIGH — گروه ۵b)
-- نوع: [ ] در انتظار (گروه ۵b)
+- نوع: [x] رفع‌شده (گروه ۵b)
 - زمینه: گروه ۵a (۸ موتور هستهٔ ORM: OrmCore/Hydrator/EntityFactory/IdentityMap/UnitOfWork/LazyProxy/RelationshipManager/ValueObject) در این دور بازنویسی شد. ۶ موتور برگ ۵b معوق ماندند؛ یافته‌های HIGH هر یک:
   - **Dto (۱۱۵)**: `toArray()` نشت پراپرتی‌های خصوصی (مانند `(array)$entity` در Hydrator قدیم)؛ پیاده‌سازی `jsonSerialize()` یا تکرار منطق هیدراتاسیون یا فقدان آن. تصحیح: `toArray` فقط فیلدهای declared/public از طریق Reflection + `jsonSerialize` هم‌راستا با `toArray`.
   - **Collection (۱۱۳)**: عدم پیاده‌سازی `ArrayAccess`/`JsonSerializable` کامل (رفتار ناقص `[]`/`isset`/`json_encode`). تصحیح: پیاده‌سازی کامل `ArrayAccess` + `JsonSerializable` + حافظ bounds.
@@ -497,4 +532,5 @@
   - **Timestampable (۱۱۲)**: بدون Clock (hardcoded)؛ بدون UTC (timezone محلی). تصحیح: تزریق Clock + UTC (+`Z`/ISO-8601).
   - **DomainEvent (۹۷)**: بدون hook به EventStore (DOC-FOLLOWUP-010)؛ عدم هم‌راستایی schema با EventStore؛ عدم redaction载荷. تصحیح: hook به EventStore (پس از rewiring DOC-FOLLOWUP-010) + schema هم‌راستا + redaction فیلدهای حساس.
 - تصحیح: بازنویسی این ۶ موتور در گروه ۵b با همان قواعد گروه ۵a (EntityMetadata/fillable در صورت applicable، Quoter برای SQL، تست‌های رفتاری/امنیتی واقعی جایگزین stubها، dependsOn code↔disk sync).
-- وضعیت: [ ] در انتظار (گروه ۵b owns the 6 leaf engines)
+- **وضعیت: [x] رفع‌شده (گروه ۵b)** — هر ۶ موتور بازنویسی شدند + ۲ CRITICAL امنیتی رفع شد (SoftDelete auto-scope leak via OrmCore ScopeInterface hook، Dto toArray leak + DomainEvent payload redaction). ۷ فایل جدید: `src/Domain/DomainEventSinkInterface.php`، `PayloadRedactorInterface.php`، `EventStoreSink.php`، `SensitiveFieldRedactor.php`، `DtoSchema.php` + `src/Orm/ScopeInterface.php` + `src/Engines/softdelete/src/SoftDeleteScope.php`. ۲ cross-batch additive touch: OrmCore scope-hook (registerScope + buildSelect/find/findManyWhereIn + findIgnoringScopes، ~۲۰ خط، بدون تغییر امضا/رفتار برای table‌های بدون scope) و ClockEngine::nowUtc() (۱ خط). ۶ تست stub با تست‌های رفتاری/امنیتی واقعی جایگزین شد (۴۱ تست جدید: auto-scope leak prevention، payload redaction، perPage cap، Clock freeze/UTC، hidden-field exclusion، ArrayAccess immutability، schema هم‌راستایی). ۳ dependsOn اصلاح: Pagination `[query-builder]`→`[query-builder, database]`، SoftDelete `[orm-core]`→`[clock, orm-core]`، Timestampable `[orm-core]`→`[clock]` (code↔disk JSON هم‌سنگ). تست: ۶۱۷/۶۱۷ سبز (۵۷۶ پایه + ۴۱ جدید)، gate ۱۱۷ okUnit/۰ نقص. گروه ۵ کامل (هر ۱۴ موتور).
+- **residual LOW follow-up**: (۱) EventStore مستقیماً `implements DomainEventSinkInterface` (حذف آداپتور EventStoreSink) وقتی گروه ۳ روی engine.database بازسیم‌کشی کند؛ (۲) ColumnSpec `index: bool` (گروه ۴ LOW) برای راهنمای شمای ایندکس SoftDelete.
