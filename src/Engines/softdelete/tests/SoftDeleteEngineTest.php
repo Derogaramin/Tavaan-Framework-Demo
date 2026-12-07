@@ -143,4 +143,38 @@ return static function (TestRunner $t): void {
         $t->assertSame(ColumnType::DATETIME, $hint->type);
         $t->assertTrue($hint->nullable);
     });
+
+    $t->run('M-1: manyToMany scope consult — ردیف حذف‌شده از طریق JOIN نشت نمی‌کند (۵/۵ read paths)', function () use ($t, $fresh): void {
+        [$db, , , $orm, $sd] = $fresh();
+        // جدول junction: user_roles(user_id, role_id) → users
+        $db->execute('CREATE TABLE "user_roles" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "user_id" INTEGER, "role_id" INTEGER)');
+        // ثبت scope روی users (foreignTable) تا manyToMany آن را مشورت کند
+        $sd->registerScope($orm, 'users');
+
+        // کاربر فعال + کاربر حذف‌شدهٔ نرم
+        $db->execute('INSERT INTO "users" ("name") VALUES (?)', ['active-user']);
+        $activeUserId = (int) $db->lastInsertId();
+        $db->execute('INSERT INTO "users" ("name", "deleted_at") VALUES (?, ?)', ['trashed-user', '2026-01-01T00:00:00+00:00']);
+        $trashedUserId = (int) $db->lastInsertId();
+
+        // نقش ۱ به هر دو کاربر متصل است (junction)
+        $db->execute('INSERT INTO "user_roles" ("user_id", "role_id") VALUES (?, ?)', [$activeUserId, 1]);
+        $db->execute('INSERT INTO "user_roles" ("user_id", "role_id") VALUES (?, ?)', [$trashedUserId, 1]);
+
+        // manyToMany باید با مستعار f. قطعهٔ scope را AND کند:
+        // SELECT f.* FROM "user_roles" j INNER JOIN "users" f ON f."id" = j."user_id"
+        //   WHERE j."role_id" = ? AND (f."deleted_at" IS NULL)
+        $rows = $orm->manyToMany('user_roles', 'role_id', 'user_id', 1, 'users');
+
+        // فقط کاربر فعال برگردانده می‌شود؛ کاربر حذف‌شده از طریق JOIN مستثنی است.
+        $t->assertSame(1, count($rows), 'manyToMany باید ردیف حذف‌شده را از JOIN مستثنی کند');
+        $t->assertSame($activeUserId, (int) $rows[0]['id'], 'تنها کاربر فعال باید برگردد');
+        foreach ($rows as $row) {
+            $t->assertFalse((int) $row['id'] === $trashedUserId, 'کاربر حذف‌شده نباید در نتیجهٔ manyToMany باشد');
+        }
+
+        $db->shutdown();
+        $orm->shutdown();
+        $sd->shutdown();
+    });
 };

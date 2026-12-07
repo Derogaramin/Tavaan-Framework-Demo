@@ -118,16 +118,11 @@ final class OrmCoreEngine extends AbstractEngine
     /** @return array<string, mixed>|null */
     public function find(string $table, int $id): ?array
     {
-        $sql = 'SELECT * FROM ' . Quoter::quote($table)
-            . ' WHERE ' . Quoter::quote('id') . ' = ?';
+        $sql = 'SELECT * FROM ' . Quoter::quote($table) . ' WHERE ' . Quoter::quote('id') . ' = ?';
         $params = [$id];
-        $scope = $this->scopes[$table] ?? null;
-        if ($scope !== null) {
-            $fragment = $scope->apply();
-            $sql .= ' AND (' . $fragment['sql'] . ')';
-            array_push($params, ...$fragment['params']);
-        }
-        $sql .= ' LIMIT 1';
+        $scope = $this->scopeClause($table);
+        $sql .= $scope['clause'] . ' LIMIT 1';
+        array_push($params, ...$scope['params']);
 
         $rows = $this->database->query($sql, $params);
 
@@ -141,6 +136,9 @@ final class OrmCoreEngine extends AbstractEngine
      * ببینند (مانند SoftDelete::restore برای چک تعارض). بدون تغییر امضای/رفتار
      * find() برای فراخوان‌های موجود. شناسه‌ها همچنان از Quoter::quote.
      *
+     * @internal BYPASSES soft-delete scope — use ONLY for restore/admin; deleted rows WILL be returned.
+     *             فراخوان‌های بیرون از OrmCore نباید این متد را فرابخوانند؛ تحلیل‌گر ایستا
+     *             فراخوان‌های خارج از namespace را علامت‌گذاری می‌کند.
      * @return array<string, mixed>|null
      */
     public function findIgnoringScopes(string $table, int $id): ?array
@@ -180,13 +178,9 @@ final class OrmCoreEngine extends AbstractEngine
         $sql = 'SELECT * FROM ' . Quoter::quote($table)
             . ' WHERE ' . Quoter::quote($column) . ' IN (' . $placeholders . ')';
         $params = array_values($values);
-        $scope = $this->scopes[$table] ?? null;
-        if ($scope !== null) {
-            $fragment = $scope->apply();
-            $sql .= ' AND (' . $fragment['sql'] . ')';
-            array_push($params, ...$fragment['params']);
-        }
-        $sql .= ' LIMIT ' . max(1, $limit);
+        $scope = $this->scopeClause($table);
+        $sql .= $scope['clause'] . ' LIMIT ' . max(1, $limit);
+        array_push($params, ...$scope['params']);
 
         return $this->database->query($sql, $params);
     }
@@ -199,15 +193,34 @@ final class OrmCoreEngine extends AbstractEngine
         );
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * خواندن ردیف‌های foreignTable از طریق junction (مسیر JOIN).
+     *
+     * M-1 (گروه ۵b دور ۲، رفع نشت scope-leak via JOIN): این مسیرِ خواندنِ پنجم
+     * اکنون مانند find()/findManyWhereIn()/buildSelect() از $this->scopes[$foreignTable]
+     * مشورت می‌کند. اگر یک Scope (مانند SoftDeleteScope) روی foreignTable ثبت
+     * شده باشد، قطعهٔ scope با پیشوند مستعار `f.` به WHERE می‌AND می‌شود تا
+     * ردیف‌های ناخواسته (مانند حذف‌شدهٔ نرم) از طریق JOIN نشت نکنند.
+     *
+     * امنیت SQLi: قطعهٔ scope از SoftDeleteScope::apply() با Quoter::quote ساخته
+     * می‌شود (مانند `"deleted_at" IS NULL`)؛ پیشوند `f.` یک مستعار لفظی است و
+     * ستون Quoter-quoted می‌ماند → `f."deleted_at" IS NULL` (بدون رشتهٔ خام).
+     * پارامترهای scope با array_push به params متصل می‌شوند (? bound).
+     *
+     * @return list<array<string, mixed>>
+     */
     public function manyToMany(string $junctionTable, string $localFk, string $foreignFk, int $localId, string $foreignTable): array
     {
         $sql = 'SELECT f.* FROM ' . Quoter::quote($junctionTable) . ' j'
             . ' INNER JOIN ' . Quoter::quote($foreignTable) . ' f'
             . ' ON f.' . Quoter::quote('id') . ' = j.' . Quoter::quote($foreignFk)
             . ' WHERE j.' . Quoter::quote($localFk) . ' = ?';
+        $params = [$localId];
+        $scope = $this->scopeClause($foreignTable, ' AND', 'f.');
+        $sql .= $scope['clause'];
+        array_push($params, ...$scope['params']);
 
-        return $this->database->query($sql, [$localId]);
+        return $this->database->query($sql, $params);
     }
 
     /** شناسهٔ آخرین درج (رشتهٔ خام؛ فراخوان برای int-PK cast کند). */
@@ -282,15 +295,38 @@ final class OrmCoreEngine extends AbstractEngine
             $hasWhere = true;
             $params[] = $value;
         }
-        $scope = $this->scopes[$table] ?? null;
-        if ($scope !== null) {
-            $fragment = $scope->apply();
-            $sql .= ($hasWhere ? ' AND' : ' WHERE') . ' (' . $fragment['sql'] . ')';
-            array_push($params, ...$fragment['params']);
-        }
+        $scope = $this->scopeClause($table, $hasWhere ? ' AND' : ' WHERE');
+        $sql .= $scope['clause'];
+        array_push($params, ...$scope['params']);
         $sql .= ' LIMIT ' . max(1, $limit);
 
         return [$sql, $params];
+    }
+
+    /**
+     * قطعهٔ WHERE متعلق به Scope ثبت‌شده روی $table (گروه ۵b — DOC-FOLLOWUP-013 + M-1).
+     *
+     * نقطهٔ متمرکز برای مشورتِ scope در همهٔ مسیرهای خواندن (find/findManyWhereIn/
+     * buildSelect/manyToMany). اگر Scope‌ای روی $table ثبت شده باشد، قطعهٔ
+     * `prefix (alias.sql)` با پارامترهای scope برمی‌گردد؛ وگرنه clause خالی.
+     * manyToMany مستعار `f.` را برای foreignTable می‌گذارد تا ستونِ scope روی
+     * طرفِ JOIN اعمال شود (رفع نشت scope-leak via JOIN — پوشش ۵/۵ read paths).
+     *
+     * امنیت SQLi: قطعهٔ scope از ScopeInterface::apply() با Quoter::quote ساخته
+     * می‌شود (مانند `"deleted_at" IS NULL`)؛ prefix/alias رشته‌های لفظیِ کنترل‌شده‌اند
+     * و ستون Quoter-quoted می‌ماند → `f."deleted_at" IS NULL` (بدون رشتهٔ خام).
+     *
+     * @return array{clause:string, params:list<mixed>}
+     */
+    private function scopeClause(string $table, string $prefix = ' AND', string $alias = ''): array
+    {
+        $scope = $this->scopes[$table] ?? null;
+        if ($scope === null) {
+            return ['clause' => '', 'params' => []];
+        }
+        $fragment = $scope->apply();
+
+        return ['clause' => $prefix . ' (' . $alias . $fragment['sql'] . ')', 'params' => $fragment['params']];
     }
 
     private function hydrator(): HydratorEngine

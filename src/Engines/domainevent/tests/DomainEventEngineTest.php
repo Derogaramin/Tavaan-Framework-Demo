@@ -124,4 +124,40 @@ return static function (TestRunner $t): void {
         $t->assertInstanceOf(DomainEventSinkInterface::class, $sink);
         $t->assertInstanceOf(PayloadRedactorInterface::class, new SensitiveFieldRedactor());
     });
+
+    $t->run('M-2: SensitiveFieldRedactor nested recursion — password تودرتو رداکت می‌شود، non-sensitive نگه‌داری می‌شود', function () use ($t): void {
+        $r = new SensitiveFieldRedactor();
+        $out = $r->redact('UserCreated', [
+            'profile' => ['password' => 'p', 'name' => 'x'],
+            'token' => 't',
+        ]);
+        // کلید حساس تودرتو رداکت شده
+        $t->assertSame('[redacted]', $out['profile']['password'], 'password تودرتو باید رداکت شود (nested leak بسته)');
+        // کلید غیرحساس تودرتو دست‌نخورده
+        $t->assertSame('x', $out['profile']['name'], 'name تودرتو نباید رداکت شود');
+        // کلید حساس سطح بالا رداکت شده
+        $t->assertSame('[redacted]', $out['token'], 'token سطح بالا باید رداکت شود');
+    });
+
+    $t->run('M-2 sink forwarding: redaction nested در EventStore ذخیره می‌شود (نشست payload تودرتو بسته)', function () use ($t): void {
+        $eventStore = new EventStoreEngine();
+        $eventStore->register();
+        $eventStore->boot();
+        $sink = new EventStoreSink($eventStore);
+        $engine = new DomainEventEngine($sink, new SensitiveFieldRedactor());
+
+        $event = $engine->record('UserCreated', ['profile' => ['password' => 'p', 'name' => 'x'], 'token' => 't']);
+
+        // رخداد محلی: nested redaction حفظ شده
+        $t->assertSame('[redacted]', $event['payload']['profile']['password'], 'hash تودرتو در رخداد محلی رداکت باشد');
+        $t->assertSame('x', $event['payload']['profile']['name'], 'name تودرتو در رخداد محلی نگه‌داری شود');
+        $t->assertSame('[redacted]', $event['payload']['token'], 'token سطح بالا در رخداد محلی رداکت باشد');
+
+        // سینک forwarding: همان رداکت تودرتو در EventStore ذخیره شده
+        $stored = $eventStore->all();
+        $t->assertSame(1, count($stored));
+        $t->assertSame('[redacted]', $stored[0]['payload']['profile']['password'], 'password تودرتو در EventStore باید رداکت باشد');
+        $t->assertSame('x', $stored[0]['payload']['profile']['name'], 'name تودرتو در EventStore باید نگه‌داری شود');
+        $t->assertSame('[redacted]', $stored[0]['payload']['token'], 'token سطح بالا در EventStore باید رداکت باشد');
+    });
 };
