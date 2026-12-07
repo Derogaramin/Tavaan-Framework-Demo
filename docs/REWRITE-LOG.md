@@ -316,3 +316,36 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual LOW follow-up:** (۱) Captcha operator randomization (`+`/`-`/`×`) — single `+` با secret+nonce تهدیدی نیست امّا hardening؛ (۲) Encryption key zeroization در `doShutdown` برای parity با Secret؛ (۳) HMAC length-prefix به جای `:`-delimiter (defensive)؛ (۴) SecurityMonitor (۱۴مین موتور امنیتی) unmanifested → ۶b.
 
 **وضعیت گروه:** [x] ۶a انجام شده — تأیید Coordinator (۸.۹/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · [ ] ۶b پیگیری (Session/FileSessionDriver/Csrf/RateLimit/Honeypot/Rbac/Auth/SecurityMonitor/AuditTrail — ۹ موتور).
+
+### گروه ۶b — ۹ موتور Session/Access/Monitoring Security (مکالمهٔ ۶)
+
+**۹ موتور بازنویسی شد:** SessionEngine(31)، FileSessionDriverEngine(32)، CsrfEngine(26)، RateLimitEngine(27)، HoneypotEngine(121)، RbacEngine(25)، AuthEngine(24)، SecurityMonitorEngine(37)، AuditTrailEngine(36).
+
+**۴ HIGH access-control رفع شد:**
+- **Auth lockout + timing + regenerate**: `attempt()` اکنون `rateLimit->attempt('login:'.$user)` را به‌عنوان اولین gate فراخوانی می‌کند (وقتی قفل است، هیچ کار رمز عبوری انجام نمی‌شود)؛ برای کاربر ناموجود یک **dummy Argon2id hash** تأیید می‌شود (equalization زمانی → بستن oracle شمارش نام کاربری)؛ `session->regenerate()` روی موفقیت (جلوگیری از fixation) + `rateLimit->clear()` + `needsRehash` مهاجرت BCRYPT→Argon2id؛ `logout()` نیز regenerate می‌کند. `LockoutPolicy` VO با dummyHash واقعی Argon2id.
+- **Session cookie security + Cache-backed + regenerate-deletes-old**: تزریق `CacheEngine` (نه in-memory `$store`)؛ cookie params `HttpOnly+SameSite=Lax+Secure(auto)+useStrictMode`؛ `regenerate()` کلید Cache قدیمی را حذف می‌کند (`session_regenerate_id(true)` معادل)؛ `destroy()` کوکی منقضی‌شده emit می‌کند؛ `consumeNonce`/`isNonceConsumed` (هوک Captcha single-use، بستن محدودیت ۶a). `SessionConfig` VO + `SessionDriverContract`.
+- **Rbac recursive + cycle + deny + dep fix**: `roleCanRecursive` با visited-set cycle guard (A→B→A خاتمه می‌یابد)؛ deny-precedence (`!perm` قبل از allow)؛ ارث‌بری چندسطحی (grandparent)؛ `dependsOn: []` (reversed `engine.auth` حذف). `RbacRole` VO.
+- **AuditTrail persist + redact + inject Hashing/Clock**: تزریق `HashingEngine` (نه raw `hash()`) + `ClockEngine` (نه `date('c')`)؛ persist به‌صورت append-only `audit/chain.jsonl`؛ `Redactor` (password/secret/token/authorization/cookie→[REDACTED]) قبل از hash؛ `verifyChain` با seq-gap detection. `AuditRecord` VO + `Redactor`.
+
+**۵ MEDIUM رفع شد:**
+- **FileSessionDriver**: at-rest AES-256-GCM encryption با AAD=sessionId (بستن replay متقاطع نشست) + flock per-session locking + `gc()`. implements `SessionDriverContract`.
+- **Csrf**: single-use + TTL (via ClockEngine) + `field()`/`meta()` + validate مستقیم stored token (رفع lazy-mint side-effect).
+- **Honeypot**: ۳-signal isBot (honeypot field / too-fast / bait-UA) + `field()` aria-hidden + `dependsOn: []` (phantom `engine.request` حذف).
+- **SecurityMonitor**: Config-driven threshold/window + Cache-backed windowed counters با decay + red→Logger error + `onRed` hook + `clear()`.
+- **RateLimit**: `clear()` (برای Auth) + sliding-window strategy + configurable prefix.
+
+**meta-defect (۹ factory no-arg) رفع شد**: همهٔ ۹ `*EngineFactory::create()` + `init.php` اکنون deps واقعی تزریق می‌کنند (هیچ zero-arg construction — موتورها از طریق factory خودشان constructible هستند، بستن الگوی Captcha CRITICAL #1 از ۶a).
+
+**۵ phantom/reversed dependsOn اصلاح** (code↔disk JSON هم‌سنگ): Auth←rate-limit، Rbac→`[]` (reversed)، Honeypot→`[]` (phantom)، Csrf←clock، FileSessionDriver←file+encryption، AuditTrail←hashing+clock+logger+audit، SecurityMonitor←cache+logger. Session/RateLimit `cache` حفظ. id/version/phase/group/number دست‌نخورده.
+
+**۹ VO/Contract جدید** (انحراف: SecurityMonitorConfig حذف شد — ConfigEngine مستقیم، DOC-FOLLOWUP-015): `SessionDriverContract`، `LockoutPolicy`، `SessionConfig`، `RbacRole`، `AuditRecord`، `Redactor`، `CsrfConfig`، `HoneypotConfig`، `RateLimitConfig`.
+
+**۹ استثنای dead حذف شد** — موتورها از مرکزی `\Tavaan\Exception\{Access,Security,Configuration}\*` استفاده می‌کنند.
+
+**Captcha consume() hook پیاده‌سازی شد** (بستن محدودیت ۶a): `Session::consumeNonce($nonce): bool` + `isNonceConsumed($nonce): bool` با TTL=300s. تست یکپارچه‌سازی در SecurityEnginesTest: verify موفق → consumeNonce → بازپخش رد.
+
+**تست:** ۶۵۰→۷۱۶/۷۱۶ سبز (+۶۶ آزمون شامل timing-equalization wall-clock، lockout+retryAfter، regenerate-on-login/logout، cookie HttpOnly+SameSite، consumeNonce single-use، ۳-level RBAC chain، cycle terminates، deny-precedence، verifyChain+mutate+redact+seq-gap، at-rest ciphertext+tampered-load+AAD-replay+flock+gc، Csrf single-use+TTL، Honeypot multi-signal، SecurityMonitor red+logger+decay+clear، RateLimit clear+sliding). gate ۱۱۷ okUnit/۰ نقص.
+
+**residual MEDIUM/LOW follow-up (DOC-FOLLOWUP-016):** (M-1) AuditTrail cross-process append — وقتی FileEngine injected + نمونهٔ تازه بعد از restart اپند می‌کند، seq=1 + prev=GENESIS روی فایلی با N رکورد نوشته می‌شود → verifyChain false-negative برای اپند مشروع (نه bypass tamper؛ seed chain از فایل در اولین append رفع می‌کند)؛ (M-2) RBAC cross-hierarchy deny-wins فقط local است (deny در parent بر allow در child غلبه نمی‌کند — قرارداد مستند local deny-wins است)؛ (M-3) FileSessionDriver `load()` روی مفقود FileNotFound می‌پراند امّا contract آرایهٔ خالی مستند می‌کند؛ (L-1) legacy BCRYPT-hash timing distinguisher (تا needsRehash مهاجرت)؛ (L-2) SecurityMonitor per-event threshold dead code؛ (L-3) Redactor substring gaps؛ (L-4) Session cookieHeader به‌صورت خودکار emit نمی‌شود (ادغام).
+
+**وضعیت گروه:** [x] ۶b انجام شده — تأیید Coordinator (۹.۱/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · **گروه ۶ کامل (هر ۱۴ موتور امنیتی — ۶a + ۶b).**

@@ -12,7 +12,7 @@
 | ۳ | Cache & Queue & Event | FileCacheDriver, MemoryCacheDriver, RedisCacheDriver, ApcuCacheDriver, Scheduler, Queue, Outbox, Worker, EventStore, EventBus, EventDispatcher | ۱۱ | ✅ انجام (مکالمهٔ ۳) |
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ کامل (مکالمهٔ ۵) |
-| ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ✅ ۶a (مکالمهٔ ۶) · ⬜ ۶b |
+| ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ✅ ۶a · ✅ ۶b (مکالمهٔ ۶) — کامل |
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
 | ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ⬜ |
@@ -129,4 +129,17 @@
 - [x] بازبینی QG (APPROVE) + Sec (APPROVE — هر ۲ CRITICAL با تست اثبات‌شده بسته شد)
 - [x] dependsOn اصلاح (۵: Encryption→[hashing]، Password→[]، Captcha→[hashing,clock])
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۹/۱۰، حداقل محور ۸.۸)
+- [x] مستندسازی و کامیت/پوش
+
+### گروه ۶b — Session/Access/Monitoring ✅ (۹ موتور)
+وضعیت: [x] انجام شده (مکالمهٔ ۶) — گروه ۶ کامل
+موتورها: SessionEngine(31), FileSessionDriverEngine(32), CsrfEngine(26), RateLimitEngine(27), HoneypotEngine(121), RbacEngine(25), AuthEngine(24), SecurityMonitorEngine(37), AuditTrailEngine(36)
+امتیاز روبریک ۶b: امنیت ۹.۴/۱۰ | معماری ۹.۰/۱۰ | صحت ۸.۸/۱۰ | نگهداری ۹.۳/۱۰ | Production ۸.۸/۱۰ | **میانگین ۹.۱/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۴ HIGH access-control + meta-defect ۹ factory no-arg + ۵ phantom/reversed dependsOn؛ یکپارچه‌سازی‌ها حل: Auth←RateLimit، Session←Cache، FileSessionDriver←Encryption، AuditTrail←Hashing+Clock، Captcha consume hook در Session)
+- [x] پیاده‌سازی (commit 16ed8dc — رفع ۴ HIGH + ۹ factory + ۵ dependsOn + ۹ VO/Contract جدید + Captcha consume hook + حذف ۹ استثنای dead + ۶۶ آزمون)
+- [x] تست‌ها سبز (۶۵۰→۷۱۶/۷۱۶)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی QG (APPROVE) + Sec (APPROVE — هر ۴ HIGH با تست اثبات‌شده بسته شد)
+- [x] dependsOn اصلاح (۹: Auth←rate-limit، Rbac→[]، Honeypot→[]، Csrf←clock، FileSessionDriver←file+encryption، AuditTrail←hashing+clock+logger+audit، SecurityMonitor←cache+logger)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۱/۱۰، حداقل محور ۸.۸)
 - [x] مستندسازی و کامیت/پوش
