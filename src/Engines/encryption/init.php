@@ -18,7 +18,7 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
         return;
     }
     $rest = \str_replace('\\', '/', \substr($class, \strlen($prefix)));
-    foreach (['src', 'contracts', 'exceptions'] as $sub) {
+    foreach (['src', 'contracts'] as $sub) {
         $path = __DIR__ . '/' . $sub . '/' . $rest . '.php';
         if (\is_file($path)) {
             require $path;
@@ -28,4 +28,10 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new EncryptionEngine();
+// مسیر standalone: HashingEngine محلی می‌سازیم (Encryption از HKDF آن استفاده می‌کند).
+// استثناهای مرکزی Security\Encryption از فضای‌نام ریشه توسط autoloader فریمورک
+// هنگام اجرای درون‌فریمورک یافت می‌شوند؛ در standalone نیز bootstrap به‌طور خودکار
+// آن‌ها را بارگذاری کرده است.
+$hashing = new \Tavaan\Engines\Hashing\HashingEngine();
+
+return new EncryptionEngine($hashing);

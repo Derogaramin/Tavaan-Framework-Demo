@@ -197,12 +197,19 @@ function tavaanTestStack(): array
         $engines['engine.deployment'] = new Tavaan\Engines\Deployment\DeploymentEngine();
     }
 
-    // امنیت (گام ۵)
+    // امنیت (گام ۵) — Hashing اول (Encryption از HKDF آن استفاده می‌کند).
     if (class_exists(Tavaan\Engines\Encryption\EncryptionEngine::class)) {
-        $engines['engine.encryption'] = new Tavaan\Engines\Encryption\EncryptionEngine();
-        $engines['engine.hashing'] = new Tavaan\Engines\Hashing\HashingEngine();
+        $hashing = new Tavaan\Engines\Hashing\HashingEngine();
+        $engines['engine.hashing'] = $hashing;
+        $secret = new Tavaan\Engines\Secret\SecretEngine();
+        // کلید سرور کپچا: ظرف از Secret تزریق می‌کند (نه وابستگی موتوری).
+        $secret->set('captcha.secret', 'tavaan-stack-captcha-secret-' . bin2hex(random_bytes(8)));
+        $engines['engine.secret'] = $secret;
+        $engines['engine.encryption'] = new Tavaan\Engines\Encryption\EncryptionEngine($hashing);
+        // کلید رمزنگاری را تنظیم می‌کنیم تا isHealthyCheck (key !== '') برقرار باشد؛
+        // ظرف واقعی این کلید را از Config/Secret در بوت می‌گیرد.
+        $engines['engine.encryption']->useKeyHex(str_repeat('ab', 32));
         $engines['engine.password'] = new Tavaan\Engines\Password\PasswordEngine();
-        $engines['engine.secret'] = new Tavaan\Engines\Secret\SecretEngine();
         $session = new Tavaan\Engines\Session\SessionEngine();
         $engines['engine.session'] = $session;
         $engines['engine.session.file-driver'] = new Tavaan\Engines\FileSessionDriver\FileSessionDriverEngine(
@@ -217,7 +224,11 @@ function tavaanTestStack(): array
         $engines['engine.auth'] = $auth;
         $engines['engine.rbac'] = new Tavaan\Engines\Rbac\RbacEngine($auth);
         $engines['engine.rate-limit'] = new Tavaan\Engines\RateLimit\RateLimitEngine($engines['engine.cache']);
-        $engines['engine.captcha'] = new Tavaan\Engines\Captcha\CaptchaEngine($engines['engine.hashing']);
+        $engines['engine.captcha'] = new Tavaan\Engines\Captcha\CaptchaEngine(
+            $hashing,
+            $engines['engine.clock'],
+            $secret->required('captcha.secret'),
+        );
         $engines['engine.honeypot'] = new Tavaan\Engines\Honeypot\HoneypotEngine();
         $engines['engine.audit'] = new Tavaan\Engines\Audit\AuditEngine(null);
         $engines['engine.security-monitor'] = new Tavaan\Engines\SecurityMonitor\SecurityMonitorEngine();

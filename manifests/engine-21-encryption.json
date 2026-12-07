@@ -12,7 +12,9 @@
         "full"
     ],
     "survival": "vital",
-    "depends_on": [],
+    "depends_on": [
+        "engine.hashing"
+    ],
     "swappable": false,
     "min_implementations": 1,
     "version": "0.1.0"

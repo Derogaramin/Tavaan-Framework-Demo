@@ -534,3 +534,46 @@
 - تصحیح: بازنویسی این ۶ موتور در گروه ۵b با همان قواعد گروه ۵a (EntityMetadata/fillable در صورت applicable، Quoter برای SQL، تست‌های رفتاری/امنیتی واقعی جایگزین stubها، dependsOn code↔disk sync).
 - **وضعیت: [x] رفع‌شده (گروه ۵b)** — هر ۶ موتور بازنویسی شدند + ۲ CRITICAL امنیتی رفع شد (SoftDelete auto-scope leak via OrmCore ScopeInterface hook، Dto toArray leak + DomainEvent payload redaction). ۷ فایل جدید: `src/Domain/DomainEventSinkInterface.php`، `PayloadRedactorInterface.php`، `EventStoreSink.php`، `SensitiveFieldRedactor.php`، `DtoSchema.php` + `src/Orm/ScopeInterface.php` + `src/Engines/softdelete/src/SoftDeleteScope.php`. ۲ cross-batch additive touch: OrmCore scope-hook (registerScope + buildSelect/find/findManyWhereIn + findIgnoringScopes، ~۲۰ خط، بدون تغییر امضا/رفتار برای table‌های بدون scope) و ClockEngine::nowUtc() (۱ خط). ۶ تست stub با تست‌های رفتاری/امنیتی واقعی جایگزین شد (۴۱ تست جدید: auto-scope leak prevention، payload redaction، perPage cap، Clock freeze/UTC، hidden-field exclusion، ArrayAccess immutability، schema هم‌راستایی). ۳ dependsOn اصلاح: Pagination `[query-builder]`→`[query-builder, database]`، SoftDelete `[orm-core]`→`[clock, orm-core]`، Timestampable `[orm-core]`→`[clock]` (code↔disk JSON هم‌سنگ). تست: ۶۱۷/۶۱۷ سبز (۵۷۶ پایه + ۴۱ جدید)، gate ۱۱۷ okUnit/۰ نقص. گروه ۵ کامل (هر ۱۴ موتور).
 - **residual LOW follow-up**: (۱) EventStore مستقیماً `implements DomainEventSinkInterface` (حذف آداپتور EventStoreSink) وقتی گروه ۳ روی engine.database بازسیم‌کشی کند؛ (۲) ColumnSpec `index: bool` (گروه ۴ LOW) برای راهنمای شمای ایندکس SoftDelete.
+
+---
+
+## گروه ۶a — Crypto/Identity (۵ موتور امنیتی: Hashing/Encryption/Secret/Password/Captcha)
+
+### DOC-ENG-021 — EncryptionEngine (src/Engines/encryption/) — بازنویسی کامل (گروه ۶a)
+- نوع: [x] بازنویسی کامل + رفع HIGH
+- یافتهٔ کد: کلید از `hash('sha256', hex2bin($hex), true)` مشتق می‌شد (نه HKDF، بدون کانتکست‌بندی)؛ آستانهٔ رمزگشایی `< ۲۹` بود (متن‌خالی دقیقاً ۲۸ بایت = iv(۱۲)+tag(۱۶)، بازگشت اشتباه رد می‌شد)؛ بدون AAD (متن‌رمز به کانتکست کاربر/رکورد بسته نبود → بازپخش متقاطع)؛ بدون keyId برای لاگِ چرخش کلید؛ isHealthy همیشه true (غیرمعنا‌دار).
+- تصحیح: تزریق `HashingEngine` در سازنده + `useKeyHex` از `hkdf(hex2bin($hex), 0, 'tavaan-encryption/v1')` (OWASP KDF، کانتکست‌بند)؛ آستانه `< ۲۸` + MIN_PAYLOAD_LEN=28 const؛ `encrypt($plain, $aad='')`/`decrypt($payload, $aad='')` با AAD به‌عنوان آرگومان هفتم openssl؛ `keyId()` = ۸ هگز اول sha256(key) (غیرمحرمانه، قطعی)؛ `isHealthyCheck()` = `key !== ''`. IV تصادفی ۱۲ بایتی و tag ۱۶ بایتی حفظ شد. Factory + init برای تزریق HashingEngine به‌روز شدند. `dependsOn`: `[]` → `["engine.hashing"]` (code↔disk هم‌سنگ).
+- وضعیت: [x] رفع‌شده (گروه ۶a)
+
+### DOC-ENG-022 — HashingEngine (src/Engines/hashing/) — افزایش + docblock (گروه ۶a)
+- نوع: [x] افزایش جزئی + MEDIUM
+- یافتهٔ کد: مالک یکتای KDF/MAC نبود (Encryption خود `hash()` می‌زد)؛ بدون متد `hkdf()` عمومی؛ بدون هشدار جدا کردن Password از Hashing.
+- تصحیح: افزودن `hkdf(string $ikm, int $length = 32, string $info = ''): string` = `hash_hkdf('sha256', ...)` (RFC 5869، مالک یکتای KDF، اصل SRP)؛ docblock صریح: «برای رمزهای عبور از PasswordEngine استفاده کنید — NOT this engine». `sha256`/`hmac`/`safeCompare` (hash_equals) حفظ شد. `dependsOn`: `[]` (unchanged).
+- وضعیت: [x] رفع‌شده (گروه ۶a)
+
+### DOC-ENG-023 — PasswordEngine (src/Engines/password/) — بازنویسی کامل (گروه ۶a)
+- نوع: [x] بازنویسی کامل + رفع HIGH + phantom dep
+- یافتهٔ کد: `PASSWORD_BCRYPT` (بدون Argon2id، بدون پارامتر صریح)؛ `isStrong` فقط ۸ نویسه + ۲ کلاس (ضعیف)؛ `needsRehash` به BCRYPT (نه Argon2id) → مهاجرت قدیمی شکسته؛ phantom dep `engine.hashing` (Password هرگز از Hashing استفاده نمی‌کرد).
+- تصحیح: Argon2id با `Argon2Params` VO جدید (`final readonly` با پیش‌فرض‌های OWASP: memoryCost=65536، timeCost=4، threads=1 + `toArray()`)؛ سازنده `?Argon2Params = null` (default `new Argon2Params()`)؛ `hash($plain)` با `PASSWORD_ARGON2ID` + رد رمز خالی (Security\Password)؛ `verify` الگوریتم‌آگنوستیک (Argon2id + BCRYPT قدیمی)؛ `needsRehash` به Argon2id (هش BCRYPT قدیمی → true = مهاجرت شفاف)؛ `isStrong` ≥۱۰ نویسه + ≥۳ از ۴ کلاس {کوچک، بزرگ، رقم، نماد} + هوک breach-list مستند. سقف ۷۲ بایت BCRYPT حذف شد (Argon2id سقف ندارد). `dependsOn`: `["engine.hashing"]` → `[]` (phantom حذف، code↔disk هم‌سنگ). Factory + init برای Argon2Params به‌روز شدند.
+- وضعیت: [x] رفع‌شده (گروه ۶a)
+
+### DOC-ENG-028 — CaptchaEngine (src/Engines/captcha/) — بازنویسی کامل + ۲ CRITICAL (گروه ۶a)
+- نوع: [x] بازنویسی کامل + رفع ۲ CRITICAL + HIGH
+- یافتهٔ کد (CRITICAL #1): `CaptchaEngineFactory::create()` و `init.php` با `new CaptchaEngine()` صفرآرگومان می‌ساختند در حالی که سازنده `HashingEngine` الزامی بود → `ArgumentCountError` هنگام ساخت؛ موتور از طریق کارخانهٔ خودش غیرقابل‌استفاده بود. تست manifest-stub با try/catch→class_exists این را پوشاند.
+- یافتهٔ کد (CRITICAL #2): کلید HMAC هاردکد `'tavaan-captcha'` بود → توکن = تابع خالص پاسخ (a,b∈[2,9] → ۱۵ جمع ممکن) → مهاجم با ~۱۵ جفت (پرسش، توکن) جدول کامل پاسخ→توکن می‌سازد و کپچا را برای همیشه دور می‌زند. بدون nonce، بدون سرّ سرور، بدون انقضا، بدون single-use.
+- تصحیح: سازنده `__construct(HashingEngine, ClockEngine, string $serverSecret, int $ttl=300, int $maxOperand=9)` (۵ پارامتر)؛ کلید سرور خالی → Security\Captcha هنگام ساخت (بدون fallback به literal). VO جدید `CaptchaChallenge` (`final readonly` {question, token, nonce, expiresAt}). توکن = `base64(nonce(16) . expiry(4B big-endian pack('N')) . HMAC-SHA256(answer . ':' . nonce . ':' . expiryBytes, serverSecret, true))`؛ `generate(): CaptchaChallenge`؛ `verify($token, $answer): void` تجزیه + رد انقضا (`clock->nowUtc()->getTimestamp() > expiry`) + `hash_equals` ثابت‌زمانی. `consume(string $nonce): void` = no-op hook برای ۶b Session (مستند: ۶a بازپخشِ درونِ پنجرهٔ انقضا را می‌پذیرد؛ ۶b با consume() single-use واقعی پیاده می‌کند). Factory + init برای تزریق HashingEngine + ClockEngine + کلید سرور (از env `TAVAAN_CAPTCHA_SECRET` در standalone، از `Secret::required('captcha.secret')` در ظرف) به‌روز شدند. `dependsOn`: `["engine.request"]` → `["engine.hashing","engine.clock"]` (code↔disk هم‌سنگ).
+- وضعیت: [x] رفع‌شده (گروه ۶a)
+
+### DOC-ENG-029 — SecretEngine (src/Engines/secret/) — افزایش + HIGH (گروه ۶a)
+- نوع: [x] افزایش + رفع HIGH
+- یافتهٔ کد: بدون متد `verify()` → caller مجبور به `===` خودی (حملهٔ زمان‌سنجی بالقوه)؛ بدون zeroization در shutdown؛ isHealthy همیشه true (غیرمعنا‌دار). قاب‌بندی اولیهٔ Coordinator «timing attack CRITICAL» اغراق‌آمیز بود: مقایسه‌های `!==` برای حضور کلید بود نه تطابق مقدار-به-مقدار؛ رفع واقعی = متد verify().
+- تصحیح: افزودن `verify(string $key, string $provided): bool` = false اگر `!has($key)`، وگرنه `hash_equals(stored, provided)` (مستند: برای کلید وب‌هوک/مشترک؛ برای کلید API از `get()` استفاده کنید). `doShutdown()`: `sodium_memzero()` روی هر مقدار (best-effort، PHP COW) سپس `$this->secrets = []`. `isHealthyCheck()`: `count($this->secrets) > 0`. `dependsOn`: `[]` (unchanged — Environment آرگومان متد است).
+- وضعیت: [x] رفع‌شده (گروه ۶a)
+
+### DOC-FOLLOWUP-014 — گروه ۶a: ۵ موتور crypto/identity + ۲ CRITICAL + ۵ HIGH (گروه ۶a)
+- نوع: [x] رفع‌شده (گروه ۶a)
+- زمینه: ۵ موتور امنیتی هسته (Hashing/Encryption/Secret/Password/Captcha) بازنویسی شدند. ۲ CRITICAL در Captcha (factory TypeError + static HMAC key) + ۵ HIGH (Secret verify+zeroization، Encryption HKDF+empty-plaintext+AAD، Password Argon2id، Captcha nonce+expiry، phantom dependsOn).
+- تصحیح: ۲ VO جدید (`CaptchaChallenge`، `Argon2Params`)؛ `Hashing::hkdf()` افزوده شد (مالک یکتای KDF)؛ ۵ فایل استثنای dead حذف شد (`captcha/secret/encryption/password/hashing` `exceptions/*EngineException.php` با کدهای 9483-9492 — scaffolding مرده، استثناهای مرکزی Security\* با کدهای 20001-20004 جایگزین). ۵ تست manifest-stub (try/catch→class_exists) با تست‌های رفتاری/امنیتی واقعی جایگزین شدند (۴۱ تست جدید: factory-TypeError، static-key-removal، nonce یکتایی، انقضای Clock، tamper ثابت‌زمانی، AAD، empty-plaintext، Argon2id params، needsRehash BCRYPT→Argon2id، hkdf قطعیت، RFC 4231 HMAC، RFC NIST sha256، zeroization، verify hash_equals). ۵ dependsOn اصلاح (code↔disk JSON هم‌سنگ): Encryption `[]`→`[hashing]`، Password `[hashing]`→`[]`، Captcha `[request]`→`[hashing,clock]` (Hashing/Secret unchanged). StackFactory و SecurityEnginesTest برای تزریق HashingEngine (Encryption) + ClockEngine + server secret (Captcha) + VO access به‌روز شدند. تست: ۶۵۰/۶۵۰ سبز (۶۲۰ پایه + ۳۰ جدید، ۲۳۴۴ سنجش)، gate ۱۱۷ okUnit/۰ نقص.
+- **SecurityMonitor (موتور ۱۴مین امنیت) unmanifested است** — معوق به ۶b (deferred). این گروه ۵ موتور crypto/identity را پوشش می‌دهد؛ SecurityMonitor/Audit/Honeypot/Csrf/RateLimit/Session/Auth/Rbac در گروه‌های دیگر/قبلی پوشش داده شده‌اند.
+- **Captcha single-use trade-off**: ۶a بازپخشِ درونِ پنجرهٔ انقضای ۵ دقیقه را می‌پذیرد (consume no-op)؛ ۶b Session با فراخوانی `consume($nonce)` و نگه‌داری مجموعهٔ nonce‌های مصرف‌شده single-use واقعی را پیاده می‌کند.
+- وضعیت: [x] رفع‌شده (گروه ۶a — ۶۵۰/۶۵۰ سبز، 117 okUnits، critical grep صفر)

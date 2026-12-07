@@ -6,6 +6,7 @@ use Tavaan\Coordination\RoleLevelCoordinator;
 use Tavaan\Engines\CacheEngine;
 use Tavaan\Engines\Auth\AuthEngine;
 use Tavaan\Engines\Captcha\CaptchaEngine;
+use Tavaan\Engines\Clock\ClockEngine;
 use Tavaan\Engines\Csrf\CsrfEngine;
 use Tavaan\Engines\Encryption\EncryptionEngine;
 use Tavaan\Engines\FileSessionDriver\FileSessionDriverEngine;
@@ -34,7 +35,10 @@ use Tavaan\Tests\TestRunner;
 return static function (TestRunner $t): void {
     // ۱) رمزنگاری: رفت‌وبرگشت با کلید درست؛ کلید غلط = استثنا
     $t->run('موتور Encryption رفت‌وبرگشت AES-GCM و رد کلید غلط دارد', function () use ($t): void {
-        $e = new EncryptionEngine();
+        $h = new HashingEngine();
+        $h->register();
+        $h->boot();
+        $e = new EncryptionEngine($h);
         $e->register();
         $e->boot();
         $e->useKeyHex(str_repeat('ab', 32));
@@ -43,7 +47,7 @@ return static function (TestRunner $t): void {
         $t->assertTrue($cipher !== $secret && strlen($cipher) > 20);
         $t->assertSame($secret, $e->decrypt($cipher));
 
-        $wrong = new EncryptionEngine();
+        $wrong = new EncryptionEngine($h);
         $wrong->useKeyHex(str_repeat('cd', 32));
         $t->expectException(\Tavaan\Exception\Security\Encryption::class, static function () use ($wrong, $cipher): void {
             $wrong->decrypt($cipher);
@@ -53,10 +57,11 @@ return static function (TestRunner $t): void {
         $t->expectException(\Tavaan\Exception\Security\Encryption::class, static function () use ($e, $tampered): void {
             $e->decrypt($tampered);
         }, 'دستکاری بار رمز باید رد شود');
-        $t->expectException(\Tavaan\Exception\Security\Encryption::class, static function (): void {
-            (new EncryptionEngine())->encrypt('بدون کلید');
+        $t->expectException(\Tavaan\Exception\Security\Encryption::class, static function () use ($h): void {
+            (new EncryptionEngine($h))->encrypt('بدون کلید');
         });
         $e->shutdown();
+        $h->shutdown();
     });
 
     // ۲) هش + رمز عبور
@@ -243,16 +248,19 @@ return static function (TestRunner $t): void {
         $hash = new HashingEngine();
         $hash->register();
         $hash->boot();
-        $captcha = new CaptchaEngine($hash);
+        $clock = new ClockEngine();
+        $clock->register();
+        $clock->boot();
+        $captcha = new CaptchaEngine($hash, $clock, 'tavaan-security-test-captcha-secret');
         $captcha->register();
         $captcha->boot();
         $challenge = $captcha->generate();
-        // حل پرسش از روی متن
-        preg_match('/(\d+) \+ (\d+)/', $challenge['question'], $m);
+        // حل پرسش از روی متن پرسش
+        preg_match('/(\d+) \+ (\d+)/', $challenge->question, $m);
         $answer = (string) ((int) $m[1] + (int) $m[2]);
-        $captcha->verify($challenge['token'], $answer);
+        $captcha->verify($challenge->token, $answer);
         $t->expectException(CaptchaException::class, static function () use ($captcha, $challenge): void {
-            $captcha->verify($challenge['token'], '999');
+            $captcha->verify($challenge->token, '999');
         }, 'پاسخ غلط باید رد شود');
 
         $hp = new HoneypotEngine();
@@ -264,6 +272,7 @@ return static function (TestRunner $t): void {
             $hp->guard([HoneypotEngine::FIELD => 'x']);
         });
         $captcha->shutdown();
+        $clock->shutdown();
         $hash->shutdown();
     });
 
