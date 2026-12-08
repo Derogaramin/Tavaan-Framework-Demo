@@ -542,3 +542,43 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 - `public/app.php` reference (DOC-REF-001) — مستندسازی در مکالمه ۴.
 
 **وضعیت مکالمه:** [x] ۱ انجام شده — حسابرسی پایه + راستی‌کنی A/B/D/E + رفع server.php regression. منتظر «مکالمه بعدی را شروع کن».
+
+---
+
+## مکالمه ۲ (دور ۴-مکالمه‌ای) — راستی‌کنی عمیق نقص‌های ساختاری D و E + ۴ نقص باقی‌مانده مهاجرت
+
+**تاریخ:** ۱۴۰۴/۰۹/۲۳ (۲۰۲۶-۱۲-۰۹) · **وضعیت:** ✅ انجام — مکالمه ۲ از ۴ · **۰ نقص ساختاری واقعی**
+
+### محدوده
+رفع دسته D (multi-class files — Mock/PersianPayment/Post/Sms) + دسته E (۳ تست CLI host با کد ۲۵۵) + ۴ نقص ساختاری باقی‌مانده ناشی از مهاجرت دسته‌ای.
+
+### راستی‌کنی عمیق (کد منبع حقیقت)
+- **دسته D (production multi-class): ۰ نقص.** تمام فایل‌های موتور در `src/Engines/*/src/` تک‌کلاسه‌اند. ۵ فایل multi-class یافت شد ولی همگی **test+fixture** (الگوی استاندارد PHP): `EntityFactoryEngineTest` (EfUser/EfWithCtor)، `HydratorEngineTest` (۴ fixture entity: Typed/Readonly/Private/Self)، `ValueObjectEngineTest` (VoPoint/VoAge)، `PersistenceSqlSafetyTest` (SqlSafetyFakePdo extends \PDO / SqlSafetyFakeConnectionFactory)، `KernelEnginesTest` (KernelTestDep/KernelTestService). **۰ هم‌نامی fixture با production class** (dup check پاک). Mock/PersianPayment/Post/Sms همگی چندفایلی (mock ۶ / persianpayment ۹ / persianpost ۷ / persiansms ۹ فایل در src/).
+- **دسته E (CLI host): ۰ نقص.** ۰ تست CLI host موجود (grep tests/ خالی). `bin/server.php` در مکالمه ۱ رفع شد (exit 0، بدون Warning). `bin/serve.sh` syntax OK. `bin/server.php` + `bin/serve.sh` + `public/index.php` همگی `php -l` پاک.
+- **۴ نقص ساختاری باقی‌مانده مهاجرت: ۰ واقعی.**
+  - single-file engines: **0/112** (همگی چندفایلی).
+  - migration leftovers (`.bak`/`.old`/`#`/`~`/`.orig`/`.tmp`): **0**.
+  - duplicate classes: **0**.
+  - namespace inconsistencies per-engine: **0/112** (هر موتور یک ns یکتا — همه فایل‌های src/ همان ns unit را دارند).
+  - missing Engine/Factory/init.php/engine.json/Test: **0 واقعی** (۴ گزارش‌شده false-positive — بخش بعد).
+  - init.php بدون ساخت موتور: **0 واقعی** (۷ persian false-positive — بخش بعد).
+
+### false-positive های راستی‌کنی (مستندسازی برای مکالمه‌های بعد)
+- **namespace check (۱۱۴ گزارش):** همگی false-positive. منطق check معیوب بود — Factory با ns unit موتور هم‌خوان است (`Tavaan\Engines\Queue` برای QueueEngineFactory) نه ns مشتق از نام خودش. `arr`/`Str` و `str`/`Str` short-form dirs قراردادی و یکپارچه در ۱۱۲ موتور.
+- **۳ "missing Engine/Factory":** همگی false-positive از الگوی grep: `ErrorHandler` (موتور بدون پسوند Engine — نام توصیفی)، `UuidFactory` (Factory بدون Engine در نام)، `EntityFactoryEngine` (توسط فیلتر `! -iname '*Factory*'` مستثنی شد چون زیررشتهٔ Factory در نام unit است). همهٔ کلاس‌ها موجودند.
+- **۷ persian init.php "بدون ساخت موتور":** false-positive — الگوی `Factory::create(args...)` **با آرگومان** استفاده می‌کنند (مثال: `PersianPaymentEngineFactory::create(new HttpClientEngine(), new ClockEngine(), new HashingEngine(), [])`). grep فقط `create()` بدون آرگومان را می‌گرفت. runtime NULL-return به‌خاطر `TAVAAN_KERNEL_ACTIVE=true` است (init.php standalone است و در حالت kernel فعال null برمی‌گرداند — رفتار صحیح).
+- **۵ test+fixture فایل:** الگوی استاندارد، NOT structural defect (برای بازبینی clean-code در مکالمه ۳).
+
+### Baseline (تأیید مجدد پس از sync)
+- test: **۱۰۶۵/۱۰۶۵ سبز**، ۰ قرمز، ۳۵۲۹ سنجش.
+- gate: **۱۷ okUnit / ۰ نقص**.
+- lint: **پاک**.
+
+### رفع: هیچ (۰ نقص واقعی)
+محدودهٔ مکالمه ۲ (D/E/۴ نقص مهاجرت) از قبل توسط بازنویسی گروه‌های ۱-۱۰ + رفع server.php در مکالمه ۱ تأمین شده بود. هیچ تغییری در کد لازم نیست — معیار پذیرش «هیچ نقص ساختاری باز نماند» برآورده شد.
+
+### موارد باقی‌مانده (برای مکالمه ۳)
+- ۵ test+fixture فایل (بازبینی clean-code — one-class-per-file اختیاری، ریسک بالای شکست تست).
+- DOC-FOLLOWUP-021 residualها (از گروه ۱۰): Mock fail-open guard، IntegrationWebhook ctor 6 params، ServerPort listen() no docroot validation، webhook allowlist opt-in، Cli fopen not closed، TestRunner runFileInProcess uses require، Fixture safeRollback empty catch.
+
+**وضعیت مکالمه:** [x] ۲ انجام شده — راستی‌کنی عمیق D/E/۴ نقص مهاجرت = **۰ نقص ساختاری واقعی**. محدوده از قبل تأمین شده بود. منتظر «مکالمه بعدی را شروع کن».

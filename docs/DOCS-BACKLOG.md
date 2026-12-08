@@ -1014,3 +1014,22 @@
 - یافته: درخواست به `public/app.php` به‌عنوان زیرساخت موجود ارجاع داد، ولی فقط `public/index.php` + `.htaccess` موجودند. `public/index.php` کنترلر فرانت + router سرور توکار است (CLI/دمو و HTTP، با مسیرهای /posts /about /admin /routes /health).
 - تصمیم: کد منبع حقیقت — `public/index.php` نقطهٔ ورود است. ارجاع `public/app.php` در درخواست possibly stale (یا نام مستعار برای index.php).
 - وضعیت: [ ] مستندسازی (ارجاع درخواست در مکالمه ۴ به‌روز شود)
+
+---
+
+## مکالمه ۲ (دور ۴-مکالمه‌ای) — راستی‌کنی عمیق نقص‌های ساختاری
+
+### DOC-STATE-004 — راستی‌کنی عمیق D/E/۴ نقص مهاجرت = ۰ نقص واقعی
+- نوع: [x] راستی‌کنی
+- یافتهٔ کد (رفتار واقعی، origin/main 35d60f3): دسته D (production multi-class)=**۰** — ۵ فایل multi-class همگی test+fixture (الگوی استاندارد PHP، ۰ dup با production). دسته E=**۰** — server.php در مکالمه ۱ رفع شد، ۰ تست CLI host موجود. ۴ نقص مهاجرت=**۰** — single-file 0/112، leftover 0، duplicate-class 0، ns-inconsistent 0/112، missing-Engine/Factory/init/manifest/Test=0 (۴ false-positive: ErrorHandler بدون پسوند Engine، UuidFactory بدون Engine در نام، EntityFactoryEngine توسط فیلتر grep مستثنی، هر سه کلاس‌ها موجودند). ۷ persian init.php false-positive (الگوی `Factory::create(args...)` با آرگومان — grep no-arg آنها را miss کرد).
+- تصمیم: کد منبع حقیقت. محدودهٔ مکالمه ۲ از قبل توسط بازنویسی گروه‌های ۱-۱۰ + رفع server.php (مکالمه ۱) تأمین شده بود. هیچ کدی برای تغییر لازم نیست.
+- وضعیت: [x] ثبت شد — معیار «هیچ نقص ساختاری باز نماند» برآورده.
+
+### DOC-STATE-005 — false-positive های راستی‌کنی (برای پرهیز از تکرار در مکالمه‌های بعد)
+- نوع: [x] یادداشت روش‌شناسی
+- یافته: ممیزی ساختاری مکالمه ۲ چندین false-positive تولید کرد که باید در مکالمه‌های بعد در نظر گرفته شوند:
+  1. namespace check نباید ns را از نام کلاس خود فایل مشتق کند — Factory با ns unit موتور هم‌خوان است. الگوی صحیح: همهٔ فایل‌های `src/Engines/<dir>/src/` باید یک ns یکتا داشته باشند (تأییدشده: 0/112 inconsistent).
+  2. grep `*Engine.php`/`*EngineFactory.php` موتورهایی با نام‌گذاری غیراستاندارد را miss می‌کند (ErrorHandler، UuidFactory، EntityFactoryEngine) — باید از فهرست کلاس‌های declared استفاده کرد نه الگوی نام فایل.
+  3. grep `create()` بدون آرگومان الگوی `Factory::create(args...)` با آرگومان را miss می‌کند (۷ persian engine).
+  4. test+fixture چندکلاسه (۵ فایل) الگوی استاندارد است، نه structural defect.
+- وضعیت: [x] ثبت شد
