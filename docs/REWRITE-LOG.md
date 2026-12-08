@@ -472,3 +472,31 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual MEDIUM follow-up (DOC-FOLLOWUP-020، غیربلاک‌کننده):** H-Corr-1 Metrics non-atomic counter (CacheEngine increment ندارد)؛ M-Sec-1/2 deviation #1/#4 stack-safe standalone risk؛ M-Sec-3 Deployment runGate redaction inconsistency؛ M-Sec-4 git/rsync any-args؛ M-Sec-5 Tracer attribute redaction + no Sampler در stack؛ M-Sec-6 Metrics IP PII؛ L-1 Tracer $spans unbounded؛ L-2 Logger message-level redaction؛ L-3 EventEmitter off() no-op.
 
 **وضعیت گروه:** [x] ۹ انجام شده — تأیید Coordinator (~۸.۶/۱۰ ≥ ۸، CRITICAL=۰، HIGH امنیتی=۰، دور ۱) · **گروه ۹ کامل (۱۱ موتور Observability/Debug/Quality/Devops).**
+
+### گروه ۱۰ — ۸ موتور Testing/Server/Integration (مکالمهٔ ۱۰، گروه نهایی)
+
+**۸ موتور بازنویسی شد:** IntegrationWebhook(123)، ServerPort(74)، Preload(75)، Cli(76)، TestRunner(85)، Assertion(86)، Mock(87)، Fixture(88). **گروه ۱۰ کامل شد — چارچوب ۱۰۰٪ مهاجرت‌شده (۱۱۲ موتور، ۱۰ گروه).**
+
+**۳ CRITICAL + ۵ HIGH رفع شد:**
+- **IntegrationWebhook SSRF + HMAC + replay (CRITICAL)**: outbound `deliver()` از طریق `HttpTransport` (NetworkGuard SSRF). inbound `verifySigned()` scheme-aware (GitHub/Stripe/Slack). HMAC از طریق `HashingEngine` (نه raw). secret از `SecretEngine`. replay: ±300s Clock + Cache nonce. 256KB cap + https-only.
+- **ServerPort command injection (CRITICAL)**: `listen()` اکنون command ARRAY برمی‌گرداند (نه shell string sprintf). privileged-port rejection (<1024) + bind allowlist (0.0.0.0 rejected) + `findFree()` socket_bind+SO_REUSEADDR+close.
+- **Preload non-functional (CRITICAL)**: `script()` اکنون real `opcache_compile_file` emits. Config-frozen list + FileEngine PathGuard + ReflectionClass resolve. compile-only (نه require_once).
+- **Mock test-only guard (HIGH)**: `doBoot()` raises در production. reflection-based double (final-class refusal). immutable MockSpy.
+- **Fixture SQL-safe (HIGH)**: `seed()` prepared statements + quoteIdentifier. `teardown()` rollback. `load()` PathGuard.
+- **TestRunner canonical (CRITICAL duplication)**: `tests/TestRunner.php` → shim (transparent BC، ۹۹۰ موجود سبز). `TestException` (نه RuntimeException). `discover()` + `runIsolated()`.
+- **Assertion throwing (HIGH)**: throwing variants raise `AssertionEngineException` + `AssertionFailure` VO.
+- **Cli exit code (HIGH)**: `run()` returns handler exit code. arg parser. `shell()` delegates to ProcessEngine.
+
+**۸ factory no-arg رفع شد** (optional-with-defaults برای BC). **~۲۲ VO جدید**.
+
+**dependsOn اصلاح**: IntegrationWebhook→`[http-client,hashing,secret,clock]`، Preload→`[config,file]`، Fixture→`[file]`، others `[]`.
+
+**تست:** ۹۹۰→۱۰۶۵/۱۰۶۵ سبز (+۷۵ + ۶ integration). gate ۱۱۷ okUnit/۰ نقص.
+
+**commit:** `26327db`. QG APPROVE (~۸.۷/۱۰) + Sec APPROVE (CRITICAL=۰).
+
+**۴ انحراف:** (۱) Mock isTestContext "allowed unless APP_ENV=production" — **MEDIUM residual** (اگر APP_ENV در prod unset، Mock boot؛ Sec توصیه: strict allow-list)؛ (۲) Mock behavioral double via __call (final-class refusal enforced)؛ (۳) Preload compile degrades وقتی OPcache absent (safe)؛ (۴) StackFactory webhook SecretEngine با per-boot random key.
+
+**residual follow-up (DOC-FOLLOWUP-021):** M-Sec-1 Mock fail-open guard؛ M-Arch-1 IntegrationWebhook ctor 6 params؛ M-Sec-2 ServerPort listen() no docroot validation؛ M-Sec-3 webhook allowlist opt-in؛ L-1 Cli fopen not closed؛ L-2 TestRunner runFileInProcess uses require؛ L-3 Fixture safeRollback empty catch.
+
+**وضعیت گروه:** [x] ۱۰ انجام شده — تأیید Coordinator (~۸.۷/۱۰ ≥ ۸، CRITICAL=۰، HIGH امنیتی=۰، دور ۱) · **گروه ۱۰ کامل (۸ موتور) — آخرین گروه. چارچوب ۱۰۰٪ مهاجرت‌شده.**

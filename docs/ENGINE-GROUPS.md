@@ -16,7 +16,7 @@
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ✅ ۷a · ✅ ۷b (مکالمهٔ ۷) — کامل |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ✅ (مکالمهٔ ۸، دور ۲) — کامل |
 | ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ✅ (مکالمهٔ ۹) — کامل |
-| ۱۰ | Testing & Server & Integration | Fixture, TestRunner, Assertion, Mock, Cli, Preload, ServerPort, IntegrationWebhook | ۸ | ⬜ |
+| ۱۰ | Testing & Server & Integration | Fixture, TestRunner, Assertion, Mock, Cli, Preload, ServerPort, IntegrationWebhook | ۸ | ✅ (مکالمهٔ ۱۰) — کامل (گروه نهایی) |
 
 **جمع:** ۱۱۲ + errorhandler + uuid = ۱۱۴ فایل موتور (۱۲۴ مانیفست؛ ~۱۰ مانیفست بدون فایل = هماهنگ‌کننده/سرویس — در DOCS-BACKLOG DOC-MANIFEST-002).
 
