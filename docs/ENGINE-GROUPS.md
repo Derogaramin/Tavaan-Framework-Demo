@@ -13,7 +13,7 @@
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ کامل (مکالمهٔ ۵) |
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ✅ ۶a · ✅ ۶b (مکالمهٔ ۶) — کامل |
-| ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ⬜ |
+| ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ✅ ۷a (مکالمهٔ ۷) · ⬜ ۷b |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
 | ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ⬜ |
 | ۱۰ | Testing & Server & Integration | Fixture, TestRunner, Assertion, Mock, Cli, Preload, ServerPort, IntegrationWebhook | ۸ | ⬜ |
@@ -142,4 +142,17 @@
 - [x] بازبینی QG (APPROVE) + Sec (APPROVE — هر ۴ HIGH با تست اثبات‌شده بسته شد)
 - [x] dependsOn اصلاح (۹: Auth←rate-limit، Rbac→[]، Honeypot→[]، Csrf←clock، FileSessionDriver←file+encryption، AuditTrail←hashing+clock+logger+audit، SecurityMonitor←cache+logger)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۱/۱۰، حداقل محور ۸.۸)
+- [x] مستندسازی و کامیت/پوش
+
+### گروه ۷a — HTTP Pipeline ✅ (۹ موتور)
+وضعیت: [x] انجام شده (مکالمهٔ ۷) — گروه ۷ نیمه‌کامل (۷b ⬜)
+موتورها: RequestEngine(38), ResponseEngine(39), RouterEngine(41), MiddlewareEngine(40), UrlGeneratorEngine(101), ValidatorEngine(117), ErrorBagEngine(118), FlashMessagesEngine(104), AssetEngine(44)
+امتیاز روبریک ۷a: امنیت ۹.۰/۱۰ | معماری ۸.۸/۱۰ | صحت ۹.۲/۱۰ | نگهداری ۹.۰/۱۰ | Production ۸.۰/۱۰ | **میانگین ۸.۸/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۲ CRITICAL: Response header injection + FlashMessages غیرعملکردی؛ ~۷ HIGH؛ meta-defect ۲ factory broken TypeError؛ ۶ phantom dependsOn؛ HTTP pipeline disconnected)
+- [x] پیاده‌سازی (commit da0723d — رفع ۲ CRITICAL + ۷ HIGH + ۳ factory + ۶ phantom dependsOn + HTTP pipeline typed + ~۱۰ VO/Contract + ۸ exception leaf + ValidationRules trait + حذف ۹ استثنای dead + ۶۷ آزمون)
+- [x] تست‌ها سبز (۷۱۶→۷۸۳/۷۸۳)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی QG (APPROVE) + Sec (APPROVE — هر ۲ CRITICAL با تست اثبات‌شده بسته شد)
+- [x] dependsOn اصلاح (Router→[]، Middleware→[]، Validator→[] phantom+reversed-phase، FlashMessages→[session] view حذف)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۸/۱۰، حداقل محور ۸.۰)
 - [x] مستندسازی و کامیت/پوش

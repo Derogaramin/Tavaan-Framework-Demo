@@ -349,3 +349,34 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual MEDIUM/LOW follow-up (DOC-FOLLOWUP-016):** (M-1) AuditTrail cross-process append — وقتی FileEngine injected + نمونهٔ تازه بعد از restart اپند می‌کند، seq=1 + prev=GENESIS روی فایلی با N رکورد نوشته می‌شود → verifyChain false-negative برای اپند مشروع (نه bypass tamper؛ seed chain از فایل در اولین append رفع می‌کند)؛ (M-2) RBAC cross-hierarchy deny-wins فقط local است (deny در parent بر allow در child غلبه نمی‌کند — قرارداد مستند local deny-wins است)؛ (M-3) FileSessionDriver `load()` روی مفقود FileNotFound می‌پراند امّا contract آرایهٔ خالی مستند می‌کند؛ (L-1) legacy BCRYPT-hash timing distinguisher (تا needsRehash مهاجرت)؛ (L-2) SecurityMonitor per-event threshold dead code؛ (L-3) Redactor substring gaps؛ (L-4) Session cookieHeader به‌صورت خودکار emit نمی‌شود (ادغام).
 
 **وضعیت گروه:** [x] ۶b انجام شده — تأیید Coordinator (۹.۱/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · **گروه ۶ کامل (هر ۱۴ موتور امنیتی — ۶a + ۶b).**
+
+### گروه ۷a — ۹ موتور HTTP Pipeline Presentation (مکالمهٔ ۷)
+
+**۹ موتور بازنویسی شد:** RequestEngine(38)، ResponseEngine(39)، RouterEngine(41)، MiddlewareEngine(40)، UrlGeneratorEngine(101)، ValidatorEngine(117)، ErrorBagEngine(118)، FlashMessagesEngine(104)، AssetEngine(44). گروه ۷ به ۷a (۹ HTTP) + ۷b (۸ rendering، نوبت بعد) تقسیم شد.
+
+**۲ CRITICAL رفع شد:**
+- **Response header injection**: `assertSafeHeader()` اکنون `\r`/`\n` را در نام و مقدار هدر در **همهٔ مسیرها** (constructor + withHeader + make + redirect + json + cookie + send) رد می‌کند → `Http\HeaderInjection`. به‌علاوه `assertStatus()` (۱۰۰..۵۹۹) + `JSON_THROW_ON_ERROR` (بدون fallback خاموش) + `assertSafeRedirect()` (open-redirect guard) + security headers (CSP/HSTS/XFO/NoSniff/NoStore).
+- **FlashMessages غیرعملکردی**: اکنون `SessionEngine` تزریق می‌شود؛ `flash()` به `_flash` در session می‌نویسد؛ `take()` پیام‌ها را برمی‌گرداند + `_flash` را پاک می‌کند (یک‌بارمصرف). **flash→redirect→take از طریق resumed Session زنده می‌ماند** (تست اثبات‌شده). `dependsOn: ['engine.session']` (view حذف — 7a→7b cross-dep برطرف شد).
+
+**۷ HIGH رفع شد:**
+- **Request**: injectable `fromGlobals(?server,?get,?post,?cookies,?files,?body,?config)` + `body/jsonBody/cookie/file/bearerToken/isMethod/isSecure/clientIp(trusted-proxy)/contentType/only/except` + `all()` merged. `RequestConfig`+`RequestInput` VOs.
+- **Router**: `preg_quote` literal segments + param regex `([^/]+)` ReDoS-safe + 405 vs 404 + `routes()/named()` accessors + verb shortcuts + `group()` + `dispatchRequest(Request)` + `Route` VO. `dependsOn: []`.
+- **UrlGenerator**: factory fix `create(RouterEngine)` (TypeError برطرف) + `registerRoute` حذف + `route()` intersect+rawurlencode + typed exceptions + `to()`/`absolute()`.
+- **Asset**: factory fix `create(FileEngine, AssetConfig)` (TypeError برطرف) + `assertSafeRelative` رد `..` + `md5_file` stream-hash + missing→`time()` + `AssetConfig` VO.
+- **Middleware**: typed `handleRequest(Request, middlewares, callable): Response` + `pipelineSafe()` + `MiddlewarePipe` VO + onion order. `dependsOn: []`.
+- **Validator**: هر قاعده در `ValidationRules` trait + قواعد جدید + `validateFiles` + `make()` fluent + `extend()` + regex auto-anchor. `dependsOn: []` (phantom+reversed-phase removed).
+- **ErrorBag**: `JsonSerializable` + `first/fieldCount/isEmpty/only` + `snapshot()` immutable.
+
+**meta-defect (۲ factory broken TypeError) رفع شد**: UrlGenerator + Asset + FlashMessages اکنون deps واقعی تزریق می‌کنند. ۶ factory no-arg درست نگه‌داشته شدند.
+
+**۶ phantom/reversed dependsOn اصلاح**: Router→`[]`، Middleware→`[]`، Validator→`[]`، FlashMessages→`['engine.session']` (view حذف). Request/Response/ErrorBag `[]` حفظ. UrlGenerator `[router]` + Asset `[file]` واقعی.
+
+**HTTP pipeline typed**: `Router::dispatchRequest(Request)` + `Middleware::handleRequest(Request, middlewares, callable): Response` — جریان Request→Middleware→Router→Response اکنون نوع‌دار و متصل (قبلاً جزایر جدا).
+
+**~۱۰ VO/Contract + trait + ۸ exception leaf + ۹ استثنای dead حذف**.
+
+**تست:** ۷۱۶→۷۸۳/۷۸۳ سبز (+۶۷ آزمون شامل CRLF injection، FlashMessages session-survival، injectable fromGlobals، Router preg_quote+404/405، Asset path-traversal، UrlGenerator parametric، Middleware onion، Validator rules+regex+files، ErrorBag jsonSerialize). gate ۱۱۷ okUnit/۰ نقص.
+
+**residual MEDIUM/LOW follow-up (DOC-FOLLOWUP-017، غیربلاک‌کننده، همگی defense-in-depth، NONE HTTP-triggered):** (M-1) SetCookie path/domain اعتبارسنجی CRLF نمی‌شوند (render() bypass؛ production `header()` mitigates)؛ (M-2) Router custom `{param:regex}` اعتبارسنجی نمی‌شود (dev-supplied)؛ (M-3) UrlGenerator `safeHost()` به `HTTP_HOST` اعتماد می‌کند بدون allowlist؛ (M-4) Validator `regex:` length-cap از catastrophic backtracking جلوگیری نمی‌کند (dev-only)؛ (L-1) Asset `version()` از `assertSafeRelative` عبور می‌کند (mitigated توسط PathGuard)؛ (L-2) UrlGenerator مستقیم `$_SERVER` می‌خواند (testability)؛ (L-3) fromGlobals ۷ پارامتر.
+
+**وضعیت گروه:** [x] ۷a انجام شده — تأیید Coordinator (۸.۸/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · [ ] ۷b پیگیری (View/ViewComposer/TemplateHelper/TemplateCompiler/FormBuilder/Theme/Localization/Translation — ۸ موتور rendering).
