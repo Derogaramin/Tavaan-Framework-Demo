@@ -80,7 +80,15 @@ final class ZarinpalDriver implements PaymentDriverContract
         $data = $this->decodeBody($resp['body'] ?? '{}');
         $status = (int) ($data['data']['code'] ?? -1);
         $refId = is_string($data['data']['ref_id'] ?? null) ? $data['data']['ref_id'] : null;
-        $returnedAmount = $data['data']['amount'] ?? $expectedAmountRials;
+        // M-Zarinpal-amount (دور ۲): defense-in-depth — حتی روی status===100، فیلد
+        // amount باید کلید حاضر باشد (نه fallback به expectedAmount). fail-closed.
+        if (!array_key_exists('amount', $data['data'] ?? []) || $data['data']['amount'] === null) {
+            PersianPaymentEngineException::raise(
+                'پاسخ Verify بدون مبلغ — zarinpal verify returned no amount (fail-closed)',
+                ['authority' => $authority, 'body' => (string) ($resp['body'] ?? '')],
+            );
+        }
+        $returnedAmount = (int) $data['data']['amount'];
         // 100 = موفقیت در زرین‌پال v4.
         if ($status !== 100) {
             PersianPaymentEngineException::raise(

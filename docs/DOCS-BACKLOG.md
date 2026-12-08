@@ -830,3 +830,25 @@
 - **manifests هم‌سنگ**: code `manifest()` + `engine.json` + `manifests/engine-N-*.json` هم‌زمان به‌روزرسانی شدند (dependsOn corrections). id/version/phase/group/number/layer برای هر ۸ موتور دست‌نخورده.
 - **انحرافات مستند**: (۱) IRIBAN تست `IR820540011880012345678901` در درخواست الگوریتمی نامعتبر بود (mod-97=90≠1)؛ الگوریتم حفظ‌شده، تست از `IR900540011880012345678901` (معتبر، check=90) استفاده می‌کند. (۲) موبایل سفت‌تر: الگوی متوالی `09012345678` رد می‌شود در حالی که `09123456789` معتبر می‌ماند (پیشوند اپراتور ۰ با ادامهٔ متوالی = آزمون، نه موبایل واقعی). (۳) PersianPayment تراکنش‌ها در حافظهٔ پردازش (keyed by orderId) ذخیره می‌شوند — S3 (amount binding) برآورده، بدون افزودن وابستگی cache به dependsOn (تغییر پیکربندی تولید Cache ماندگار است).
 - وضعیت: [x] رفع‌شده (گروه ۸)
+
+---
+
+## گروه ۸ — Persian-First دور ۲ (Security Auditor follow-up)
+
+### DOC-FOLLOWUP-016 — PersianPaymentEngine ذخیرهٔ تراکنش درون-فرآیندی (H1، production-readiness)
+- نوع: [ ] production-readiness note
+- یافتهٔ کد: `PersianPaymentEngine::$transactions` یک آرایهٔ درون-فرآیندی است (keyed by `orderId` ۱۲۸-بیت تصادفی = غیرقابل‌جعل، پس amount-binding امن است). اما این آرایه با ری‌استارت فرآیند از بین می‌رود و `verify()` برای تراکنش‌های آغازشدهٔ مشروع پس از ری‌استارت «تراکنش ذخیره‌شده یافت نشد» پرتاب می‌کند.
+- تصحیح مستند (H1): تولید MUST یک ذخیرهٔ پایدار (Cache/DB-backed) تزریق کند یا پشت `TransactionStoreInterface` انتزاع کند (توصیه). این محدودیت در docblock کلاس و متد `verify()` ثبت شده است. هیچ وابستگی موتوری به `engine.cache` به dependsOn افزوده نشد (تغییر پیکروندی، نه ساختاری) — تولید باید store را در ctor تزریق کند یا زیرکلاس بسازد.
+- وضعیت: [ ] در انتظار پیاده‌سازی production store
+
+### DOC-ENG-G8-R2 — اصلاحات سراسری گروه ۸ دور ۲
+- **C1 (CRITICAL) — SamanDriver amount-fallback forgery رفع شد**: خط `(int)($data['amount'] ?? $expectedAmountRials)` حذف شد؛ اکنون گیت وضعیت موفق (`status===OK/1`) پیش از اعتماد به مبلغ الزامی است و فیلد `amount` پاسخ Verify باید کلید حاضر و برابر `expectedAmountRials` باشد — fail-closed روی غیاب/مخدوشی. فایل `SamanDriver.php` متدهای `verify()`/`verifyWithGateway()`.
+- **C2 (CRITICAL) — SamanDriver HMAC signature bypass رفع شد**: مسیر `if ($provided==='' || $amount==='') return $state==='OK'` حذف شد؛ امضا AND Amount در تولید الزامی‌اند و HMAC-SHA1 با `hash_equals` مقایسه می‌شود — هیچ bypass روی فیلد خالی. فایل `SamanDriver.php` متد `verifyCallbackSignature()`.
+- **H2 — HMAC-SHA1 الگوریتم واقعی سامان**: `HashingEngine::hmacSha1(string,string):string` افزوده شد (RFC 2202 TC2 تأیید: `effcdf6a…`)؛ `SamanDriver` از `hmacSha1` استفاده می‌کند (نه SHA-256)؛ docblock تصحیح شد.
+- **M-Saman-URL**: `sep.shapal.ir` → `sep.shaparak.ir` (شاپرک) — میزبان صحیح سامان.
+- **M-PersianSms-phantom**: `PersianValidationEngine` اکنون در ctor تزریق می‌شود (نه `new PersianValidationEngine()` در هر `assertMobile`)؛ `dependsOn` شامل `engine.persian-validation`؛ factory/init/StackFactory/test هم‌سنگ.
+- **M-vestigial-Secret**: `SecretEngine` از هر ۳ موتور (Payment/Sms/Post) + factory + dependsOn + manifest حذف شد — درایورها از GatewayConfig/ProviderConfig/PostConfig (driverConfigs) تغذیه می‌کنند که رازها در سطح پشته از SecretEngine می‌گیرند. dependsOn جدید: Payment=`['engine.http-client','engine.clock','engine.hashing']`، Sms=`['engine.http-client','engine.rate-limit','engine.persian-validation']`، Post=`['engine.http-client']`.
+- **M-Zarinpal-amount**: defense-in-depth — فیلد `amount` حتی روی `status===100` باید حاضر باشد (نه fallback به `expectedAmount`)؛ fail-closed.
+- **M-Farapayamak-field**: فیلد اختصاصی `?string $password = null` به `ProviderConfig` افزوده شد؛ `FarapayamakDriver` از آن استفاده می‌کند (با بازگشت legacy به `sender`)؛ کاوه‌نگار بی‌تأثیر.
+- **M-PersianPost-stub**: fallback سخت‌کد `base_url='https://api.post.ir/v1'` حذف شد؛ در نبود driverConfig، `ConfigInvalid` پرتاب می‌شود (fail-closed).
+- وضعیت: [x] رفع‌شده (گروه ۸ دور ۲)

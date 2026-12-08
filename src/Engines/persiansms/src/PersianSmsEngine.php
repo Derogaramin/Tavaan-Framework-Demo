@@ -10,7 +10,6 @@ use Tavaan\Engines\HttpClient\HttpTransport;
 use Tavaan\Engines\PersianSms\Exceptions\PersianSmsEngineException;
 use Tavaan\Engines\PersianValidation\PersianValidationEngine;
 use Tavaan\Engines\RateLimit\RateLimitEngine;
-use Tavaan\Engines\Secret\SecretEngine;
 use Tavaan\Exception\Access\RateLimit;
 use Tavaan\Exception\InfrastructureException;
 
@@ -27,7 +26,11 @@ use Tavaan\Exception\InfrastructureException;
  *
  * HIGH: `verifyCode(to, template, params, driver)` الگوی OTP کاوه‌نگار (lookup.json).
  * `sendBulk(recipients, message, driver)` ارسال گروهی. `balance()` فراخوانی واقعی API.
- * هیچ apiKey پیش‌فرضی — همه از SecretEngine/ProviderConfig.
+ * هیچ apiKey پیش‌فرضی — همه از ProviderConfig (driverConfigs).
+ *
+ * M-PersianSms-phantom (دور ۲): PersianValidationEngine اکنون از طریق ctor تزریق
+ * می‌شود (نه نمونه‌سازی در هر فراخوانی assertMobile) — رفع anti-pattern مشابه
+ * PersianAddress (گروه ۸ دور ۱). dependsOn شامل engine.persian-validation.
  *
  * phase 850، layer 2، group persian-first، profile shared+full، survival non-vital، swappable true.
  */
@@ -43,10 +46,11 @@ final class PersianSmsEngine extends AbstractEngine
     public function __construct(
         private readonly HttpTransport $http,
         private readonly RateLimitEngine $rateLimit,
-        SecretEngine $secret,
+        private readonly PersianValidationEngine $validation,
         array $driverConfigs,
     ) {
-        unset($secret); // SecretEngine اعتبارِ رازها در caller؛ درایورها از ProviderConfig تغذیه می‌کنند.
+        // M-vestigial-Secret (دور ۲): SecretEngine حذف شد — درایورها از ProviderConfig
+        // (driverConfigs) تغذیه می‌کنند که رازها در سطح پشته از SecretEngine می‌گیرند.
         $this->buildDrivers($driverConfigs);
     }
 
@@ -137,7 +141,7 @@ final class PersianSmsEngine extends AbstractEngine
             group: 'persian-first',
             profile: ['shared', 'full'],
             survival: 'non-vital',
-            dependsOn: ['engine.http-client', 'engine.rate-limit', 'engine.secret'],
+            dependsOn: ['engine.http-client', 'engine.rate-limit', 'engine.persian-validation'],
             swappable: true,
             minImplementations: 1,
         );
@@ -147,8 +151,8 @@ final class PersianSmsEngine extends AbstractEngine
 
     private function assertMobile(string $to): void
     {
-        $validation = new PersianValidationEngine(new \Tavaan\Engines\Str\StringEngine());
-        if (!$validation->mobile($to)) {
+        // M-PersianSms-phantom (دور ۲): از validation تزریق‌شده استفاده می‌شود (نه new per-call).
+        if (!$this->validation->mobile($to)) {
             PersianSmsEngineException::raise(
                 'گیرنده نامعتبر — invalid mobile: ' . $to,
                 ['to' => $to],
@@ -179,7 +183,7 @@ final class PersianSmsEngine extends AbstractEngine
     }
 
     /**
-     * @param array<string, array{name:string, api_key:string, line_number:string, sender:string, base_url?:string}> $driverConfigs
+     * @param array<string, array{name:string, api_key:string, line_number:string, sender:string, base_url?:string, password?:string}> $driverConfigs
      */
     private function buildDrivers(array $driverConfigs): void
     {
@@ -193,6 +197,7 @@ final class PersianSmsEngine extends AbstractEngine
                 lineNumber: (string) $cfg['line_number'],
                 sender: (string) $cfg['sender'],
                 baseUrl: (string) ($cfg['base_url'] ?? 'https://api.kavenegar.com/v1'),
+                password: isset($cfg['password']) ? (string) $cfg['password'] : null,
             );
             $driver = match ($key) {
                 'kavenegar' => new KavenegarDriver($this->http, $config),

@@ -132,7 +132,6 @@ function tavaanTestStack(): array
             $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
             $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
             $engines['engine.hashing'] ?? new Tavaan\Engines\Hashing\HashingEngine(),
-            $engines['engine.secret'] ?? new Tavaan\Engines\Secret\SecretEngine(),
             [
                 'zarinpal' => ['name' => 'zarinpal', 'merchant_id' => 'test-merchant', 'secret' => 'test-secret', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
                 'saman' => ['name' => 'saman', 'merchant_id' => 'test-merchant', 'secret' => 'test-secret', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
@@ -143,17 +142,16 @@ function tavaanTestStack(): array
         $engines['engine.persian-sms'] = new Tavaan\Engines\PersianSms\PersianSmsEngine(
             $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
             $engines['engine.rate-limit'] ?? new Tavaan\Engines\RateLimit\RateLimitEngine($engines['engine.cache'] ?? new Tavaan\Engines\CacheEngine()),
-            $engines['engine.secret'] ?? new Tavaan\Engines\Secret\SecretEngine(),
+            $persianValidation ?? new Tavaan\Engines\PersianValidation\PersianValidationEngine(new Tavaan\Engines\Str\StringEngine()),
             [
                 'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000'],
-                'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => 'test-pass'],
+                'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000', 'password' => 'test-pass'],
             ],
         );
     }
     if (class_exists(Tavaan\Engines\PersianPost\PersianPostEngine::class)) {
         $engines['engine.persian-post'] = new Tavaan\Engines\PersianPost\PersianPostEngine(
             $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
-            $engines['engine.secret'] ?? new Tavaan\Engines\Secret\SecretEngine(),
             ['iran-post' => ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => '']],
         );
     }

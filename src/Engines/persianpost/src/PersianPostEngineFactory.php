@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Tavaan\Engines\PersianPost;
 
 use Tavaan\Engines\HttpClient\HttpTransport;
-use Tavaan\Engines\Secret\SecretEngine;
 
 /**
- * کارخانهٔ موتور پست فارسی — HttpClient+Secret+driverConfig تزریق.
+ * کارخانهٔ موتور پست فارسی — HttpClient+driverConfig تزریق.
+ *
+ * M-vestigial-Secret (دور ۲): SecretEngine حذف شد — درایور از PostConfig تغذیه می‌کند.
  */
 final class PersianPostEngineFactory
 {
@@ -17,11 +18,8 @@ final class PersianPostEngineFactory
      */
     public static function create(
         HttpTransport $http,
-        SecretEngine $secret,
         array $driverConfig,
     ): PersianPostEngine {
-        unset($secret); // SecretEngine اعتبارِ رازها در caller؛ درایورها از PostConfig تغذیه می‌کنند.
-
-        return new PersianPostEngine($http, new SecretEngine(), $driverConfig);
+        return new PersianPostEngine($http, $driverConfig);
     }
 }

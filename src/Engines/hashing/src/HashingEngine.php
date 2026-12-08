@@ -33,6 +33,18 @@ final class HashingEngine extends AbstractEngine
     }
 
     /**
+     * HMAC-SHA1 (هگز) — الگوریتم امضای callback برخی دروازه‌های ایرانی (مانند سامان).
+     *
+     * نکته: SHA-1 برای امضای وب‌هوک/آی‌دی‌تأیید استفاده می‌شود (نه برای رمز عبور یا
+     * مشتق‌سازی کلید). موتورهای پرداخت از این متد برای بازمحاسبهٔ امضای callback
+     * سامان استفاده می‌کنند. خروجی هگز ۴۰ کاراکتری است.
+     */
+    public function hmacSha1(string $data, string $key): string
+    {
+        return hash_hmac('sha1', $data, $key);
+    }
+
+    /**
      * مشتق‌سازی کلید HKDF-SHA256 — مالک یکتای KDF (RFC 5869).
      *
      * طول ۰ = طول کامل هش (۳۲ بایت برای sha256). info کانتکست را به کلید می‌بندد

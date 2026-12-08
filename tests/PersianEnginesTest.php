@@ -20,7 +20,6 @@ use Tavaan\Engines\PersianSms\SmsMessage;
 use Tavaan\Engines\PersianString\PersianStringEngine;
 use Tavaan\Engines\PersianValidation\PersianValidationEngine;
 use Tavaan\Engines\RateLimit\RateLimitEngine;
-use Tavaan\Engines\Secret\SecretEngine;
 use Tavaan\Engines\Str\StringEngine;
 use Tavaan\Engines\Validator\ValidatorEngine;
 use Tavaan\Exception\Access\RateLimit;
@@ -127,7 +126,7 @@ return static function (TestRunner $t): void {
                 return ['status' => 200, 'body' => json_encode(['data' => ['code' => 100, 'ref_id' => 'REF', 'amount' => $p['amount'] ?? 0]], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []];
             }
         };
-        $p = new PersianPaymentEngine($mockHttp, new ClockEngine(), new HashingEngine(), new SecretEngine(), [
+        $p = new PersianPaymentEngine($mockHttp, new ClockEngine(), new HashingEngine(), [
             'zarinpal' => ['name' => 'zarinpal', 'merchant_id' => 'm', 'secret' => 's', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
             'saman' => ['name' => 'saman', 'merchant_id' => 'm', 'secret' => 's', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
         ]);
@@ -162,8 +161,9 @@ return static function (TestRunner $t): void {
             public function postJson(string $u, array $d, array $h = []): array { return $this->ok(); }
             private function ok(): array { return ['status' => 200, 'body' => json_encode(['entries' => [['messageid' => 'msg-1']]], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []]; }
         };
-        $sms = new PersianSmsEngine($mockHttp, new RateLimitEngine(new CacheEngine()), new SecretEngine(), [
+        $sms = new PersianSmsEngine($mockHttp, new RateLimitEngine(new CacheEngine()), new PersianValidationEngine(new StringEngine()), [
             'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'k', 'line_number' => '3000', 'sender' => '3000'],
+            'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'k', 'line_number' => '3000', 'sender' => '3000', 'password' => 'pass'],
         ]);
         // UCS-2: ۷۵ نویسهٔ فارسی → ۲ بخش.
         $msg = new SmsMessage('09123456789', str_repeat('ا', 75));
@@ -191,7 +191,7 @@ return static function (TestRunner $t): void {
             public function postJson(string $u, array $d, array $h = []): array { return $this->tr(); }
             private function tr(): array { return ['status' => 200, 'body' => json_encode(['status' => 'در حال ارسال', 'delivered' => false], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []]; }
         };
-        $post = new PersianPostEngine($mockHttp, new SecretEngine(), [
+        $post = new PersianPostEngine($mockHttp, [
             'iran-post' => ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => ''],
         ]);
         $t->expectException(\Tavaan\Engines\PersianPost\Exceptions\PersianPostEngineException::class, static function () use ($post): void {

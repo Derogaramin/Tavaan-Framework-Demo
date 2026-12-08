@@ -8,8 +8,9 @@ use Tavaan\Engines\PersianSms\Exceptions\PersianSmsEngineException;
 use Tavaan\Engines\PersianSms\PersianSmsEngine;
 use Tavaan\Engines\PersianSms\PersianSmsEngineFactory;
 use Tavaan\Engines\PersianSms\SmsMessage;
+use Tavaan\Engines\PersianValidation\PersianValidationEngine;
 use Tavaan\Engines\RateLimit\RateLimitEngine;
-use Tavaan\Engines\Secret\SecretEngine;
+use Tavaan\Engines\Str\StringEngine;
 use Tavaan\Exception\Access\RateLimit;
 use Tavaan\Tests\TestRunner;
 
@@ -43,15 +44,17 @@ return static function (TestRunner $t): void {
     };
 
     $freshRateLimit = static fn () => new RateLimitEngine(new CacheEngine());
+    // M-PersianSms-phantom (دور ۲): PersianValidationEngine تزریق می‌شود (نه new per-call).
+    $validation = new PersianValidationEngine(new StringEngine());
 
-    $makeEngine = static function () use ($mockHttp, $freshRateLimit): PersianSmsEngine {
+    $makeEngine = static function () use ($mockHttp, $freshRateLimit, $validation): PersianSmsEngine {
         return new PersianSmsEngine(
             $mockHttp,
             $freshRateLimit(),
-            new SecretEngine(),
+            $validation,
             [
                 'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000'],
-                'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => 'test-pass'],
+                'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000', 'password' => 'test-pass'],
             ],
         );
     };
@@ -60,12 +63,12 @@ return static function (TestRunner $t): void {
         $e = $makeEngine();
         $m = $e->manifest();
         $t->assertSame('engine.persian-sms', $m->id);
-        $t->assertSame(['engine.http-client', 'engine.rate-limit', 'engine.secret'], $m->dependsOn);
+        $t->assertSame(['engine.http-client', 'engine.rate-limit', 'engine.persian-validation'], $m->dependsOn);
         $t->assertSame(2, $e->driverCount());
     });
 
-    $t->run('PersianSms rate limit — تلاش چهارم به گیرنده رد (S4 HIGH)', function () use ($t, $mockHttp, $freshRateLimit): void {
-        $e = new PersianSmsEngine($mockHttp, $freshRateLimit(), new SecretEngine(), [
+    $t->run('PersianSms rate limit — تلاش چهارم به گیرنده رد (S4 HIGH)', function () use ($t, $mockHttp, $freshRateLimit, $validation): void {
+        $e = new PersianSmsEngine($mockHttp, $freshRateLimit(), $validation, [
             'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000'],
         ]);
         $to = '09123456789';
@@ -104,13 +107,22 @@ return static function (TestRunner $t): void {
         });
     });
 
+    $t->run('PersianSms PersianValidationEngine تزریق‌شده (نه new per-call) + Farapayamak password field', function () use ($t): void {
+        $src = (string) file_get_contents(__DIR__ . '/../src/PersianSmsEngine.php');
+        $t->assertFalse(str_contains($src, 'new PersianValidationEngine('), 'هیچ new per-call PersianValidationEngine');
+        $cfgSrc = (string) file_get_contents(__DIR__ . '/../src/ProviderConfig.php');
+        $t->assertTrue(str_contains($cfgSrc, 'public ?string $password = null'), 'فیلد password اختصاصی موجود');
+        $drvSrc = (string) file_get_contents(__DIR__ . '/../src/FarapayamakDriver.php');
+        $t->assertTrue(str_contains($drvSrc, 'farapayamakPassword'), 'فراپیامک از فیلد password استفاده می‌کند');
+    });
+
     $t->run('PersianSms no hardcoded apiKey در موتور', function () use ($t): void {
         $src = (string) file_get_contents(__DIR__ . '/../src/PersianSmsEngine.php');
         $t->assertFalse(str_contains($src, "'API_KEY"), 'هیچ apiKey پیش‌فرضی');
     });
 
-    $t->run('PersianSms factory create(...) نمونهٔ کارا', function () use ($t, $mockHttp, $freshRateLimit): void {
-        $e = PersianSmsEngineFactory::create($mockHttp, $freshRateLimit(), new SecretEngine(), []);
+    $t->run('PersianSms factory create(...) نمونهٔ کارا', function () use ($t, $mockHttp, $freshRateLimit, $validation): void {
+        $e = PersianSmsEngineFactory::create($mockHttp, $freshRateLimit(), $validation, []);
         $t->assertTrue($e instanceof PersianSmsEngine);
     });
 };

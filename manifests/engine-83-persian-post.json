@@ -13,8 +13,7 @@
     ],
     "survival": "non-vital",
     "depends_on": [
-        "engine.http-client",
-        "engine.secret"
+        "engine.http-client"
     ],
     "swappable": true,
     "min_implementations": 1,

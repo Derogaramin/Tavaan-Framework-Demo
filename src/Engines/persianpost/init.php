@@ -30,6 +30,5 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
 
 return PersianPostEngineFactory::create(
     new \Tavaan\Engines\HttpClient\HttpClientEngine(),
-    new \Tavaan\Engines\Secret\SecretEngine(),
     [],
 );

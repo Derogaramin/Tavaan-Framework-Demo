@@ -9,6 +9,10 @@ use Tavaan\Engines\HttpClient\HttpTransport;
 /**
  * درایور فراپیامک — ارسال با /SMS/Rest/SendSMS، OTP با /SMS/Rest/SendOTP.
  * هیچ apiKey پیش‌فرضی — از ProviderConfig (SecretEngine).
+ *
+ * M-Farapayamak-field (دور ۲): password از فیلد اختصاصی `ProviderConfig.password`
+ * خوانده می‌شود (نه `sender`). در نبود `password` (legacy configs) به `sender`
+ * بازمی‌گردد تا backward compat حفظ شود.
  */
 final class FarapayamakDriver implements SmsDriverContract
 {
@@ -27,7 +31,7 @@ final class FarapayamakDriver implements SmsDriverContract
     {
         $resp = $this->http->postJson($this->config->baseUrl . '/SMS/Rest/SendSMS', [
             'username' => $this->config->apiKey,
-            'password' => $this->config->sender,
+            'password' => $this->farapayamakPassword(),
             'from' => $this->config->lineNumber,
             'to' => $message->to,
             'text' => $message->body,
@@ -50,7 +54,7 @@ final class FarapayamakDriver implements SmsDriverContract
     {
         $resp = $this->http->postJson($this->config->baseUrl . '/SMS/Rest/SendOTP', [
             'username' => $this->config->apiKey,
-            'password' => $this->config->sender,
+            'password' => $this->farapayamakPassword(),
             'to' => $to,
             'template' => $template->name,
             'params' => $template->params,
@@ -71,11 +75,17 @@ final class FarapayamakDriver implements SmsDriverContract
     {
         $resp = $this->http->postJson($this->config->baseUrl . '/SMS/Rest/GetCredit', [
             'username' => $this->config->apiKey,
-            'password' => $this->config->sender,
+            'password' => $this->farapayamakPassword(),
         ]);
         $data = json_decode((string) ($resp['body'] ?? '{}'), true);
         $credit = is_array($data) ? ($data['value'] ?? 0) : 0;
 
         return (int) $credit;
+    }
+
+    /** رمز عبور فراپیامک از فیلد اختصاصی (با بازگشت legacy به sender). */
+    private function farapayamakPassword(): string
+    {
+        return $this->config->password ?? $this->config->sender;
     }
 }

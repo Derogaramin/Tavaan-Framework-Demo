@@ -10,7 +10,6 @@ use Tavaan\Engines\Clock\ClockEngine;
 use Tavaan\Engines\Hashing\HashingEngine;
 use Tavaan\Engines\HttpClient\HttpTransport;
 use Tavaan\Engines\PersianPayment\Exceptions\PersianPaymentEngineException;
-use Tavaan\Engines\Secret\SecretEngine;
 use Tavaan\Exception\InfrastructureException;
 
 /**
@@ -24,7 +23,14 @@ use Tavaan\Exception\InfrastructureException;
  *    فراخوانی می‌کند؛ درایور (۱) دروازه را با HttpClient می‌زند، (۲) مبلغ بازگشتی را
  *    با expectedAmountRials مقایسه می‌کند، (۳) امضا را اعتبارسنجی می‌کند.
  *  - callback جعلی (Authority غایب / امضای ناهمخوان) → PersianPaymentEngineException.
- *  - هیچ merchantId/secret پیش‌فرضی — همه از SecretEngine/Config.
+ *  - هیچ merchantId/secret پیش‌فرضی — همه از GatewayConfig (driverConfigs).
+ *
+ * H1 (گروه ۸، دور ۲ — DOC-FOLLOWUP): `$transactions` یک ذخیرهٔ درون-فرآیندی است
+ * (آرایهٔ سمت-سرور با کلید orderId ۱۲۸-بیت تصادفی = غیرقابل‌جعل، پس amount-binding
+ * امن است). در تولید این آرایه با ری‌استارت فرآیند از بین می‌رود و `verify()` برای
+ * تراکنش‌های آغازشدهٔ مشروع پس از ری‌استارت «not found» پرتاب می‌کند. تولید MUST یک
+ * ذخیرهٔ پایدار (Cache/DB-backed) تزریق کند یا پشت `TransactionStoreInterface`
+ * انتزاع کند (توصیه). این محدودیت در DOCS-BACKLOG (DOC-FOLLOWUP) ثبت شده است.
  *
  * phase 840، layer 2، group persian-first، profile shared+full، survival vital، swappable true.
  */
@@ -33,7 +39,14 @@ final class PersianPaymentEngine extends AbstractEngine
     /** @var array<string, PaymentDriverContract> */
     private array $drivers = [];
 
-    /** @var array<string, PaymentRequest> ذخیرهٔ سمت-سرور تراکنش (keyed by orderId) */
+    /**
+     * ذخیرهٔ درون-فرآیندی تراکنش (keyed by orderId ۱۲۸-بیت تصادفی).
+     *
+     * H1 INVARIANT: غیرپایدار — با ری‌استارت فرآیند از بین می‌رود. تولید MUST یک
+     * ذخیرهٔ پایدار (Cache/DB-backed یا TransactionStoreInterface) جایگزین کند.
+     *
+     * @var array<string, PaymentRequest>
+     */
     private array $transactions = [];
 
     /** @var list<string> میزبان‌های مجاز callback */
@@ -43,11 +56,11 @@ final class PersianPaymentEngine extends AbstractEngine
         private readonly HttpTransport $http,
         private readonly ClockEngine $clock,
         private readonly HashingEngine $hash,
-        SecretEngine $secret,
         array $driverConfigs,
         array $callbackAllowlist = ['app.test', 'localhost', 'tavaan.local'],
     ) {
-        unset($secret); // SecretEngine اعتبارِ رازها در caller انجام می‌شود؛ درایورها از GatewayConfig تغذیه می‌کنند.
+        // M-vestigial-Secret (دور ۲): SecretEngine حذف شد — درایورها از GatewayConfig
+        // (driverConfigs) تغذیه می‌کنند که رازها در سطح پشته از SecretEngine می‌گیرند.
         $this->callbackAllowlist = array_values($callbackAllowlist);
         $this->buildDrivers($driverConfigs);
     }
@@ -143,7 +156,7 @@ final class PersianPaymentEngine extends AbstractEngine
             group: 'persian-first',
             profile: ['shared', 'full'],
             survival: 'vital',
-            dependsOn: ['engine.http-client', 'engine.clock', 'engine.hashing', 'engine.secret'],
+            dependsOn: ['engine.http-client', 'engine.clock', 'engine.hashing'],
             swappable: true,
             minImplementations: 1,
         );

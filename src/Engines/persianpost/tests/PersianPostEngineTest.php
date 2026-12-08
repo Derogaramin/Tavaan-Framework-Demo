@@ -6,7 +6,7 @@ use Tavaan\Engines\HttpClient\HttpTransport;
 use Tavaan\Engines\PersianPost\Exceptions\PersianPostEngineException;
 use Tavaan\Engines\PersianPost\PersianPostEngine;
 use Tavaan\Engines\PersianPost\PersianPostEngineFactory;
-use Tavaan\Engines\Secret\SecretEngine;
+use Tavaan\Exception\Configuration\ConfigInvalid;
 use Tavaan\Tests\TestRunner;
 
 return static function (TestRunner $t): void {
@@ -37,7 +37,7 @@ return static function (TestRunner $t): void {
         }
     };
 
-    $makeEngine = static fn () => new PersianPostEngine($mockHttp, new SecretEngine(), [
+    $makeEngine = static fn () => new PersianPostEngine($mockHttp, [
         'iran-post' => ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => ''],
     ]);
 
@@ -45,8 +45,17 @@ return static function (TestRunner $t): void {
         $e = $makeEngine();
         $m = $e->manifest();
         $t->assertSame('engine.persian-post', $m->id);
-        $t->assertSame(['engine.http-client', 'engine.secret'], $m->dependsOn);
+        $t->assertSame(['engine.http-client'], $m->dependsOn);
         $t->assertSame(1, $e->driverCount());
+    });
+
+    $t->run('PersianPost driverConfig غایب → ConfigInvalid (M-PersianPost-stub، fail-closed)', function () use ($t, $mockHttp): void {
+        $t->expectException(ConfigInvalid::class, static function () use ($mockHttp): void {
+            new PersianPostEngine($mockHttp, []);
+        });
+        $t->expectException(ConfigInvalid::class, static function () use ($mockHttp): void {
+            new PersianPostEngine($mockHttp, ['iran-post' => ['name' => 'iran-post']]);
+        });
     });
 
     $t->run('PersianPost کد رهگیری نامعتبر پرتاب می‌کند', function () use ($t, $makeEngine): void {
@@ -76,7 +85,9 @@ return static function (TestRunner $t): void {
     });
 
     $t->run('PersianPost factory create(...) نمونهٔ کارا', function () use ($t, $mockHttp): void {
-        $e = PersianPostEngineFactory::create($mockHttp, new SecretEngine(), []);
+        $e = PersianPostEngineFactory::create($mockHttp, [
+            'iran-post' => ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => ''],
+        ]);
         $t->assertTrue($e instanceof PersianPostEngine);
     });
 };

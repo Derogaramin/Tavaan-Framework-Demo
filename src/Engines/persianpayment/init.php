@@ -32,6 +32,5 @@ return PersianPaymentEngineFactory::create(
     new \Tavaan\Engines\HttpClient\HttpClientEngine(),
     new \Tavaan\Engines\Clock\ClockEngine(),
     new \Tavaan\Engines\Hashing\HashingEngine(),
-    new \Tavaan\Engines\Secret\SecretEngine(),
     [],
 );

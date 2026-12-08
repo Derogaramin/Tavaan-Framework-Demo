@@ -15,8 +15,7 @@
     "depends_on": [
         "engine.http-client",
         "engine.clock",
-        "engine.hashing",
-        "engine.secret"
+        "engine.hashing"
     ],
     "swappable": true,
     "min_implementations": 1,

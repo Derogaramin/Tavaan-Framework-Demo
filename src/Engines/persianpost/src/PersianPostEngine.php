@@ -7,7 +7,7 @@ namespace Tavaan\Engines\PersianPost;
 use Tavaan\Contracts\Manifest;
 use Tavaan\Engines\AbstractEngine;
 use Tavaan\Engines\HttpClient\HttpTransport;
-use Tavaan\Engines\Secret\SecretEngine;
+use Tavaan\Exception\Configuration\ConfigInvalid;
 use Tavaan\Exception\InfrastructureException;
 
 /**
@@ -16,7 +16,11 @@ use Tavaan\Exception\InfrastructureException;
  * HIGH (گروه ۸): رهگیری واقعی با HttpClient؛ کد رهگیری اعتبارسنجی می‌شود
  * (۱۳-۲۰ رقم/حرف‌عددی). `calculatePostage(weight, serviceType, origin, dest)`
  * برآورد پستی برمی‌گرداند (عادی/سریع/ویژه/پیشتاز/سپیده).
- * هیچ توکن پیش‌فرضی — از SecretEngine/PostConfig.
+ * هیچ توکن پیش‌فرضی — از PostConfig (driverConfig).
+ *
+ * M-PersianPost-stub (دور ۲): fallback سخت‌کد base_url/token حذف شد — در نبود
+ * driverConfig، ConfigInvalid پرتاب می‌کند (fail-closed، نه رفتار خاموش).
+ * M-vestigial-Secret (دور ۲): SecretEngine حذف شد — درایور از PostConfig تغذیه می‌کند.
  *
  * phase 860، layer 2، group persian-first، profile shared+full، survival non-vital، swappable true.
  */
@@ -27,10 +31,9 @@ final class PersianPostEngine extends AbstractEngine
 
     public function __construct(
         private readonly HttpTransport $http,
-        SecretEngine $secret,
         array $driverConfig,
     ) {
-        unset($secret); // SecretEngine اعتبارِ رازها در caller؛ درایورها از PostConfig تغذیه می‌کنند.
+        // M-vestigial-Secret (دور ۲): SecretEngine حذف شد — درایور از PostConfig تغذیه می‌کند.
         $this->buildDrivers($driverConfig);
     }
 
@@ -81,7 +84,7 @@ final class PersianPostEngine extends AbstractEngine
             group: 'persian-first',
             profile: ['shared', 'full'],
             survival: 'non-vital',
-            dependsOn: ['engine.http-client', 'engine.secret'],
+            dependsOn: ['engine.http-client'],
             swappable: true,
             minImplementations: 1,
         );
@@ -93,9 +96,12 @@ final class PersianPostEngine extends AbstractEngine
     private function buildDrivers(array $driverConfig): void
     {
         $cfg = $driverConfig['iran-post'] ?? null;
+        // M-PersianPost-stub (دور ۲): fallback سخت‌کد حذف شد — fail-closed.
         if (!is_array($cfg) || !isset($cfg['base_url'], $cfg['token'])) {
-            // بدون پیکربندی واقعی، درایور با baseUrl آزمون می‌سازد (آزمون HttpClient mock).
-            $cfg = ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => ''];
+            ConfigInvalid::raise(
+                'پیکربندی درایور پست غایب — iran-post driverConfig missing (base_url/token required)',
+                ['driverConfig' => $driverConfig],
+            );
         }
         $config = new PostConfig(
             name: (string) ($cfg['name'] ?? 'iran-post'),

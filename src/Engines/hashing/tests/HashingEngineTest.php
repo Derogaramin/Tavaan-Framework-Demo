@@ -37,6 +37,22 @@ return static function (TestRunner $t): void {
         );
     });
 
+    $t->run('Hashing hmacSha1 بردار RFC 2202 Test Case 2 — الگوریتم امضای سامان', function () use ($t): void {
+        $h = new HashingEngine();
+        // RFC 2202 TC2 (HMAC-SHA1): key="Jefe", data="what do ya want for nothing?"
+        // بردار رسمی: effcdf6ae5eb2fa2d27416d5f184df9c259a7c79
+        $mac = $h->hmacSha1('what do ya want for nothing?', 'Jefe');
+        $t->assertSame(
+            'effcdf6ae5eb2fa2d27416d5f184df9c259a7c79',
+            $mac,
+            'HMAC-SHA1 باید بردار RFC 2202 TC2 باشد',
+        );
+        // طول هگز همیشه ۴۰ (SHA-1 = ۲۰ بایت).
+        $t->assertSame(40, strlen($h->hmacSha1('tavaan-saman-callback', 'secret')));
+        // تمایز الگوریتم: HMAC-SHA1 ≠ HMAC-SHA256 برای همان ورودی.
+        $t->assertFalse($h->hmacSha1('data', 'key') === $h->hmac('data', 'key'));
+    });
+
     $t->run('Hashing safeCompare زمان-ثابت: برابری/نابرابری/طول‌نامساوی', function () use ($t): void {
         $h = new HashingEngine();
         $a = $h->hmac('data', 'key');

@@ -15,7 +15,7 @@
     "depends_on": [
         "engine.http-client",
         "engine.rate-limit",
-        "engine.secret"
+        "engine.persian-validation"
     ],
     "swappable": true,
     "min_implementations": 1,
