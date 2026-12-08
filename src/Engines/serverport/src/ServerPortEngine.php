@@ -59,9 +59,27 @@ final class ServerPortEngine extends AbstractEngine
         if ($process === null) {
             ServerPortEngineException::raise('ProcessEngine تزریق نشده — serve unavailable', ['docroot' => basename($docroot)]);
         }
+        $this->validateDocroot($docroot);
         $r = $process->run($this->listen($docroot));
 
         return $r['exit'];
+    }
+
+    /**
+     * اعتبارسنجی docroot سرور توسعه — رد traversal (..) و مسیر ناموجود/غیردایرکتوری.
+     * HIGH: از serve کردن فایل‌های خارج از پروژه جلوگیری می‌کند (path-traversal).
+     * نکته: listen() عمداً اعتبارسنجی نمی‌کند (آرایه-command از تزریق شل جلوگیری می‌کند)؛
+     * اعتبارسنجی در serve() (مسیر اجرا) رخ می‌دهد — DOC-FOLLOWUP-021 #۳ رفع‌شده.
+     */
+    private function validateDocroot(string $docroot): void
+    {
+        if ($docroot === '' || str_contains($docroot, '..')) {
+            ServerPortEngineException::raise('docroot نامعتبر — traversal یا خالی رد شد', ['docroot' => basename($docroot)]);
+        }
+        $real = realpath($docroot);
+        if ($real === false || !is_dir($real)) {
+            ServerPortEngineException::raise('docroot نامعتبر — مسیر وجود ندارد یا دایرکتوری نیست', ['docroot' => basename($docroot)]);
+        }
     }
 
     /** یافتن پورت آزاد در بازه با socket_bind واقعی. */

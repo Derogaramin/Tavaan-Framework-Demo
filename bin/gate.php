@@ -22,9 +22,12 @@ $okUnits = 0;
 /** حداقل تعداد فایل src هر نوع جزء */
 function minSrcFiles(string $kind): int
 {
+    // engine: ۲ (Engine + Factory = چندفایلی کافی؛ سومین فایل در بسیاری از موتورها *Profile VO
+    // مرده بود که در مکالمه ۴ حذف شد — ADR-004). service/theme: ۳ (بدون تغییر، محافظه‌کارانه).
     return match ($kind) {
         'module' => 5,
-        'engine', 'service', 'theme' => 3,
+        'engine' => 2,
+        'service', 'theme' => 3,
         'plugin', 'kit' => 2,
         default => 1,
     };

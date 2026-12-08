@@ -643,3 +643,68 @@ manifest consistency + حذف کد مرده + بررسی پوشش تست + ار�
 - مستندسازی نهایی DOC-ENG-*.
 
 **وضعیت مکالمه:** [x] ۳ انجام شده — **۸۴ فایل مرده حذف** + manifest ۰ نقص + پوشش تست distributed + DOC-FOLLOWUP-021 ارزیابی (۳ intentional، ۴ defer). منتظر «مکالمه بعدی را شروع کن».
+
+---
+
+## مکالمه ۴ (دور ۴-مکالمه‌ای) — closure نهایی: تصمیم معماری gate + تکمیل پاکسازی کد مرده + رفع امنیتی
+
+**تاریخ:** ۱۴۰۴/۰۹/۲۴ (۲۰۲۶-۱۲-۱۰) · **وضعیت:** ✅ انجام — مکالمه ۴ از ۴ (نهایی) · **دور ۴-مکالمه‌ای کامل شد**
+
+### محدوده
+تصمیم معماری DOC-FOLLOWUP-022 (gate min ۳→۲) + Phase 3 (۵۳ dead Profile) + رفع امنیتی #۳ ServerPort docroot + ارزیابی #۴ webhook allowlist + closure نهایی.
+
+### ۱. تصمیم معماری ADR-004 — gate minSrcFiles('engine') ۳→۲
+- **زمینه:** ۵۳ موتور دقیقاً ۳ src file (Engine+Factory+dead-Profile) داشتند. Profile مرده بود ولی حداقل gate (۳) را ارضا می‌کرد → قفل‌شده.
+- **تصمیم:** `minSrcFiles('engine')` از ۳ به ۲ (`bin/gate.php:27`). service/theme روی ۳ (محافظه‌کارانه، بدون تغییر).
+- **rationale:** هدف gate اعمال ساختار چندفایلی است (ساختار جدید.md بخش ۱۶)؛ Engine+Factory=۲ همچنان چندفایلی است (در مقابل تک‌فایلی). سومین فایل در ۵۳ موتور `*Profile` VO مرده بود که هرگز wire نشده بود. کاهش به ۲ اجازهٔ پاکسازی کامل داربستهٔ مرده را می‌دهد.
+- **جایگزین‌های رد‌شده:** (الف) نگه‌داشتن gate min ۳ + پذیرش ۵۳ dead Profile به‌عنوان scaffolding — کد مرده باقی می‌ماند. (ب) جایگزینی Profile با کد معنادار — YAGNI، موتورها بدون Profile کار می‌کنند.
+- **تأیید:** همگی موتورها (۱۷ okUnit) با min=2 سبز.
+
+### ۲. Phase ۳ — حذف ۵۳ dead Profile باقی‌مانده
+- ۵۳ موتور skip‌شدهٔ مکالمه ۳ (threshold ≥ ۲ با gate min جدید) → پاکسازی شد.
+- **مجموع کد مرده حذف‌شده در مکالمه ۳+۴: ۱۳۷ فایل** (۲۹ exception + ۵۵ Profile/other + ۵۳ Profile = ۱۳۷).
+- **تأیید:** ۱۰۶۵/۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک.
+
+### ۳. رفع امنیتی #۳ — ServerPort serve() docroot validation
+- **زمینه:** `listen()` آرایه-command برمی‌گرداند (تزریق شل ناممکن — تست‌شده)، ولی هیچ اعتبارسنجی docroot نبود → path-traversal (`../../../etc`) ممکن بود.
+- **رفع:** `validateDocroot()` private method در `serve()` (مسیر اجرا): رد `..` + realpath/is_dir check. `listen()` عمداً اعتبارسنجی نمی‌کند (آرایه-command از تزریق شل جلوگیری می‌کند — تست خط ۴۱ حفظ شد).
+- **no-regression:** `serve()` هیچ caller در tests/code ندارد (تأیید grep). تأیید: ۱۰۶۵ سبز.
+- **DOC-FOLLOWUP-021 #۳:** ✅ رفع‌شده.
+
+### ۴. ارزیابی #۴ — webhook allowlist (intentional/adequate)
+- `WebhookUrl::validate`: **https-only enforced** (خط ۳۸-۴۰، مگر `webhook.allow_http=true`). allowlist وقتی غیرخالی اعمال می‌شود (hardening اختیاری).
+- empty-allowlist = allow-all-https: **رفتار پیش‌فرض درست** برای موتور webhook (app URLها را پیکربندی می‌کند). fail-closed-when-empty استفادهٔ پیش‌فرض را خراب می‌کرد.
+- **تصمیم:** no fix — intentional + adequate.
+- **نوت SSRF آینده (DOC-FOLLOWUP-023):** هیچ مسدودسازی private-IP/localhost نیست (webhook به `https://169.254.169.254/` ممکن است). hardening آینده: resolve host + reject private/loopback/link-local ranges.
+
+### ۵. DOC-ENG-* + DOC-REF-001
+- **DOC-ENG-*:** ۰ فایل موجود (misreference در گزارش مکالمه ۳). مستندات موتور در ENGINE-GROUPS.md + per-engine docs/README.md.
+- **DOC-REF-001 (public/app.php):** از مکالمه ۱ حل‌شده — `public/index.php` نقطهٔ ورود است (front controller + router)، `public/app.php` stale/alias، موجود نیست. تأیید مجدد.
+
+### Baseline نهایی (پایان دور ۴-مکالمه‌ای)
+- test: **۱۰۶۵/۱۰۶۵ سبز**، ۰ قرمز، ۳۵۲۹ سنجش.
+- gate: **۱۷ okUnit / ۰ نقص** (min engine=۲).
+- lint: **پاک**.
+
+### خلاصه دور ۴-مکالمه‌ای (closure)
+| مکالمه | commit | محدوده | خروجی |
+|---|---|---|---|
+| ۱ | 35d60f3 | حسابرسی پایه + A/B/D/E + رفع server.php regression | ۱۰۶۵ سبز، ۰ نقص واقعی |
+| ۲ | 887e182 | راستی‌کنی عمیق D/E/۴ نقص مهاجرت | ۰ نقص ساختاری واقعی |
+| ۳ | 1dc6efd | manifest + ۸۴ کد مرده + پوشش تست + DOC-FOLLOWUP-021 | ۸۴ فایل حذف، ۰ نقص |
+| ۴ | (این commit) | gate ADR-004 + ۵۳ Profile + #۳ ServerPort + closure | ۱۳۷ فایل مرده کل، ۰ نقص |
+
+**مجموع دستاوردهای دور ۴-مکالمه‌ای:**
+- **۱۳۷ فایل کد مرده حذف** (۲۹ exception + ۱۰۸ Profile/other).
+- **۱ تصمیم معماری** (ADR-004: gate min ۳→۲).
+- **۱ رفع امنیتی** (ServerPort docroot validation).
+- **۱ regression رفع‌شده** (server.php listen() array — مکالمه ۱).
+- **۰ نقص ساختاری واقعی** در کل دور.
+- baseline پایدار: ۱۰۶۵/۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک.
+
+**موارد باقی‌مانده (post-closure، اولویت پایین):**
+- DOC-FOLLOWUP-023: webhook SSRF private-IP blocking (hardening آینده).
+- DOC-FOLLOWUP-021 #۲ (IntegrationWebhook ctor 6 params refactor — design، low priority).
+- DOC-FOLLOWUP-021 #۵ (Cli fopen close — minor).
+
+**وضعیت مکالمه:** [x] ۴ انجام شده — **دور ۴-مکالمه‌ای کامل شد**. closure نهایی ثبت. معیار پذیرش برآورده: تست‌ها سبز، gate بدون نقص، کد مرده پاکسازی‌شده، رفع‌های امنیتی اعمال‌شده.

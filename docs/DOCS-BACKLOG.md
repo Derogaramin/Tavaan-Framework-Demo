@@ -1069,3 +1069,60 @@
 - نوع: [x] راستی‌کنی
 - یافته: ۲۴۸ فایل تست (۲۲۳ engine + ۲۵ مرکزی). ۱۰۶۵ تست = `$t->run()` calls. engine tests ~۲ smoke هر کدام (by design) + ۲۷۱ behavioral در `tests/` مرکزی. قرارداد: closure-based نه `function test*`.
 - وضعیت: [x] تأیید — پوشش reasonable، هیچ gap نیازمند action فوری.
+
+---
+
+## مکالمه ۴ (دور ۴-مکالمه‌ای) — closure نهایی
+
+### DOC-STATE-010 — تصمیم معماری ADR-004: gate minSrcFiles('engine') ۳→۲
+- نوع: [x] تصمیم معماری + اجرا
+- زمینه: ۵۳ موتور با dead Profile قفل‌شده توسط gate min ۳ (DOC-FOLLOWUP-022).
+- تصمیم: `minSrcFiles('engine')` از ۳ به ۲ در `bin/gate.php:27`. service/theme روی ۳.
+- rationale: Engine+Factory=۲ چندفایلی کافی (هدف gate بخش ۱۶ ساختار جدید.md). سومین فایل `*Profile` VO مرده بود.
+- جایگزین‌های رد‌شده: (الف) نگه‌داشتن min ۳ + پذیرش scaffolding — کد مرده. (ب) جایگزینی Profile با کد معنادار — YAGNI.
+- وضعیت: [x] اجرا + تأیید (۱۷ okUnit سبز).
+
+### DOC-STATE-011 — Phase 3: حذف ۵۳ dead Profile (تکمیل پاکسازی)
+- نوع: [x] رفع
+- یافته: ۵۳ موتور skip‌شدهٔ مکالمه ۳ (threshold ≥ ۲ با gate min جدید) → پاکسازی شد.
+- مجموع کد مرده حذف‌شده در مکالمه ۳+۴: **۱۳۷ فایل** (۲۹ exception + ۵۵ Profile/other + ۵۳ Profile).
+- وضعیت: [x] رفع‌شده (۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک).
+
+### DOC-FOLLOWUP-022 (حل‌شده) — ۵۳ موتور dead Profile
+- نوع: [x] حل‌شده توسط ADR-004
+- وضعیت: [x] حل‌شده — gate min ۳→۲ + حذف ۵۳ Profile.
+
+### DOC-STATE-012 — رفع امنیتی #۳: ServerPort serve() docroot validation
+- نوع: [x] رفع امنیتی
+- یافته: `listen()` آرایه-command (تزریق شل ناممکن) ولی هیچ اعتبارسنجی docroot → path-traversal ممکن.
+- تصحیح: `validateDocroot()` در `serve()` — رد `..` + realpath/is_dir. `listen()` حفظ شد (آرایه-command، تست خط ۴۱ حفظ).
+- no-regression: `serve()` هیچ caller در tests/code. تأیید: ۱۰۶۵ سبز.
+- وضعیت: [x] رفع‌شده (DOC-FOLLOWUP-021 #۳).
+
+### DOC-STATE-013 — ارزیابی #۴: webhook allowlist (intentional)
+- نوع: [x] ارزیابی
+- یافته: `WebhookUrl::validate` https-only enforced (خط ۳۸-۴۰). allowlist وقتی غیرخالی اعمال می‌شود (hardening اختیاری). empty-allowlist = allow-all-https = پیش‌فرض درست برای موتور webhook.
+- تصمیم: no fix — intentional + adequate. fail-closed-when-empty استفادهٔ پیش‌فرض را خراب می‌کرد.
+- وضعیت: [x] تأیید — no fix.
+
+### DOC-FOLLOWUP-023 — webhook SSRF private-IP blocking (hardening آینده)
+- نوع: [ ] hardening معوق (post-closure)
+- یافته: هیچ مسدودسازی private-IP/localhost/link-local در `WebhookUrl::validate` نیست. webhook به `https://169.254.169.254/` (cloud metadata) یا `https://localhost/` ممکن است.
+- توصیه: resolve host + reject private/loopback/link-local ranges (RFC 1918، 169.254/16، 127/8، ::1).
+- وضعیت: [ ] معوق (hardening آینده، اولویت پایین — allowlist وقتی پیکربندی شود mitigates).
+
+### DOC-REF-001 (تأیید مجدد) — public/app.php
+- نوع: [x] حل‌شده (از مکالمه ۱)
+- تأیید: `public/app.php` موجود نیست. `public/index.php` نقطهٔ ورود (front controller + router). ارجاع `public/app.php` stale/alias.
+- وضعیت: [x] حل‌شده — کد منبع حقیقت.
+
+### DOC-STATE-014 — DOC-ENG-* (misreference)
+- نوع: [x] یادداشت
+- یافته: ۰ فایل DOC-ENG-* موجود. مستندات موتور در ENGINE-GROUPS.md + per-engine docs/README.md. ارجاع «مستندسازی نهایی DOC-ENG-*» در گزارش مکالمه ۳ misreference بود.
+- وضعیت: [x] ثبت — no action.
+
+### Closure دور ۴-مکالمه‌ای
+- **۴ مکالمه کامل شد:** 35d60f3 → 887e182 → 1dc6efd → (این commit).
+- **۱۳۷ فایل کد مرده حذف.** **۱ ADR (gate min ۳→۲).** **۱ رفع امنیتی (ServerPort docroot).** **۱ regression رفع‌شده (server.php).** **۰ نقص ساختاری واقعی.**
+- **baseline پایدار:** ۱۰۶۵/۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک.
+- **موارد post-closure (اولویت پایین):** DOC-FOLLOWUP-023 (SSRF)، DOC-FOLLOWUP-021 #۲/#۵.
