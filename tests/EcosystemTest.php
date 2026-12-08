@@ -97,7 +97,8 @@ return static function (TestRunner $t): void {
         $loc->setLocale('fa');
         $t->assertSame('fa', $loc->locale());
         $t->assertSame('rtl', $loc->direction());
-        $tr = new TranslationEngine();
+        // گروه ۷b: Translation اکنون FileEngine تزریق می‌کند (loadFromFile + XSS escape).
+        $tr = new TranslationEngine(new \Tavaan\Engines\File\FileEngine());
         $tr->load('fa', ['welcome' => 'خوش آمدید']);
         $tr->load('en', ['welcome' => 'Welcome']);
         $t->assertTrue($tr->has('welcome', 'fa'));

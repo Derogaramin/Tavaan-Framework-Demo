@@ -1,7 +1,7 @@
 {
     "id": "engine.view-composer",
     "name": "View Composer",
-    "persian_name": "آهنگر ویو",
+    "persian_name": "آهنگساز نما",
     "contract": "EngineContract",
     "number": 102,
     "layer": 2,
@@ -12,9 +12,7 @@
         "full"
     ],
     "survival": "vital",
-    "depends_on": [
-        "engine.view"
-    ],
+    "depends_on": [],
     "swappable": false,
     "min_implementations": 1,
     "version": "0.1.0"

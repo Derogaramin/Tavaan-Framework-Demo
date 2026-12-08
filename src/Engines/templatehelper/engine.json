@@ -18,7 +18,10 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.view"
+        "engine.csrf",
+        "engine.url-generator",
+        "engine.asset",
+        "engine.translation"
     ],
     "swappable": false,
     "min_implementations": 1,

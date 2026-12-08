@@ -1,7 +1,7 @@
 {
     "id": "engine.template-helper",
     "name": "Template Helper",
-    "persian_name": "کمکی قالب",
+    "persian_name": "دستیار قالب",
     "contract": "EngineContract",
     "number": 100,
     "layer": 2,
@@ -13,7 +13,10 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.view"
+        "engine.csrf",
+        "engine.url-generator",
+        "engine.asset",
+        "engine.translation"
     ],
     "swappable": false,
     "min_implementations": 1,

@@ -293,22 +293,39 @@ function tavaanTestStack(): array
         $engines['engine.validator'] = new Tavaan\Engines\Validator\ValidatorEngine();
         $engines['engine.router'] = new Tavaan\Engines\Router\RouterEngine();
         $engines['engine.url-generator'] = new Tavaan\Engines\UrlGenerator\UrlGeneratorEngine($engines['engine.router']);
-        $engines['engine.template-compiler'] = new Tavaan\Engines\TemplateCompiler\TemplateCompilerEngine();
-        $engines['engine.view'] = new Tavaan\Engines\View\ViewEngine($engines['engine.template-compiler']);
-        $engines['engine.theme'] = new Tavaan\Engines\Theme\ThemeEngine();
+        // گروه ۷b: TemplateCompiler از FileEngine واقعی تزریق می‌کند (load با PathGuard).
+        $stackFile = $engines['engine.file'] ?? new Tavaan\Engines\File\FileEngine();
+        $engines['engine.template-compiler'] = new Tavaan\Engines\TemplateCompiler\TemplateCompilerEngine($stackFile);
+        $engines['engine.view'] = new Tavaan\Engines\View\ViewEngine($engines['engine.template-compiler'], $stackFile);
+        $engines['engine.theme'] = new Tavaan\Engines\Theme\ThemeEngine($stackFile, $engines['engine.view']);
         // گروه ۷a: Asset از FileEngine واقعی تزریق می‌کند (نه nullable).
-        $engines['engine.asset'] = new Tavaan\Engines\Asset\AssetEngine($engines['engine.file'] ?? new Tavaan\Engines\File\FileEngine());
+        $engines['engine.asset'] = new Tavaan\Engines\Asset\AssetEngine($stackFile);
         $engines['engine.view-composer'] = new Tavaan\Engines\ViewComposer\ViewComposerEngine();
-        $engines['engine.form-builder'] = new Tavaan\Engines\FormBuilder\FormBuilderEngine();
+        // گروه ۷b: FormBuilder از CsrfEngine واقعی تزریق می‌کند (auto-CSRF + نام _csrf_token).
+        $stackCsrf = $engines['engine.csrf'] ?? new Tavaan\Engines\Csrf\CsrfEngine(
+            $engines['engine.session'] ?? new Tavaan\Engines\Session\SessionEngine(
+                new Tavaan\Engines\CacheEngine(),
+                new Tavaan\Engines\Session\SessionConfig(),
+            ),
+            $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
+        );
+        $engines['engine.form-builder'] = new Tavaan\Engines\FormBuilder\FormBuilderEngine($stackCsrf);
         // گروه ۷a: FlashMessages اکنون session-backed است (Session واقعی تزریق می‌شود).
         $flashSession = $engines['engine.session'] ?? new Tavaan\Engines\Session\SessionEngine(
             new Tavaan\Engines\CacheEngine(),
             new Tavaan\Engines\Session\SessionConfig(),
         );
         $engines['engine.flash-messages'] = new Tavaan\Engines\FlashMessages\FlashMessagesEngine($flashSession);
-        $engines['engine.template-helper'] = new Tavaan\Engines\TemplateHelper\TemplateHelperEngine();
+        // گروه ۷b: Translation از FileEngine تزریق می‌کند (loadFromFile + XSS escape).
+        $engines['engine.translation'] = new Tavaan\Engines\Translation\TranslationEngine($stackFile);
+        // گروه ۷b: TemplateHelper از Csrf (الزامی) + Url/Asset/Translation (helper facade) تزریق می‌کند.
+        $engines['engine.template-helper'] = new Tavaan\Engines\TemplateHelper\TemplateHelperEngine(
+            $stackCsrf,
+            $engines['engine.url-generator'],
+            $engines['engine.asset'],
+            $engines['engine.translation'],
+        );
         $engines['engine.localization'] = new Tavaan\Engines\Localization\LocalizationEngine();
-        $engines['engine.translation'] = new Tavaan\Engines\Translation\TranslationEngine();
         $engines['engine.middleware'] = new Tavaan\Engines\Middleware\MiddlewareEngine();
     }
 

@@ -708,3 +708,62 @@
 - تصحیح: `JsonSerializable::jsonSerialize` → all() (Response::json($bag))؛ `first(field)`/`fieldCount`/`isEmpty`/`only(fields)`؛ `snapshot():ErrorBagSnapshot` تصویر تغییرناپذیر (forField/first/isEmpty) برای دست‌گذاری امن؛ تغییرپذیر برای انباشت (مستند) + `clear`. VO `ErrorBagSnapshot` (errors,count). `dependsOn`: `[]` (هم‌سنگ). Factory no-arg. استثنای dead حذف.
 - وضعیت: [x] رفع‌شده (گروه ۷a)
 
+---
+
+## گروه ۷b — Rendering (۸ موتور نمایش: View/Theme/Localization/Translation/TemplateCompiler/TemplateHelper/ViewComposer/FormBuilder)
+
+### DOC-FOLLOWUP-7B — گروه ۷b: ۸ موتور رندر + ۱ CRITICAL (Translation XSS) + ۱ factory broken (View) + CSRF field-name + dead test + ۷ phantom dependsOn
+- نوع: [x] بازنویسی کامل
+- یافتهٔ کد: ۱ CRITICAL — Translation interpolation مقدار پارامتر را با `str_replace(':'.$search, (string)$value)` خام جایگزین می‌کرد (XSS هنگام echo مستقیم). ۱ factory broken امروز (View صفرآرگومان با ctor `(TemplateCompilerEngine)` → TypeError، پنهان‌شده با تست stub). CSRF field-name integration bug: `TemplateHelper::csrfField()` نام `_csrf` می‌فرستاد ولی `CsrfEngine::FIELD_NAME = '_csrf_token'` → فرم‌ها CSRF validation رد می‌کردند (PresentationTest با نام غلط workaround می‌زد). ۷ phantom dependsOn (ViewComposer `[view]`، TemplateHelper `[view]`، Theme `[view]`، FormBuilder `[view,validator]`، ViewComposer/TemplateHelper/Theme/FormBuilder). TemplateCompiler پردازش دوپاسهٔ triple/double-brace. dead test assertion (PresentationTest:128 هر دو شاخه ternary `'توان'` بود → همیشه درست).
+- تصحیح: ۸ استثنای dead per-engine حذف شد. ۶ factory fixed: View `create(TemplateCompiler, ?File)`، Translation `create(File)`، FormBuilder `create(Csrf)`، TemplateHelper `create(Csrf, ?Url, ?Asset, ?Translation)`، TemplateCompiler `create(File)`، Theme `create(File, ?View)`. ۲ factory no-arg باقی (ViewComposer، Localization — effectively no-arg با defaults). ۷ phantom dependsOn حذف/اصلاح: ViewComposer `[]` (was `[view]`)، TemplateHelper `[csrf,url-generator,asset,translation]` (was `[view]`)، Theme `[file,view]` (was `[view]` — file/view real)، FormBuilder `[csrf]` (was `[view,validator]`)، TemplateCompiler `[file]` (was `[file]` phantom → real)، Translation `[file]` (was `[file]` phantom → real)، View `[template-compiler]` (هم‌سنگ real). code↔disk dependsOn هم‌سنگ برای هر ۸. manifest id/version/phase/group/number حفظ (42/43/95/96/99/100/102/103). CSRF field-name `_csrf` → `_csrf_token` در TemplateHelper (واگذاری به Csrf::field) + FormBuilder (auto-CSRF در open). dead test assertion PresentationTest:128 رفع شد. ~۳ VO جدید: ViewSnapshot، CompiledTemplate، LocaleConfig. Persian-first: transChoice جمع‌بندی (count==1→مفرد)، negotiate Accept-Language. ۸ تست stub با تست‌های رفتاری/امنیتی جایگزین (۸۶۰/۸۶۰ سبز).
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-096 — TranslationEngine (src/Engines/translation/) — بازنویسی کامل + CRITICAL (XSS interpolation) + HIGH (File + pluralization)
+- نوع: [x] بازنویسی کامل + رفع CRITICAL (XSS) + HIGH (File DI + transChoice)
+- یافتهٔ کد: `trans` مقدار پارامتر را با `str_replace(':'.$search, (string)$value)` خام جایگزین می‌کرد → CRITICAL XSS هنگام echo مستقیم. FileEngine تزریق نمی‌شد (dependsOn `[file]` phantom). بدون جمع‌بندی. lookup با dotGet روی کلید تخت با نقطه شکست می‌کرد.
+- تصحیح: ctor `(FileEngine)`؛ `interpolate` خصوصی مقدار را با `htmlspecialchars(ENT_QUOTES,'UTF-8')` escape می‌کند (defense-in-depth)؛ پرچم `$raw=true` (آرگومان ۴) برای پارامترهای مورداعتماد فرار از escape. `loadFromFile(locale, relativePath)` فایل PHP-array را با `file->safePath` (PathGuard، رد `..`) می‌خواند + اعتبارسنجی قالب `return [...]` → ConfigInvalid؛ include مستقیم safePath (Laravel lang convention، developer-authored). `transChoice(key,count,locale,replace)` جمع‌بندی (Persian: count==1→`one`، وگرنه `other`؛ بازگشت به کلید تخت با `:count`). `lookup` خصوصی: اول کلید تخت (flat)، سپس `ArrayEngine::dotGet` تودرتو، سپس fallback fa، سپس خود کلید. `dependsOn`: `[file]` (real DI). Factory+init تزریق File. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-042 — ViewEngine (src/Engines/view/) — بازنویسی کامل + HIGH (factory broken + hub services)
+- نوع: [x] بازنویسی کامل + رفع HIGH (factory broken TypeError)
+- یافتهٔ کد: factory صفرآرگومان با ctor `(TemplateCompilerEngine)` → TypeError (پنهان‌شده با تست stub). بدون share/make/addPath hub services. resolveTemplate بدون return-after-raise guard.
+- تصحیح: ctor `(TemplateCompilerEngine, ?FileEngine)`؛ `share(array)` دادهٔ مشترک در هر رندر ادغام (اختصاصی برتری دارد)؛ `make(name,data):ViewSnapshot` رندر معوق (VO با render())؛ `addPath(namespace,dir)` ثبت namespace فایلسیستمی (FileEngine::read با PathGuard، رد `..`/مطلق در assertSafeViewName)؛ `render` ادغام shared+data؛ `resolveTemplate` با guard نام امن (PathTraversal). VO `ViewSnapshot` (name,data,shared,compiler,views + render()). `dependsOn`: `[template-compiler]` (real DI). Factory+init تزریق Compiler (+File اختیاری). استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-103 — FormBuilderEngine (src/Engines/formbuilder/) — بازنویسی کامل + HIGH (Csrf + ErrorBag + old + method spoofing)
+- نوع: [x] بازنویسی کامل + رفع HIGH (phantom dep + CSRF integration)
+- یافتهٔ کد: dependsOn `[view,validator]` phantom (FormBuilder HTML مستقیم می‌فرستد، View/Validator را فرا نمی‌خواند)؛ بدون auto-CSRF (نام `_csrf` غلط در PresentationTest workaround)؛ بدون ErrorBag binding؛ بدون `old` repopulation؛ بدون method spoofing؛ انواع فیلد محدود.
+- تصحیح: ctor `(CsrfEngine)`؛ `open(action,method,attrs)` auto-CSRF (`csrf->field()`، نام `_csrf_token`) برای متدهای غیر GET + `_method` spoofing برای PUT/PATCH/DELETE (فرم همواره GET/POST، HTML limitation)؛ `withErrors(?ErrorBag):self` (fluent) → input/select/textarea پیام خطا را زیر فیلد می‌گذارد (`first(field)`)؛ `old(array):self` repopulation؛ انواع فیلد: `select/textarea/checkbox/radio/label/button/submit/hidden` همگی با `htmlspecialchars(ENT_QUOTES,'UTF-8')` (textarea content escape ضد `</textarea>` breakout). `dependsOn`: `[csrf]` (was `[view,validator]` — ۲ phantom حذف). Factory+init تزریق Csrf. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-100 — TemplateHelperEngine (src/Engines/templatehelper/) — بازنویسی کامل + HIGH (real Csrf + helper facade)
+- نوع: [x] بازنویسی کامل + رفع HIGH (phantom dep + CSRF field-name)
+- یافتهٔ کد: CSRF جعلی (`useCsrfToken`/`$csrfToken` property با نام `_csrf` غلط) → فرم‌ها CSRF validation رد می‌کردند؛ dependsOn `[view]` phantom؛ بدون helper‌های url/asset/trans/method_field/old.
+- تصحیح: ctor `(CsrfEngine, ?UrlGenerator, ?Asset, ?Translation)`؛ `csrfField()` به `csrf->field()` واگذار (نام `_csrf_token` + توکن واقعی)؛ تکرار جعلی CSRF حذف؛ `url(name,params)` → UrlGenerator؛ `asset(path)` → AssetEngine؛ `trans(key,replace,locale)` → Translation (XSS escape در موتور)؛ `method_field(method)` (`_method` spoofing)؛ `setOld(array):self` + `old(name,default)` repopulation؛ `e()` + `persianDigits()` (StringEngine استاتیک) حفظ. helper‌ها بدون موتور متناظر → ConfigInvalid. `dependsOn`: `[csrf,url-generator,asset,translation]` (was `[view]` — phantom حذف، ۴ real اضافه). Factory+init تزریق Csrf. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-099 — TemplateCompilerEngine (src/Engines/templatecompiler/) — بازنویسی کامل + HIGH (File + compile/render split + cache)
+- نوع: [x] بازنویسی کامل + رفع HIGH (File DI + cache + double-processing)
+- یافتهٔ کد: FileEngine تزریق نمی‌شد (dependsOn `[file]` phantom)؛ بدون load/loadAndCompile از دیسک؛ بدون cache؛ پردازش دوپاسهٔ triple/double-brace (خطر پردازش دوبارهٔ نواحی جایگزین‌شده).
+- تصحیح: ctor `(FileEngine)`؛ `load(relativePath)` → `file->read` (PathGuard)؛ `loadAndCompile`؛ `compile(template):CompiledTemplate` (VO با hash sha1 + intermediate)؛ `render(CompiledTemplate|string, data)` پردازش single-pass با alternation regex (`\{\{\{...\}\}\}|\{\{...\}\}`، triple پیش از double)؛ کش درون‌حافظه‌ای + دیسک (`file->write('cache/'.hash.'.bin', serialize($vo))`)؛ CRITICAL: کش serialize‌شده (نه فایل PHP قابل include) — ضد SSTI/code-injection. PRESERVE XSS: `{{ key }}` → `htmlspecialchars(ENT_QUOTES,'UTF-8')`؛ `{{{ key }}}` → خام؛ `{{ $var }}` رد (ریجکس کلاس `[a-zA-Z0-9_.]` محدود، ReDoS-safe). `cacheWriteError()` رصدپذیری (catch غیرخالی). VO `CompiledTemplate` (hash,intermediate). `dependsOn`: `[file]` (real DI). Factory+init تزریق File. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-043 — ThemeEngine (src/Engines/theme/) — بازنویسی کامل + HIGH (File + View bridge + phantom removal)
+- نوع: [x] بازنویسی کامل + رفع HIGH (phantom dep + File DI)
+- یافتهٔ کد: dependsOn `[view]` phantom (Theme از View استفاده نمی‌کرد در آن زمان)؛ بدون File DI (addThemePath نبود)؛ resolve بدون return-after-raise guard.
+- تصحیح: ctor `(FileEngine, ?ViewEngine)`؛ `addThemePath(theme,dir)` ثبت دایرکتوری فایلسیستمی؛ `resolve(name)` ابتدا دیسک تم فعال (FileEngine::read با PathGuard)، سپس رجستر فعال، سپس والد، سپس پیش‌فرض، شکست = ViewNotFound؛ `assertSafeViewName` (defense-in-depth، رد `..`/مطلق → PathTraversal)؛ `use(theme,parent)` اگر View تزریق شده باشد مسیر تم را به `view->addPath` واگذار (پل تم→View). `dependsOn`: `[file,view]` (was `[view]` — file/view real، view برای bridge در stack). Factory+init تزریق File (+View اختیاری). استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-102 — ViewComposerEngine (src/Engines/viewcomposer/) — بازنویسی کامل + HIGH (phantom removal + standalone)
+- نوع: [x] بازنویسی کامل + رفع HIGH (phantom dep + silent skip)
+- یافتهٔ کد: dependsOn `[view]` phantom (ViewComposer هرگز View را فرا نمی‌خواند؛ رجستر داده‌محور خالص)؛ بازگشت غیرآرایه‌ای از کامپوزر خاموش رد می‌شد (silent skip)؛ بدون wildcard.
+- تصحیح: `compose(view,data)` ابتدا wildcard `*` سپس کامپوزرهای اختصاصی؛ `merge` خصوصی بازگشت غیرآرایه‌ای → `Theme\Render` (رفع رد خاموش)؛ کلیدهای اصلی داده حفظ (ادغام، نه جایگزین). `dependsOn`: `[]` (was `[view]` — phantom حذف، standalone). Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+### DOC-ENG-095 — LocalizationEngine (src/Engines/localization/) — افزایش + MEDIUM (LocaleConfig + Session + negotiate)
+- نوع: [x] افزایش + رفع MEDIUM (Persian-first gaps)
+- یافتهٔ کد: localeهای مجاز در const ثابت (بدون پیکربندی)؛ بدون ماندگاری session؛ بدون مذاکرهٔ Accept-Language.
+- تصحیح: ctor `(?LocaleConfig=new, ?SessionEngine=null)`؛ VO `LocaleConfig` (supported=fa/en/ar، default=fa، fallback=fa، isSupported، rtlLocales)؛ `setLocale` به session persist می‌کند (اگر تزریق شده)؛ سازنده locale را از session بازیابی می‌کند؛ `negotiate(acceptLanguage)` تحلیل هدر (q-value مرتب‌شده) + بهترین تطابق با/بدون region → default. پیش‌فرض‌ها Persian-first (fa/rtl). `dependsOn`: `[]` (یا `[session]` اگر تزریق شود؛ در StackFactory بدون session → `[]`). Factory effectively no-arg با defaults. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷b)
+
+

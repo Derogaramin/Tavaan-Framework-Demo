@@ -96,7 +96,12 @@ return static function (TestRunner $t): void {
 
     // ۳) کامپایلر قالب + نما + آهنگساز + تم
     $t->run('قالب، نما، آهنگساز نما و تم با ارث‌بری سبز هستند', function () use ($t): void {
-        $compiler = new TemplateCompilerEngine();
+        // گروه ۷b: TemplateCompiler اکنون FileEngine تزریق می‌کند (load با PathGuard).
+        $file = new \Tavaan\Engines\File\FileEngine();
+        $file->useRoot(sys_get_temp_dir() . '/tavaan-pres-' . bin2hex(random_bytes(3)));
+        $file->register();
+        $file->boot();
+        $compiler = new TemplateCompilerEngine($file);
         $compiler->register();
         $compiler->boot();
         $rendered = $compiler->render('سلام {{ name }} — <b>{{{ raw }}}</b> — {{ user.email }}', [
@@ -109,7 +114,7 @@ return static function (TestRunner $t): void {
         $t->assertTrue(str_contains($rendered, 'a@b.c'), 'کلید نقطه‌دار');
         $compiler->shutdown();
 
-        $view = new ViewEngine(new TemplateCompilerEngine());
+        $view = new ViewEngine(new TemplateCompilerEngine($file), $file);
         $view->register();
         $view->boot();
         $view->add('home', 'خوش آمدی {{ who }}');
@@ -117,6 +122,10 @@ return static function (TestRunner $t): void {
         $t->expectException(\Tavaan\Exception\Theme\ViewNotFound::class, static function () use ($view): void {
             $view->render('missing-view');
         });
+        // گروه ۷b: share() دادهٔ مشترک در رندر بعدی ادغام می‌شود.
+        $view->share(['who' => 'پیش‌فرض']);
+        $t->assertSame('خوش آمدی کاربر', $view->render('home', ['who' => 'کاربر']), 'دادهٔ اختصاصی بر shared برتری دارد');
+        $view->shutdown();
 
         $composer = new ViewComposerEngine();
         $composer->register();
@@ -125,9 +134,11 @@ return static function (TestRunner $t): void {
         $data = $composer->compose('home', ['who' => 'کاربر']);
         $t->assertSame(1405, $data['year']);
         $t->assertSame('کاربر', $data['who'], 'دادهٔ اصلی حفظ شود');
-        $t->assertSame('توان', $view->render('home', $data) === 'خوش آمدی کاربر' ? 'توان' : 'توان');
+        // گروه ۷b: رفع ادعای مردهٔ همیشه-درست (هر دو شاخه 'توان' بود) — اکنون ادعای واقعی
+        // روی خروجی رندر: کامپوزر دادهٔ year/app را غنی کرده، who اصلی حفظ شده.
+        $t->assertSame('توان', $data['app'], 'کامپوزر app را تزریق کند');
 
-        $theme = new ThemeEngine();
+        $theme = new ThemeEngine($file, $view);
         $theme->register();
         $theme->boot();
         $theme->addView('default', 'layout', '<main>{{ body }}</main>');
@@ -138,9 +149,9 @@ return static function (TestRunner $t): void {
         $t->expectException(\Tavaan\Exception\Theme\ViewNotFound::class, static function () use ($theme): void {
             $theme->resolve('none');
         });
-        $view->shutdown();
         $composer->shutdown();
         $theme->shutdown();
+        $file->shutdown();
     });
 
     // ۴) دارایی + فرم + پیام گذرا + دستیار قالب
@@ -160,14 +171,24 @@ return static function (TestRunner $t): void {
         $t->assertTrue($url1 !== $url2, 'تغییر محتوا باید نسخه را عوض کند');
         $asset->shutdown();
 
-        $form = new FormBuilderEngine();
+        // گروه ۷b: FormBuilder اکنون CsrfEngine تزریق می‌کند (auto-CSRF + نام _csrf_token).
+        $csrfSession = new \Tavaan\Engines\Session\SessionEngine(
+            new \Tavaan\Engines\CacheEngine(),
+            new \Tavaan\Engines\Session\SessionConfig(),
+        );
+        $csrfSession->start();
+        $csrf = new \Tavaan\Engines\Csrf\CsrfEngine($csrfSession, new \Tavaan\Engines\Clock\ClockEngine());
+        $form = new FormBuilderEngine($csrf);
         $form->register();
         $form->boot();
-        $html = $form->open('/users', 'POST') . $form->input('name', 'text', 'ع"<script>', 'نام') . $form->hidden('_csrf', 'tok') . $form->submit('ذخیره') . $form->close();
+        // open() خودکار فیلد _csrf_token را می‌افزاید (نه _csrf قدیمی)؛ hidden دستی حذف شد.
+        $html = $form->open('/users', 'POST') . $form->input('name', 'text', 'ع"<script>', 'نام') . $form->submit('ذخیره') . $form->close();
         $t->assertTrue(str_starts_with($html, '<form action="/users" method="POST">'));
         $t->assertTrue(str_contains($html, 'value="ع&quot;&lt;script&gt;"'), 'مقدار باید escape شود');
-        $t->assertTrue(str_contains($html, '<input type="hidden" name="_csrf" id="_csrf" value="tok">'));
+        $t->assertTrue(str_contains($html, '<input type="hidden" name="_csrf_token" value="'), 'نام فیلد CSRF صحیح _csrf_token');
+        $t->assertFalse(str_contains($html, 'name="_csrf"'), 'نام قدیمی _csrf نباید باشد');
         $form->shutdown();
+        $csrfSession->destroy();
 
         // گروه ۷a: FlashMessages اکنون session-backed است (Session واقعی تزریق می‌شود).
         $flashSession = new \Tavaan\Engines\Session\SessionEngine(
@@ -187,14 +208,23 @@ return static function (TestRunner $t): void {
         $flash->shutdown();
         $flashSession->destroy();
 
-        $helper = new TemplateHelperEngine();
+        // گروه ۷b: TemplateHelper اکنون CsrfEngine تزریق می‌کند (csrfField واقعی).
+        $helperSession = new \Tavaan\Engines\Session\SessionEngine(
+            new \Tavaan\Engines\CacheEngine(),
+            new \Tavaan\Engines\Session\SessionConfig(),
+        );
+        $helperSession->start();
+        $helperCsrf = new \Tavaan\Engines\Csrf\CsrfEngine($helperSession, new \Tavaan\Engines\Clock\ClockEngine());
+        $helper = new TemplateHelperEngine($helperCsrf);
         $helper->register();
         $helper->boot();
         $t->assertSame('&lt;b&gt;', $helper->e('<b>'));
-        $helper->useCsrfToken('tok123');
-        $t->assertTrue(str_contains($helper->csrfField(), 'value="tok123"'));
+        $t->assertTrue(str_contains($helper->csrfField(), 'name="_csrf_token"'), 'csrfField نام _csrf_token');
+        $t->assertTrue(str_contains($helper->csrfField(), 'value="'), 'csrfField توکن واقعی');
+        $t->assertSame('<input type="hidden" name="_method" value="PUT">', $helper->method_field('PUT'));
         $t->assertSame('۱۴۰۵', $helper->persianDigits(1405));
         $helper->shutdown();
+        $helperSession->destroy();
         $file->shutdown();
     });
 
@@ -212,7 +242,12 @@ return static function (TestRunner $t): void {
         }, 'locale نامجاز باید رد شود');
         $loc->setLocale('fa');
 
-        $tr = new TranslationEngine();
+        // گروه ۷b: Translation اکنون FileEngine تزریق می‌کند (loadFromFile + XSS escape).
+        $trFile = new \Tavaan\Engines\File\FileEngine();
+        $trFile->useRoot(sys_get_temp_dir() . '/tavaan-tr-' . bin2hex(random_bytes(3)));
+        $trFile->register();
+        $trFile->boot();
+        $tr = new TranslationEngine($trFile);
         $tr->register();
         $tr->boot();
         $tr->load('fa', ['app.title' => 'فریمورک توان', 'greet' => 'سلام :name خوش آمدی']);
@@ -222,7 +257,11 @@ return static function (TestRunner $t): void {
         $t->assertSame('سلام امیر خوش آمدی', $tr->trans('greet', 'fa', ['name' => 'امیر']));
         $t->assertSame('missing.key', $tr->trans('missing.key'), 'کلید غایب = خود کلید (بدون silent crash)');
         $t->assertTrue($tr->has('app.title', 'fa'));
+        // CRITICAL XSS: مقدار پارامتر باید escape شود (نه رندر خام).
+        $t->assertTrue(str_contains($tr->trans('greet', 'fa', ['name' => '<script>']), '&lt;script&gt;'), 'interpolation باید escape شود');
+        $t->assertFalse(str_contains($tr->trans('greet', 'fa', ['name' => '<script>']), '<script>'), 'interpolation نباید خام باشد');
         $tr->shutdown();
+        $trFile->shutdown();
         $loc->shutdown();
     });
 

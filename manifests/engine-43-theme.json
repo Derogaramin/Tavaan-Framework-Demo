@@ -13,6 +13,7 @@
     ],
     "survival": "vital",
     "depends_on": [
+        "engine.file",
         "engine.view"
     ],
     "swappable": false,

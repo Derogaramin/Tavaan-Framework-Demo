@@ -18,8 +18,7 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.view",
-        "engine.validator"
+        "engine.csrf"
     ],
     "swappable": false,
     "min_implementations": 1,
