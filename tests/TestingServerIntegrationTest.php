@@ -24,7 +24,6 @@ use Tavaan\Engines\ServerPort\ServerPortEngine;
 use Tavaan\Engines\ServerPort\Exceptions\ServerPortEngineException;
 use Tavaan\Engines\Transaction\TransactionEngine;
 use Tavaan\Exception\Configuration\ConfigNotFound;
-use Tavaan\Exception\Infrastructure\Network;
 use Tavaan\Exception\Infrastructure\PathTraversal;
 use Tavaan\Tests\TestRunner;
 
@@ -44,12 +43,14 @@ return static function (TestRunner $t): void {
         $secret = new SecretEngine();
         $secret->set('webhook.signing_key', 'k');
         $e = new IntegrationWebhookEngine(new HttpClientEngine(), $hashing, $secret, new ClockEngine());
-        $t->expectException(Network::class, static function () use ($e): void {
+        // لایهٔ اول: WebhookUrl::validate (DOC-FOLLOWUP-023) — رد در سطح URL، قبل از transport؛
+        // لایهٔ دوم: NetworkGuard در HttpTransport در زمان اتصال.
+        $t->expectException(IntegrationWebhookEngineException::class, static function () use ($e): void {
             $e->deliver('https://169.254.169.254/', '{}');
-        }, 'metadata IP مسدود');
-        $t->expectException(Network::class, static function () use ($e): void {
+        }, 'metadata IP مسدود (URL-layer)');
+        $t->expectException(IntegrationWebhookEngineException::class, static function () use ($e): void {
             $e->deliver('https://127.0.0.1:6379/', '{}');
-        }, 'loopback مسدود');
+        }, 'loopback مسدود (URL-layer)');
         $t->expectException(IntegrationWebhookEngineException::class, static function () use ($e): void {
             $e->deliver('http://example.com/', '{}');
         }, 'http رد (https-only)');

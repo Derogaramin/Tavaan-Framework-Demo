@@ -17,7 +17,6 @@ use Tavaan\Engines\IntegrationWebhook\WebhookUrl;
 use Tavaan\Engines\IntegrationWebhook\Exceptions\IntegrationWebhookEngineException;
 use Tavaan\Engines\Secret\SecretEngine;
 use Tavaan\Exception\Configuration\ConfigNotFound;
-use Tavaan\Exception\Infrastructure\Network;
 use Tavaan\Tests\TestRunner;
 
 /**
@@ -90,17 +89,19 @@ return static function (TestRunner $t): void {
         $t->assertSame($expected, $spy->headers['X-Webhook-Signature'] ?? '', 'سرآیند امضا مطابق HMAC');
     });
 
-    // SSRF: metadata + loopback رد.
-    $t->run('Webhook CRITICAL SSRF: deliver به 169.254.169.254 و 127.0.0.1 مسدود (Network)', function () use ($t, $mk): void {
+    // SSRF: metadata + loopback رد — لایهٔ اول: WebhookUrl::validate (DOC-FOLLOWUP-023،
+    // استثنا IntegrationWebhookEngineException قبل از transport)؛ لایهٔ دوم: NetworkGuard
+    // در HttpTransport (allowLoopback=false) در زمان اتصال — دفاع در عمق.
+    $t->run('Webhook CRITICAL SSRF: deliver به 169.254.169.254 و 127.0.0.1 مسدود (URL-layer DOC-FOLLOWUP-023)', function () use ($t, $mk): void {
         [$hashing, $secret, $clock] = $mk();
-        $http = new HttpClientEngine(); // allowLoopback=false
+        $http = new HttpClientEngine(); // allowLoopback=false — لایهٔ دوم (NetworkGuard)
         $e = new IntegrationWebhookEngine($http, $hashing, $secret, $clock);
-        $t->expectException(Network::class, static function () use ($e): void {
+        $t->expectException(IntegrationWebhookEngineException::class, static function () use ($e): void {
             $e->deliver('https://169.254.169.254/', '{}');
-        }, 'metadata IP مسدود');
-        $t->expectException(Network::class, static function () use ($e): void {
+        }, 'metadata IP در لایهٔ URL مسدود');
+        $t->expectException(IntegrationWebhookEngineException::class, static function () use ($e): void {
             $e->deliver('https://127.0.0.1:6379/', '{}');
-        }, 'loopback مسدود');
+        }, 'loopback در لایهٔ URL مسدود');
     });
 
     // https-only: http رد.
@@ -181,5 +182,50 @@ return static function (TestRunner $t): void {
         $d = new WebhookDelivery('https://x.com/', '{}', 200, 'ok', 123);
         $t->assertTrue($d->isOk());
         $t->assertSame(WebhookScheme::Github, WebhookScheme::from('github'));
+    });
+
+    // DOC-FOLLOWUP-023: گارد SSRF لایهٔ URL — cloud metadata + loopback در validate رد.
+    $t->run('Webhook SSRF (DOC-FOLLOWUP-023): validate به 169.254.169.254 و 127.0.0.1 رد می‌شود', function () use ($t): void {
+        $t->expectException(IntegrationWebhookEngineException::class, static function (): void {
+            WebhookUrl::validate('https://169.254.169.254/');
+        }, 'cloud metadata literal مسدود');
+        $t->expectException(IntegrationWebhookEngineException::class, static function (): void {
+            WebhookUrl::validate('https://127.0.0.1/');
+        }, 'loopback literal مسدود');
+    });
+
+    // DOC-FOLLOWUP-023: RFC 1918 + 0/8 + CGNAT + IPv6 loopback/link-local/ULA/mapped مسدود.
+    $t->run('Webhook SSRF: محدوده‌های خصوصی IPv4/IPv6 در validate رد می‌شوند', function () use ($t): void {
+        $blocked = [
+            'https://10.1.2.3/',              // RFC 1918 10/8
+            'https://172.16.0.9/',            // RFC 1918 172.16/12
+            'https://192.168.1.10/',          // RFC 1918 192.168/16
+            'https://0.0.0.0/',               // this-network
+            'https://100.64.1.2/',            // CGNAT 100.64/10
+            'https://[::1]/',                 // IPv6 loopback
+            'https://[::ffff:127.0.0.1]/',    // IPv4-mapped → loopback
+            'https://[fe80::1]/',             // IPv6 link-local
+            'https://[fd00::1]/',             // IPv6 ULA fc00::/7
+        ];
+        foreach ($blocked as $bad) {
+            $t->expectException(IntegrationWebhookEngineException::class, static function () use ($bad): void {
+                WebhookUrl::validate($bad);
+            }, 'IP خصوصی مسدود: ' . $bad);
+        }
+        // 172.66/16 عمومی (نه 172.16/12) — تطبیق رشته‌ای نباید عمومی را مسدود کند.
+        $public172 = WebhookUrl::validate('https://172.66.147.243/');
+        $t->assertSame('172.66.147.243', $public172->host, 'CIDR باینری — 172.66 عمومی بماند');
+    });
+
+    // DOC-FOLLOWUP-023: IP literal عمومی پذیرفته؛ hostname غیرقابل‌حل fail-open
+    // (رفتار مکالمه‌های پیشین حفظ — لایهٔ دوم NetworkGuard در زمان ارسال تصمیم می‌گیرد).
+    $t->run('Webhook SSRF: IP عمومی پذیرفته + hostname غیرقابل‌حل fail-open', function () use ($t): void {
+        $u = WebhookUrl::validate('https://1.1.1.1/hook');
+        $t->assertTrue($u->https);
+        $t->assertSame('1.1.1.1', $u->host);
+        $public = WebhookUrl::validate('https://example.com/hook');
+        $t->assertSame('example.com', $public->host);
+        $noDns = WebhookUrl::validate('https://api.example.com/hook');
+        $t->assertSame('api.example.com', $noDns->host);
     });
 };

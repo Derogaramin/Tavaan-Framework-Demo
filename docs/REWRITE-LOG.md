@@ -708,3 +708,45 @@ manifest consistency + حذف کد مرده + بررسی پوشش تست + ار�
 - DOC-FOLLOWUP-021 #۵ (Cli fopen close — minor).
 
 **وضعیت مکالمه:** [x] ۴ انجام شده — **دور ۴-مکالمه‌ای کامل شد**. closure نهایی ثبت. معیار پذیرش برآورده: تست‌ها سبز، gate بدون نقص، کد مرده پاکسازی‌شده، رفع‌های امنیتی اعمال‌شده.
+
+---
+
+## مکالمه ۵ (دور جدید) — بازسازی سندباکس پس از ریست کامل + DOC-FOLLOWUP-023 گارد SSRF لایهٔ URL
+
+**تاریخ:** ۱۴۰۵/۰۹/۱۸ (۲۰۲۶-۱۲-۰۹) · **وضعیت:** ✅ انجام — آغاز دور جدید پس از closure مکالمه ۴
+
+### محدوده
+(۱) بازسازی سندباکس پس از ریست کامل sandbox (مخزن + PHP غایب)؛ (۲) sync به origin/main + verify baseline؛ (۳) پیاده‌سازی DOC-FOLLOWUP-023 (گارد SSRF لایهٔ URL در `WebhookUrl::validate`) با تست‌های جدید؛ (۴) ثبت tracking docs + هماهنگ‌سازی مخزن‌های ایجنت (خارج از مخزن — workspace).
+
+### ۱. بازسازی سندباکس + sync
+- سندباکس **کاملاً ریست‌شده** بود: `/repos/` و `/bin/php` غایب (بدتر از ریسک #۱/#۲ KTD — نه stale، بلکه خالی).
+- PHP **8.4.23 static** (gnu-bulk، static-php-cli 2.8.6) نصب شد — الگوی گام ۱ سند PHP_DEV_ENV_SETUP.md.
+- کلون تازه `Tavaan-Framework-Demo` → HEAD = `aed933d` (origin/main، مکالمه ۴) + `git fetch` + `git reset --hard origin/main` → working tree پاک، **۰ مغایرت sandbox vs GitHub** (این بار rollback در سطح sandbox بود، نه stale-working-tree).
+
+### ۲. verify baseline (پس از sync، پیش از تغییر)
+- test: **۱۰۶۵/۱۰۶۵ سبز**، ۳۵۲۹ سنجش — ALL GREEN.
+- gate: **۱۱۷ okUnit، ۰ نقص** — انطباق OK (۱۲۴ manifests PENDING = اطلاعاتی، طبق KTD).
+- lint: **پاک**.
+
+### ۳. DOC-FOLLOWUP-023 — گارد SSRF لایهٔ URL (دفاع در عمق، بسته شد)
+- `WebhookUrl::validate` پس از scheme/allowlist، `assertNotPrivateHost()` را **بدون شرط** اجرا می‌کند — حتی با allowlist (اعتماد نامی ≠ دسترسی به شبکهٔ داخلی/metadata).
+- محدوده‌های مسدود: RFC 1918 (10/8، 172.16/12، 192.168/16) + loopback (127/8، ::1) + link-local (169.254/16 cloud metadata، fe80::/10) + this-network (0/8) + CGNAT (100.64/10) + مولتی‌کست/محفوظ (224/4، 240/4) + ULA (fc00::/7) + مولتی‌کست IPv6 (ff00::/8) + IPv4-in-IPv6 (::ffff:0:0/96، 64:ff9b::/96 NAT64، ::/96 — بایت‌های داخلی IPv4 با قواعد IPv4 چک می‌شوند).
+- تطبیق CIDR **باینری** (inet_pton + mask) — نه تطبیق رشته‌ای؛ `172.66/16` عمومی با `172.16/12` خصوصی اشتباه نمی‌شود (تست نگهبان اضافه شد — مثال واقعی: example.com فعلاً به 172.66.147.243 حل می‌شود).
+- hostname: resolve با `gethostbynamel` (A) + `dns_get_record` AAAA. **hostname غیرقابل‌حل = fail-open** (رفتار پیشین حفظ — تست api.example.com سبز ماند؛ تحویل به میزبان بدون DNS به هر حال شکست می‌خورد).
+- IP literal مستقیماً چک می‌شود (بدون DNS — تست‌های جدید قطعی/offline-safe هستند).
+- **لایهٔ دوم حفظ شد:** NetworkGuard در HttpTransport (allowLoopback=false) در زمان اتصال — پوشش DNS-rebinding بین validate و ارسال.
+- **تغییر استثنا در مسیر deliver:** مسدودسازی metadata/loopback حالا در لایهٔ URL با `IntegrationWebhookEngineException` قبل از transport رخ می‌دهد (قبلاً `Network` در transport). دو تست موجود (IntegrationWebhookEngineTest خط SSRF + TestingServerIntegrationTest Group10 Webhook) به‌روزرسانی شدند — intent «مسدود» حفظ، نوع استثنا هماهنگ با لایهٔ اول. Import مرده `Network` از هر دو فایل تست حذف شد.
+- **تست‌های جدید (۳):** (الف) validate رد 169.254.169.254 و 127.0.0.1؛ (ب) رد ۹ محدودهٔ خصوصی IPv4/IPv6 + نگهبان CIDR عمومی 172.66.147.243؛ (ج) IP عمومی پذیرفته + hostname غیرقابل‌حل fail-open.
+- docblock موتور + docs/README.md موتور به‌روزرسانی شد (طرح دو لایه).
+
+### baseline نهایی (پایان مکالمه ۵)
+- test: **۱۰۶۸/۱۰۶۸ سبز** (۱۰۶۵ پایه + ۳ جدید)، ۰ قرمز، ۳۵۴۵ سنجش.
+- gate: **۱۱۷ okUnit، ۰ نقص** — انطباق OK.
+- lint: **پاک**.
+
+### باقی‌مانده برای مکالمه ۶ (اولویت)
+- DOC-FOLLOWUP-021 #۲ (IntegrationWebhook ctor ۶ params refactor — design، low).
+- DOC-FOLLOWUP-021 #۵ (Cli `fopen` close — minor).
+- ~۱۳ قلم DOC-ENG-* per-engine (اطلاعاتی — «هنگام اتصال»).
+
+**وضعیت مکالمه:** [x] ۵ انجام شده — DOC-FOLLOWUP-023 بسته شد؛ baseline سبز؛ معیار پذیرش برآورده.

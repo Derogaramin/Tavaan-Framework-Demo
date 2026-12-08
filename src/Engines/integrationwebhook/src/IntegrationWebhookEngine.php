@@ -16,8 +16,10 @@ use Tavaan\Engines\Secret\SecretEngine;
 /**
  * موتور ۱۲۳ — Integration & Webhook: امضا، راستی‌آزمایی، و ارسال امن وب‌هوک.
  *
- * CRITICAL: ارسال خروجی با HttpTransport (NetworkGuard SSRF — رد metadata/loopback/
- * private)؛ https-only + allowlist از Config؛ سقف بدنه ۲۵۶KB. CRITICAL: ضد-replay —
+ * CRITICAL: ارسال خروجی با HttpTransport — دفاع در عمق SSRF: لایهٔ اول WebhookUrl::validate
+ * (DOC-FOLLOWUP-023 — رد private/loopback/link-local در سطح URL، حتی با allowlist) +
+ * لایهٔ دوم NetworkGuard در transport (رد metadata/loopback/private در زمان اتصال)؛
+ * https-only + allowlist از Config؛ سقف بدنه ۲۵۶KB. CRITICAL: ضد-replay —
  * verifySigned تلورانس ±۳۰۰s (Clock) + nonce با TTL (Cache). HIGH: راز از SecretEngine
  * (هرگز ctor string)؛ HMAC/safeCompare به HashingEngine واگذار (نه hash_hmac خام)؛
  * parse شمای GitHub/Stripe/Slack/Generic. sign/verify بدون Http هم کار می‌کنند.

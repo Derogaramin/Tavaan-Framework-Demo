@@ -1105,11 +1105,12 @@
 - تصمیم: no fix — intentional + adequate. fail-closed-when-empty استفادهٔ پیش‌فرض را خراب می‌کرد.
 - وضعیت: [x] تأیید — no fix.
 
-### DOC-FOLLOWUP-023 — webhook SSRF private-IP blocking (hardening آینده)
-- نوع: [ ] hardening معوق (post-closure)
-- یافته: هیچ مسدودسازی private-IP/localhost/link-local در `WebhookUrl::validate` نیست. webhook به `https://169.254.169.254/` (cloud metadata) یا `https://localhost/` ممکن است.
-- توصیه: resolve host + reject private/loopback/link-local ranges (RFC 1918، 169.254/16، 127/8، ::1).
-- وضعیت: [ ] معوق (hardening آینده، اولویت پایین — allowlist وقتی پیکربندی شود mitigates).
+### DOC-FOLLOWUP-023 — webhook SSRF private-IP blocking
+- نوع: [x] hardening رفع‌شده (مکالمه ۵)
+- یافته: هیچ مسدودسازی private-IP/localhost/link-local در `WebhookUrl::validate` نبود. webhook به `https://169.254.169.254/` (cloud metadata) یا `https://localhost/` ممکن بود.
+- رفع: `assertNotPrivateHost()` پس از scheme/allowlist در `WebhookUrl::validate` — بدون شرط (حتی با allowlist). IP literal مستقیم؛ hostname resolve (A + AAAA)؛ fail-open فقط برای hostname غیرقابل‌حل (لایهٔ دوم NetworkGuard در transport پوشش می‌دهد). محدوده‌ها: RFC 1918 (10/8، 172.16/12، 192.168/16) + loopback (127/8، ::1) + link-local (169.254/16، fe80::/10) + 0/8 + CGNAT (100.64/10) + مولتی‌کست/محفوظ (224/4، 240/4) + ULA (fc00::/7) + ff00::/8 + IPv4-in-IPv6 (mapped/NAT64/compatible). تطبیق CIDR باینری.
+- تأیید: ۱۰۶۸/۱۰۶۸ سبز (۳ تست جدید)، gate ۱۱۷ okUnit / ۰ نقص، lint پاک.
+- وضعیت: [x] رفع‌شده (مکالمه ۵).
 
 ### DOC-REF-001 (تأیید مجدد) — public/app.php
 - نوع: [x] حل‌شده (از مکالمه ۱)
@@ -1126,3 +1127,10 @@
 - **۱۳۷ فایل کد مرده حذف.** **۱ ADR (gate min ۳→۲).** **۱ رفع امنیتی (ServerPort docroot).** **۱ regression رفع‌شده (server.php).** **۰ نقص ساختاری واقعی.**
 - **baseline پایدار:** ۱۰۶۵/۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک.
 - **موارد post-closure (اولویت پایین):** DOC-FOLLOWUP-023 (SSRF)، DOC-FOLLOWUP-021 #۲/#۵.
+
+---
+
+## مکالمه ۵ — بازسازی سندباکس + DOC-FOLLOWUP-023 (۱۴۰۵/۰۹/۱۸ / ۲۰۲۶-۱۲-۰۹)
+- سندباکس ریست کامل شده بود (نه stale — خالی: مخزن + PHP غایب) → بازسازی کامل: PHP 8.4.23 static + کلون تازه → sync به origin/main (`aed933d`) → baseline ۱۰۶۵/۱۰۶۵ سبز، ۱۱۷ okUnit، ۰ نقص، lint پاک، ۰ مغایرت.
+- **DOC-FOLLOWUP-023 رفع شد:** گارد SSRF لایهٔ URL در `WebhookUrl::validate` (جزییات در مدخل DOC-FOLLOWUP-023 + REWRITE-LOG مکالمه ۵). تغییر استثنای deliver برای metadata/loopback: `Network` → `IntegrationWebhookEngineException` (لایهٔ اول، قبل از transport؛ لایهٔ دوم حفظ شد). +۳ تست → ۱۰۶۸/۱۰۶۸ سبز، ۳۵۴۵ سنجش.
+- **موارد باقی‌مانده:** DOC-FOLLOWUP-021 #۲ (low) / #۵ (minor)، ~۱۳ قلم DOC-ENG-* (اطلاعاتی).
