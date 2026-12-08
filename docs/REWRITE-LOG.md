@@ -439,3 +439,36 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual LOW follow-up (DOC-FOLLOWUP-019، غیربلاک‌کننده):** (L-1) SamanDriver docblock stale (کد سخت‌گیرانه‌تر از doc)؛ (L-2) تست non-zero amount mismatch assert نشده (کد پوشش می‌دهد)؛ (L-3) ۵ VO `?? new PersianValidationEngine()` fallback (standalone use)؛ (L-4) in-memory transaction store (orderId 128-bit random unforgeable، امّا restart loses pending → production needs Cache/DB — H1 documented)؛ (L-5) PersianSms per-template rate-limit (5 vs brief's 3)؛ (L-6) FarapayamakDriver `password` با legacy `sender` fallback.
 
 **وضعیت گروه:** [x] ۸ انجام شده — تأیید Coordinator (~۸.۵/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰، دور ۲) · **گروه ۸ کامل (۸ موتور Persian-first).**
+
+### گروه ۹ — ۱۱ موتور Observability/Debug/Quality/Devops (مکالمهٔ ۹)
+
+**۱۱ موتور بازنویسی شد:** Logger(33)، Metrics(34)، Tracer(35)، AuditTrail(36, minimal touch)، StaticAnalyzer(89)، CodeStyle(90)، DeprecationGuard(91)، Debug(92)، Profiler(93)، EventEmitter(94)، Deployment(124). **گروه ۹ کامل شد.**
+
+**۲ CRITICAL + ۱ HIGH امنیتی رفع شد:**
+- **Logger redaction + log injection (CRITICAL)**: `log()` اکنون `Redactor->redact($context)` را قبل از persist اعمال می‌کند (Redactor مشترک با AuditTrail — denylist ۱۵ term + word-boundary). password/api_token/session/iban → `[REDACTED]`. Control chars sanitize. RotatingFileHandler (10MB/keep5, 0600) + PathGuard + ClockEngine DI.
+- **Debug/Profiler prod gating (CRITICAL)**: Config `debug.enabled`/`profiler.enabled` flag (default false وقتی Config injected). dump/start/stop no-op وقتی disabled. SafeDumper (depth cap 5, visited-set, Redactor) جایگزین var_export.
+- **Deployment shell-injection (CRITICAL بالقوه، بسته)**: Path B — همهٔ shell execution از طریق `ProcessEngine->run($commandArray)` (proc_open array-form = no shell = injection-proof). grep: صفر exec/shell_exec/system/backticks. CommandAllowlist (ln -sfn, php artisan, systemctl reload, composer install, git, rsync؛ rm rejected). SecretEngine deploy keys (هرگز hardcoded). Rbac auth. atomic `ln -sfn` swap. rollback (no delete). env promotion (prod→dev rejected). exception redaction (class+code).
+
+**HIGH رفع شد:** Metrics phantom Cache dep (distributed counter) + Tags (PII rejection) + Histogram؛ Tracer phantom Logger dep + Span/SpanEvent/TraceContext (W3C) + Sampler + ULID IDs + TracerEngineException؛ StaticAnalyzer/CodeStyle/DeprecationGuard token_get_all (no false-positive) + FileEngine PathGuard + ~۱۵/~۱۰/~۲۰ rules。
+
+**AuditTrail MINIMAL TOUCH** (در 6b واقعی بود): M-1 cross-process seed fix (fresh engine + file → seed chain → append → seq=N+1, verifyChain true) + L-3 Redactor expansion (denylist +۱۴ term + word-boundary). **۸ تست موجود سبز** (no regression) + ۳ تست جدید.
+
+**SecurityMonitor حذف از scope** — در 6b بازنویسی شد (real test 129 lines). grep: صفر تغییر.
+
+**meta-defect (۱۰ factory no-arg) رفع شد**: ۱۰ factory با deps واقعی + ۱ real (AuditTrail).
+
+**~۲۵ VO جدید**: LogLevel, LogEntry, LogHandlerContract, MemoryHandler, RotatingFileHandler, StderrHandler, Tags, Histogram, Metric, Span, SpanEvent, TraceContext, Sampler, Violation, Issue, Deprecation, DeprecationCatalog, DebugEntry, SafeDumper, ProfileMark, Profile, Aggregate, EmittedEvent, Environment enum, Release, ReleaseResult, Deployer, CommandAllowlist.
+
+**dependsOn اصلاح** (code↔disk هم‌سنگ): Logger→`[file,clock]`، Metrics→`[cache]` (real)، Tracer→`[logger,clock]`، Debug/Profiler→`[config]`، StaticAnalyzer/CodeStyle/DeprecationGuard→`[file]`، Deployment→`[process,secret,config]`، AuditTrail/EventEmitter unchanged.
+
+**تست:** ۹۱۴→۹۹۰/۹۹۰ سبز (+۷۶ آزمون شامل Logger redaction+injection+rotation، Deployment shell-injection+allowlist+atomic-swap+key-handling+auth+rollback، Debug/Profiler prod-gating، token-based+PathGuard، AuditTrail M-1+nested+expanded). gate ۱۱۷ okUnit/۰ نقص.
+
+**امنیتی:** Payment forgery بسته (گروه ۸)؛ Logger redaction + Deployment injection-proof + prod gating بسته (گروه ۹). هیچ hardcoded secret. token_get_all (no execution).
+
+**commit:** `a2b10e1`. QG APPROVE (~۸.۶/۱۰) + Sec APPROVE (CRITICAL=۰).
+
+**۴ انحراف (stack-safe):** (۱) Debug/Profiler بدون Config → enabled=true (backward-compat، stack-safe via StackFactory)؛ (۲) StaticAnalyzer proc_open/popen همچنان CRITICAL flag (safer از ادعا)؛ (۳) DeprecationGuard scan() builtins-only (backward-compat)؛ (۴) code-quality file_get_contents fallback وقتی FileEngine null (stack-safe، standalone risk).
+
+**residual MEDIUM follow-up (DOC-FOLLOWUP-020، غیربلاک‌کننده):** H-Corr-1 Metrics non-atomic counter (CacheEngine increment ندارد)؛ M-Sec-1/2 deviation #1/#4 stack-safe standalone risk؛ M-Sec-3 Deployment runGate redaction inconsistency؛ M-Sec-4 git/rsync any-args؛ M-Sec-5 Tracer attribute redaction + no Sampler در stack؛ M-Sec-6 Metrics IP PII؛ L-1 Tracer $spans unbounded؛ L-2 Logger message-level redaction؛ L-3 EventEmitter off() no-op.
+
+**وضعیت گروه:** [x] ۹ انجام شده — تأیید Coordinator (~۸.۶/۱۰ ≥ ۸، CRITICAL=۰، HIGH امنیتی=۰، دور ۱) · **گروه ۹ کامل (۱۱ موتور Observability/Debug/Quality/Devops).**

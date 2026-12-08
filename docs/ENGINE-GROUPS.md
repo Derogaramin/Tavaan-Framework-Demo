@@ -15,7 +15,7 @@
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ✅ ۶a · ✅ ۶b (مکالمهٔ ۶) — کامل |
 | ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ✅ ۷a · ✅ ۷b (مکالمهٔ ۷) — کامل |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ✅ (مکالمهٔ ۸، دور ۲) — کامل |
-| ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ⬜ |
+| ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ✅ (مکالمهٔ ۹) — کامل |
 | ۱۰ | Testing & Server & Integration | Fixture, TestRunner, Assertion, Mock, Cli, Preload, ServerPort, IntegrationWebhook | ۸ | ⬜ |
 
 **جمع:** ۱۱۲ + errorhandler + uuid = ۱۱۴ فایل موتور (۱۲۴ مانیفست؛ ~۱۰ مانیفست بدون فایل = هماهنگ‌کننده/سرویس — در DOCS-BACKLOG DOC-MANIFEST-002).
