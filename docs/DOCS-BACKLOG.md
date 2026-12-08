@@ -993,3 +993,24 @@
 - **manifests هم‌سنگ**: code `manifest()` + `engine.json` + `manifests/engine-N-*.json` هم‌زمان به‌روزرسانی شدند (dependsOn corrections برای ۱۲۳/۷۵/۸۸). id/version/phase/group/number/layer برای هر ۸ موتور دست‌نخورده.
 - **انحرافات مستند**: (۱) Mock isTestContext — مجاز مگر APP_ENV=production صریح (نه سختِ فقط-test) تا Stack boot سبز بماند؛ در تولید واقعی fail-closed. (۲) Mock double رفتاری است (نه structural subtype) — PHP نیازمند declare متدهای interface است و eval ممنون است؛ final-class refusal با ReflectionClass اجرا می‌شود. (۳) Preload compile وقتی OPcache شروع نشده (CLI enable_cli=0) degrade می‌کند (ok=true، بدون کامپایل واقعی)؛ با OPcache فعال، کامپایل واقعی. (۴) همگی optional-with-defaults ctor → manifest smoke tests با `create()` no-arg سبز.
 - وضعیت: [x] رفع‌شده (گروه ۱۰ — گروه نهایی، گروه‌های ۱-۱۰ کامل، فریمورک ۱۰۰٪ مهاجرت‌شده)
+
+---
+
+## مکالمه ۱ (دور ۴-مکالمه‌ای) — حسابرسی پایه + راستی‌کنی دسته‌ها
+
+### DOC-STATE-003 — Baseline مکالمه ۱ + راستی‌کنی A/B/D/E
+- نوع: [x] راستی‌کنی
+- یافته: baseline ۱۰۶۵/۱۰۶۵ سبز، ۱۷ okUnit/۰ نقص، lint پاک. راستی‌کنی دسته‌ها: **A=۰** (ValueObject false-positive — ctor در anonymous class داخل `freeze()`، موتور ctor سطح-کلاس ندارد)، **B=۰** (persianName در PHP `manifest()` نه engine.json، ۰ خالی از ۱۱۰ موتور)، **D=۰** (همگی چندفایلی: mock ۶/persianpayment ۹/persianpost ۷/persiansms ۹)، **E=۰ تست + ۱ regression** (server.php:21). (correct okUnit: 117)
+- وضعیت: [x] ثبت شد
+
+### DOC-FIX-001 — bin/server.php:21 Array-to-string regression (FIXED)
+- نوع: [x] رفع‌شده
+- یافته: پس از بازنویسی گروه ۱۰، `ServerPortEngine::listen()` آرایه-command برمی‌گرداند (مهار تزریق شل — `['php','-S',host:port,'-t',docroot]`) ولی `bin/server.php:21` آن را به‌عنوان رشته concat می‌کرد → `Warning: Array to string conversion` + خروجی مخدوش (`Array`).
+- تصحیح: `implode(' ', $command)` برای نمایش + پیام آدرس/سلامت/`serve.sh`. server.php همیشه command-printer بود (هرگز سرور واقعی start نکرد — `bin/serve.sh` starter است). `ProcessEngine::run()` timeout ۳۰s + stdout-capture → مناسب سرور طولانی‌مدت نیست؛ `serve()` مستقیم مناسب نبود.
+- وضعیت: [x] رفع‌شده (test ۱۰۶۵/۱۰۶۵ سبز، gate 117/۰ نقص، lint پاک، server.php exit 0 بدون Warning)
+
+### DOC-REF-001 — public/app.php در زیرساخت مرجع ذکر شده ولی موجود نیست
+- نوع: [ ] مغایر مستندات
+- یافته: درخواست به `public/app.php` به‌عنوان زیرساخت موجود ارجاع داد، ولی فقط `public/index.php` + `.htaccess` موجودند. `public/index.php` کنترلر فرانت + router سرور توکار است (CLI/دمو و HTTP، با مسیرهای /posts /about /admin /routes /health).
+- تصمیم: کد منبع حقیقت — `public/index.php` نقطهٔ ورود است. ارجاع `public/app.php` در درخواست possibly stale (یا نام مستعار برای index.php).
+- وضعیت: [ ] مستندسازی (ارجاع درخواست در مکالمه ۴ به‌روز شود)

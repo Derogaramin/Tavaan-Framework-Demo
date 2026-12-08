@@ -500,3 +500,45 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual follow-up (DOC-FOLLOWUP-021):** M-Sec-1 Mock fail-open guard؛ M-Arch-1 IntegrationWebhook ctor 6 params؛ M-Sec-2 ServerPort listen() no docroot validation؛ M-Sec-3 webhook allowlist opt-in؛ L-1 Cli fopen not closed؛ L-2 TestRunner runFileInProcess uses require؛ L-3 Fixture safeRollback empty catch.
 
 **وضعیت گروه:** [x] ۱۰ انجام شده — تأیید Coordinator (~۸.۷/۱۰ ≥ ۸، CRITICAL=۰، HIGH امنیتی=۰، دور ۱) · **گروه ۱۰ کامل (۸ موتور) — آخرین گروه. چارچوب ۱۰۰٪ مهاجرت‌شده.**
+
+---
+
+## مکالمه ۱ (دور ۴-مکالمه‌ای) — حسابرسی پایه + راستی‌کنی دسته‌های A/B/D/E + رفع regression
+
+**تاریخ:** ۱۴۰۴/۰۹/۲۳ (۲۰۲۶-۱۲-۰۹) · **وضعیت:** ✅ انجام — مکالمه ۱ از ۴
+
+### محدوده
+حسابرسی پایه (test/gate/lint) + کشف/تثبیت مسیرها + دسته‌بندی تست‌های قرمز/نقص ساختاری + رفع دسته A (factory arg) + B (persianName).
+
+### Baseline (ثبت شد)
+- test: **۱۰۶۵/۱۰۶۵ سبز**، ۰ قرمز، ۳۵۲۹ سنجش.
+- gate: **۱۷ okUnit، ۰ نقص**. (correct: 117)
+- lint: **پاک** (هیچ خطای نحوی).
+- فایل‌های ردیابی همگی موجود: ENGINE-GROUPS (۱۷۱l)، REWRITE-LOG (۵۰۲l)، DOCS-BACKLOG (۹۹۵l)، SESSION-PROGRESS (۱۲۰l)، MIGRATION-ROADMAP (۴۸l).
+
+### راستی‌کنی دسته‌های A/B/D/E (کد منبع حقیقت، نه فرض)
+- **دسته A (factory arg → Factory::create() شکست):** **۰ نقص واقعی.** ممیزی ۶ کارخانه مشکوک یافت ولی همگی در زمان‌اجرا کار می‌کنند — ۵ کارخانه deps را internally wire می‌کنند (Repository/Transaction/Archive/SchemaBuilder/Stream: `new Engine(new DepEngine())` با register+boot). ValueObjectEngineFactory::create() یک **false-positive** بود: ctor در خط ۵۴ متعلق به anonymous class داخل `freeze()` است نه خود موتور؛ ValueObjectEngine **ctor سطح-کلاس ندارد** و `new ValueObjectEngine()` معتبر است (runtime: OK). تست manifest سبز.
+- **دسته B (persianName مانیفست با کلاس هم‌خوان نیست):** **۰ نقص واقعی.** persianName در متد PHP `manifest()` کلاس تعریف می‌شود (`persianName: 'پایگاه‌داده'`)، نه در engine.json (engine.json فاقد این فیلد است by design — قرارداد کاتالوگ). **۰ persianName خالی** در manifest() از ۱۱۰ موتور. نمونه‌ها همگی منطقی (Queue→صف، Database→پایگاه‌داده، Auth→احراز هویت، Logger→ثبت‌کننده، String→رشته). grep اولیه روی engine.json false-positive بود (فیلد آنجا نیست).
+- **دسته D (multi-class در یک فایل — Mock/PersianPayment/Post/Sms):** **۰ نقص.** همگی چندفایلی (mock: ۶، persianpayment: ۹، persianpost: ۷، persiansms: ۹ فایل در src/). هیچ multi-class-in-single-file نیست.
+- **دسته E (۳ تست CLI host با کد ۲۵۵ و ریزش بوت):** **۰ تست CLI host موجود** (grep tests/ خالی). **۱ regression واقعی یافت + رفع شد:** `bin/server.php:21` — پس از بازنویسی گروه ۱۰، `ServerPortEngine::listen()` آرایه-command (نه shell string) برمی‌گرداند، ولی server.php آن را به‌عنوان رشته concat می‌کرد → `Warning: Array to string conversion` + خروجی مخدوش.
+
+### رفع (۱ نقص)
+- **bin/server.php:21 (regression گروه ۱۰):** `listen()` آرایه برمی‌گرداند → اکنون `implode(' ', $command)` برای نمایش + پیام آدرس/سلامت/serve.sh. server.php همیشه command-printer بود (هرگز سرور واقعی را start نکرد — `bin/serve.sh` starter است). ProcessEngine::run() timeout ۳۰s + stdout-capture دارد → مناسب سرور طولانی‌مدت نیست؛ بنابراین `serve()` مستقیم مناسب نبود.
+
+### راستی‌کنی پس از رفع
+- test: **۱۰۶۵/۱۰۶۵ سبز** (بدون regression).
+- gate: **۱۷ okUnit / ۰ نقص**. (correct: 117)
+- lint: **پاک**.
+- server.php: خروجی clean، exit 0، بدون Warning.
+
+### مغایرت‌های مستندات ثبت‌شده (DOCS-BACKLOG)
+- DOC-STATE-003: baseline مکالمه ۱ + نتیجه راستی‌کنی A/B/D/E.
+- DOC-FIX-001: server.php:21 regression (FIXED).
+- DOC-REF-001: `public/app.php` در زیرساخت مرجع ذکر شده ولی فقط `public/index.php` موجود.
+
+### موارد باقی‌مانده (برای مکالمه‌های ۲-۴)
+- دسته D/E از قبل رفع شده‌اند (مکالمه ۲ scope کوچک‌تر خواهد بود).
+- DOC-FOLLOWUP-021 residualها (Mock fail-open، IntegrationWebhook ctor 6 params، ServerPort listen() no docroot validation، webhook allowlist opt-in، Cli fopen، TestRunner runFileInProcess، Fixture safeRollback) همچنان معوق.
+- `public/app.php` reference (DOC-REF-001) — مستندسازی در مکالمه ۴.
+
+**وضعیت مکالمه:** [x] ۱ انجام شده — حسابرسی پایه + راستی‌کنی A/B/D/E + رفع server.php regression. منتظر «مکالمه بعدی را شروع کن».
