@@ -1033,3 +1033,39 @@
   3. grep `create()` بدون آرگومان الگوی `Factory::create(args...)` با آرگومان را miss می‌کند (۷ persian engine).
   4. test+fixture چندکلاسه (۵ فایل) الگوی استاندارد است، نه structural defect.
 - وضعیت: [x] ثبت شد
+
+---
+
+## مکالمه ۳ (دور ۴-مکالمه‌ای) — manifest + کد مرده + پوشش تست
+
+### DOC-STATE-006 — restore working tree (upload engine حذف‌شده)
+- نوع: [x] رفع
+- یافته: `src/Engines/upload/` (۱۱ فایل) از working tree حذف شده بود (uncommitted، پس از `887e182`). `bin/test.php:281` require روی `UploadEngineTest.php` → Fatal → test runner abort بعد از canary (مجموع: ۲).
+- تصحیح: `git checkout HEAD -- src/Engines/upload/` → restore. baseline بازگشت به ۱۰۶۵ سبز.
+- وضعیت: [x] رفع‌شده
+
+### DOC-STATE-007 — manifest consistency = ۰ نقص
+- نوع: [x] راستی‌کنی
+- یافته: engine.json فاقد فیلد `group` (در `*Profile` VO یا code `manifest()`) → ۱۱۲ «missing group» false-positive. dependsOn drift 0. engine.json 112 = `*Engine.php` 111 (ErrorHandler naming variation).
+- وضعیت: [x] تأیید — ۰ نقص واقعی.
+
+### DOC-STATE-008 — حذف ۸۴ فایل مرده
+- نوع: [x] رفع
+- یافته: ۲۹ dead exception (در `exceptions/` dir، gate شمارش نمی‌کند) + ۵۵ dead Profile/other (در `src/` dir، selective). ۹۲ استثنای زنده + ۵۳ موتور با dead Profile قفل‌شده توسط gate min ۳ حفظ شد.
+- تصحیح: `rm` + `rmdir` empty `exceptions/`. معیار dead: کلاس با `≤۱` PHP-ref در `grep --include='*.php'`. Phase 2 selective: فقط وقتی `src_count - dead_count ≥ 3`.
+- وضعیت: [x] رفع‌شده (۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک)
+
+### DOC-FOLLOWUP-022 — ۵۳ موتور با dead Profile قفل‌شده توسط gate min ۳
+- نوع: [ ] تصمیم معماری معوق
+- یافته: ۵۳ موتور دقیقاً ۳ src file (Engine+Factory+dead-Profile) دارند. حذف Profile → ۲ < min 3 → gate error. Profile مرده است اما حداقل gate را ارضا می‌کند.
+- توصیه: مکالمه ۴ حداقل gate `minSrcFiles('engine')` از ۳→۲ را برای پاکسازی کامل ارزیابی کند (Engine+Factory = ۲ فایل آستانهٔ معتبر).
+- وضعیت: [ ] معوق به مکالمه ۴
+
+### DOC-FOLLOWUP-021 (به‌روز) — ارزیابی ۷ قلم
+- #۱ Mock fail-open: **intentional** (no fix). #۲ IntegrationWebhook ctor 6 params: defer (design refactor، conv 4). #۳ ServerPort docroot validation: defer (security، conv 4). #۴ webhook allowlist: **implemented** (`allowlist()` از Config)، defer verify fail-closed-when-empty (conv 4). #۵ Cli fopen: minor (php:// auto-clean)، defer. #۶ TestRunner require: **design choice** (no fix). #۷ Fixture safeRollback empty catch: **intentional best-effort** (no fix).
+- وضعیت: [x] ارزیابی‌شده — ۳ intentional/no-fix، ۴ defer به مکالمه ۴.
+
+### DOC-STATE-009 — پوشش تست distributed
+- نوع: [x] راستی‌کنی
+- یافته: ۲۴۸ فایل تست (۲۲۳ engine + ۲۵ مرکزی). ۱۰۶۵ تست = `$t->run()` calls. engine tests ~۲ smoke هر کدام (by design) + ۲۷۱ behavioral در `tests/` مرکزی. قرارداد: closure-based نه `function test*`.
+- وضعیت: [x] تأیید — پوشش reasonable، هیچ gap نیازمند action فوری.

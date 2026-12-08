@@ -582,3 +582,64 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 - DOC-FOLLOWUP-021 residualها (از گروه ۱۰): Mock fail-open guard، IntegrationWebhook ctor 6 params، ServerPort listen() no docroot validation، webhook allowlist opt-in، Cli fopen not closed، TestRunner runFileInProcess uses require، Fixture safeRollback empty catch.
 
 **وضعیت مکالمه:** [x] ۲ انجام شده — راستی‌کنی عمیق D/E/۴ نقص مهاجرت = **۰ نقص ساختاری واقعی**. محدوده از قبل تأمین شده بود. منتظر «مکالمه بعدی را شروع کن».
+
+---
+
+## مکالمه ۳ (دور ۴-مکالمه‌ای) — manifest + کد مرده + پوشش تست
+
+**تاریخ:** ۱۴۰۴/۰۹/۲۴ (۲۰۲۶-۱۲-۱۰) · **وضعیت:** ✅ انجام — مکالمه ۳ از ۴ · **۸۴ فایل مرده حذف شد**
+
+### محدوده
+manifest consistency + حذف کد مرده + بررسی پوشش تست + ارزیابی DOC-FOLLOWUP-021 + ۵ test+fixture.
+
+### ۰. restore working tree (pre-work)
+- **کشف:** `src/Engines/upload/` (۱۱ فایل) از working tree حذف شده بود (uncommitted، پس از commit مکالمه ۲ `887e182`). `bin/test.php:281` require روی `UploadEngineTest.php` → Fatal → test runner abort بعد از canary (مجموع: ۲، ۱ قرمز). gate: ۱۱۶ okUnit (۱۷→۱۱۶).
+- **رفع:** `git checkout HEAD -- src/Engines/upload/` → restore از `887e182`. baseline بازگشت به ۱۰۶۵ سبز.
+- **note:** حذف upload احتمالاً توسط سشن گیج‌شده‌ای (یادداشت «Earlier in this same turn» که نادرست ادعا می‌کرد مکالمه ۱ اجرا نشده) رخ داد. راستی‌کنی مخزن (git log) نشان داد مکالمه‌های ۱+۲ واقعاً committed بودند (35d60f3 + 887e182 روی origin/main).
+
+### ۱. manifest consistency — ۰ نقص
+- engine.json فیلدها: `kind/id/contract/contract_version/custom_contracts/standalone/layer/phase/number/profile/survival/depends_on/swappable/min_implementations/version`. **فیلد `group` وجود ندارد** (در `*Profile` VO یا code `manifest()`) → ۱۱۲ «missing group» false-positive.
+- dependsOn drift (engine.json vs manifests/*.json): **0**.
+- engine.json count: 112 = `*Engine.php`: 111 (۱ کم = ErrorHandler بدون پسوند Engine، naming variation، نه defect).
+
+### ۲. حذف کد مرده — ۸۴ فایل
+- **Phase 1: ۲۹ dead exception classes** (در `exceptions/` dir، gate شمارش نمی‌کند → safe). ۹۲ استثنای زنده حفظ شد. ۲۹ `exceptions/` dir خالی `rmdir` شد. شامل ۳ نام غیراستاندارد: `MathException`، `ClockException`، `UuidException`.
+- **Phase 2: ۵۵ dead Profile/other classes** (در `src/` dir، selective: فقط وقتی `src_count - dead_count ≥ 3` تا حداقل gate حفظ شود). ۵۳ موتور پاکسازی شد (شامل `StderrHandler` + `Metric`).
+- **۵۳ موتور skip شد** (دقیقاً ۳ src file = Engine+Factory+dead-Profile؛ حذف → ۲ < min 3 → gate error). این موتورها توسط حداقل gate قفل شده‌اند → DOC-FOLLOWUP-022 (توصیه مکالمه ۴: حداقل gate ۳→۲).
+- **معیار dead:** کلاس (نه Engine/Factory) با `≤۱` PHP-ref (فقط فایل خودش) در `grep --include='*.php'`.
+- **تأیید:** ۱۰۶۵/۱۰۶۵ سبز، ۱۷ okUnit، ۰ نقص، lint پاک — پس از هر فاز.
+
+### ۳. پوشش تست — distributed، reasonable
+- ۲۴۸ فایل تست (۲۲۳ engine `tests/` + ۲۵ مرکزی `tests/`). ۱۰۶۵ تست = مجموع `$t->run()` calls.
+- engine tests: ~۲ `$t->run` هر کدام (manifest-smoke، by design). مرکزی `tests/`: ۲۷۱ `$t->run` (behavioral عمیق).
+- قرارداد تست: `return static function (TestRunner $t) { $t->run('name', closure); }` — نه `function test*`. (ممیزی اولیه «۱۱۲ thin» false-positive بود.)
+- **تصمیم:** هیچ gap نیازمند action فوری. پوشش behavioral در `tests/` مرکزی متمرکز است (۲۵ فایل، ۲۷۱ call).
+
+### ۴. DOC-FOLLOWUP-021 ارزیابی (۷ قلم)
+| # | قلم | ارزیابی | تصمیم |
+|---|---|---|---|
+| ۱ | Mock fail-open guard | **intentional** — `return false` با guard fail-closed در prod (comment line 105) | no fix |
+| ۲ | IntegrationWebhook ctor 6 params | design smell — ۶ param همگی optional (nullable). refactor به Options object = design change | defer (conv 4) |
+| ۳ | ServerPort listen() no docroot validation | security gap — no realpath/`..` check. quick fix ممکن ولی security-scope | defer (conv 4 security) |
+| ۴ | webhook allowlist opt-in | **implemented** — `allowlist()` از Config (`webhook.allowlist`، default `[]`). verify fail-closed-when-empty | defer (conv 4 security verify) |
+| ۵ | Cli fopen not closed | minor — php://stderr/stdout streams (auto-cleaned process-lifetime) | defer (minor) |
+| ۶ | TestRunner runFileInProcess uses require | **design choice** — `require` مناسب test runner (fatal on broken test file = desired) | no fix |
+| ۷ | Fixture safeRollback empty catch | **intentional best-effort** — comment line 164 (ریست سطح برای جلوگیری از نشت) | no fix |
+
+### ۵. ۵ test+fixture فایل — KEEP
+- الگوی استاندارد PHP (test + fixture/fake در یک فایل). ۰ هم‌نامی fixture با production class (تأیید مکالمه ۲).
+- split: ریسک بالای شکست تست + ارزش کم (fixture‌ها کوچک، test-local).
+- **تصمیم:** keep. توصیه clean-code برای بازبینی آینده (اختیاری، low priority).
+
+### Baseline نهایی
+- test: **۱۰۶۵/۱۰۶۵ سبز**، ۰ قرمز، ۳۵۲۹ سنجش.
+- gate: **۱۷ okUnit / ۰ نقص**.
+- lint: **پاک**.
+
+### موارد باقی‌مانده (برای مکالمه ۴)
+- **۵۳ موتور با dead Profile قفل‌شده توسط gate min ۳** → تصمیم معماری: حداقل gate ۳→۲؟ (DOC-FOLLOWUP-022)
+- DOC-FOLLOWUP-021 #۲/#۳/#۴/#۵ (defer).
+- `public/app.php` reference (DOC-REF-001).
+- مستندسازی نهایی DOC-ENG-*.
+
+**وضعیت مکالمه:** [x] ۳ انجام شده — **۸۴ فایل مرده حذف** + manifest ۰ نقص + پوشش تست distributed + DOC-FOLLOWUP-021 ارزیابی (۳ intentional، ۴ defer). منتظر «مکالمه بعدی را شروع کن».
