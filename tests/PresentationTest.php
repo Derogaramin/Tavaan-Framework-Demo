@@ -37,7 +37,7 @@ return static function (TestRunner $t): void {
                 'name' => ['required', 'min:2'],
                 'email' => ['required', 'email'],
                 'age' => ['int'],
-                'role' => ['in:admin|editor|viewer'],
+                'role' => ['in:admin,editor,viewer'],
                 'mobile' => ['persianMobile'],
                 'nickname' => ['required'],
             ],
@@ -68,8 +68,9 @@ return static function (TestRunner $t): void {
         $gen = new UrlGeneratorEngine($router);
         $gen->register();
         $gen->boot();
-        $gen->registerRoute('GET', '/users/{id}/posts/{postId}', 'user.post');
-        $gen->registerRoute('POST', '/users', 'user.create');
+        // گروه ۷a: registerRoute حذف شد — مسیرها مستقیم در Router ثبت می‌شوند.
+        $router->add('GET', '/users/{id}/posts/{postId}', 'user.post');
+        $router->add('POST', '/users', 'user.create');
 
         $match = $router->dispatch('GET', '/users/42/posts/7');
         $t->assertSame('user.post', $match['name']);
@@ -79,10 +80,10 @@ return static function (TestRunner $t): void {
         $t->assertSame('/users/42/posts/7', $url);
         $t->assertSame('/users', $gen->route('user.create'));
 
-        $t->expectException(\Tavaan\Exception\RuntimeException::class, static function () use ($router): void {
+        $t->expectException(\Tavaan\Exception\Http\NotFound::class, static function () use ($router): void {
             $router->dispatch('DELETE', '/nowhere');
-        }, 'مسیر ناموجود باید ۴۰۴ منطقی بدهد');
-        $t->expectException(\Tavaan\Exception\RuntimeException::class, static function () use ($gen): void {
+        }, 'مسیر ناموجود باید ۴۰۴ بدهد');
+        $t->expectException(\Tavaan\Exception\Http\MissingRouteParams::class, static function () use ($gen): void {
             $gen->route('user.post', ['id' => 1]); // postId غایب
         }, 'پارامتر ناقص باید رد شود');
 
@@ -168,7 +169,13 @@ return static function (TestRunner $t): void {
         $t->assertTrue(str_contains($html, '<input type="hidden" name="_csrf" id="_csrf" value="tok">'));
         $form->shutdown();
 
-        $flash = new FlashMessagesEngine();
+        // گروه ۷a: FlashMessages اکنون session-backed است (Session واقعی تزریق می‌شود).
+        $flashSession = new \Tavaan\Engines\Session\SessionEngine(
+            new \Tavaan\Engines\CacheEngine(),
+            new \Tavaan\Engines\Session\SessionConfig(),
+        );
+        $flashSession->start();
+        $flash = new FlashMessagesEngine($flashSession);
         $flash->register();
         $flash->boot();
         $flash->flash('success', 'ذخیره شد');
@@ -178,6 +185,7 @@ return static function (TestRunner $t): void {
         $t->assertSame(['ذخیره شد'], $taken['success']);
         $t->assertSame(0, $flash->count(), 'پس از take باید خالی شود');
         $flash->shutdown();
+        $flashSession->destroy();
 
         $helper = new TemplateHelperEngine();
         $helper->register();

@@ -13,8 +13,7 @@
     ],
     "survival": "vital",
     "depends_on": [
-        "engine.session",
-        "engine.view"
+        "engine.session"
     ],
     "swappable": false,
     "min_implementations": 1,

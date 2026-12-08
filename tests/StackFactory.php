@@ -296,10 +296,16 @@ function tavaanTestStack(): array
         $engines['engine.template-compiler'] = new Tavaan\Engines\TemplateCompiler\TemplateCompilerEngine();
         $engines['engine.view'] = new Tavaan\Engines\View\ViewEngine($engines['engine.template-compiler']);
         $engines['engine.theme'] = new Tavaan\Engines\Theme\ThemeEngine();
-        $engines['engine.asset'] = new Tavaan\Engines\Asset\AssetEngine($engines['engine.file'] ?? null);
+        // گروه ۷a: Asset از FileEngine واقعی تزریق می‌کند (نه nullable).
+        $engines['engine.asset'] = new Tavaan\Engines\Asset\AssetEngine($engines['engine.file'] ?? new Tavaan\Engines\File\FileEngine());
         $engines['engine.view-composer'] = new Tavaan\Engines\ViewComposer\ViewComposerEngine();
         $engines['engine.form-builder'] = new Tavaan\Engines\FormBuilder\FormBuilderEngine();
-        $engines['engine.flash-messages'] = new Tavaan\Engines\FlashMessages\FlashMessagesEngine();
+        // گروه ۷a: FlashMessages اکنون session-backed است (Session واقعی تزریق می‌شود).
+        $flashSession = $engines['engine.session'] ?? new Tavaan\Engines\Session\SessionEngine(
+            new Tavaan\Engines\CacheEngine(),
+            new Tavaan\Engines\Session\SessionConfig(),
+        );
+        $engines['engine.flash-messages'] = new Tavaan\Engines\FlashMessages\FlashMessagesEngine($flashSession);
         $engines['engine.template-helper'] = new Tavaan\Engines\TemplateHelper\TemplateHelperEngine();
         $engines['engine.localization'] = new Tavaan\Engines\Localization\LocalizationEngine();
         $engines['engine.translation'] = new Tavaan\Engines\Translation\TranslationEngine();

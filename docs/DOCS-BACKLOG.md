@@ -644,3 +644,67 @@
 - تصحیح: ctor `(HoneypotConfig)`؛ `isBot(input, ?formRenderedAt, ?userAgent)` ترکیب ۳ سیگنال (فیلد تله پر / ارسال سریع‌تر از آستانه / UA طعمه)؛ `field()` فیلد مخفی aria-hidden + tabindex -1 + autocomplete off؛ `guard` بات→PermissionDenied، غیربات→`{bot:false}`. VO `HoneypotConfig` (fieldName, timeThresholdSeconds=2.0, baitUserAgents). `dependsOn`: `[request]`→`[]`. Factory+init بدون dep. استثنای dead حذف.
 - وضعیت: [x] رفع‌شده (گروه ۶b)
 
+---
+
+## گروه ۷a — HTTP Pipeline (۹ موتور نمایش/اعتبارسنجی: Request/Response/Router/Middleware/UrlGenerator/Validator/ErrorBag/FlashMessages/Asset)
+
+### DOC-FOLLOWUP-7A — گروه ۷a: ۹ موتور HTTP + ۲ CRITICAL + ۲ factory broken + ۶ phantom dependsOn
+- نوع: [x] بازنویسی کامل
+- یافتهٔ کد: ۲ CRITICAL — Response بدون مهار تزریق هدر (CRLF) + JSON با fallback خاموش `'{}'`؛ FlashMessages درون‌حافظه‌ای (نه session-backed → پیام‌ها پس از بازهدایت از دست می‌رفت). ۲ factory broken امروز (UrlGenerator/Asset صفرآرگومان با ctor وابسته → TypeError، پنهان‌شده با تست stub). ~۷ phantom dependsOn. HTTP pipeline جزیره‌های جدا (Request→Middleware→Router→Response غیرمتصل).
+- تصحیح: درخت استثنای مرکزی `Exception\Http\*` (HttpException base ۹۲۰۰ + ۸ برگه: HeaderInjection/InvalidStatus/NotFound/MethodNotAllowed/UnknownRoute/MissingRouteParams/UnknownRouteParam/OpenRedirect) ساخته شد. ۹ استثنای dead per-engine حذف شد. ۶ phantom dependsOn حذف: Router `[]` (was `[request]`)، Middleware `[]` (was `[request,response]`)، Validator `[]` (was `[error-bag]` — reversed-phase)، FlashMessages `[session]` (was `[session,view]` — view به ۷b منتقل). ۳ factory fixed: UrlGenerator `create(Router)`، Asset `create(File, AssetConfig)`، FlashMessages `create(Session)`. ۶ factory no-arg باقی (Request/Response/Router/Middleware/Validator/ErrorBag). code↔disk dependsOn هم‌سنگ برای هر ۹. manifest id/version/phase/group/number حفظ (38/39/40/41/44/101/104/117/118).
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-039 — ResponseEngine (src/Engines/response/) — بازنویسی کامل + CRITICAL (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع CRITICAL/HIGH
+- یافتهٔ کد: بدون مهار تزریق هدر (CRLF در نام/مقدار هدر)؛ بدون اعتبارسنجی وضعیت؛ JSON با `json_encode ?: '{}'` (fallback خاموش، خطا پنهان)؛ بدون بازهدایت/کوکی/هدر امنیتی.
+- تصحیح: `assertSafeHeader` رد `\r`/`\n` در نام/مقدار (سازنده+withHeader+make+redirect+json+cookie) → `Http\HeaderInjection`؛ `assertStatus` ۱۰۰..۵۹۹ → `Http\InvalidStatus`؛ `json` با `JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR` → `Infrastructure\Json` هنگام شکست (بدون fallback)؛ `redirect(url,status=302)` با open-redirect guard (میزبان خارجی مگر در allowlist → `Http\OpenRedirect`)؛ `cookie(SetCookie)` + `send()` (محافظ headers_sent)؛ هدرهای امنیتی withCsp/withHsts/withXFrameOptions/withNoSniff/withNoStore؛ یکپارچه‌سازی نام هدر در render (content-type→Content-Type)؛ هدرها با کلید کوچک ذخیره + lookup case-insensitive. VO `ResponseConfig` (redirectAllowlist) + `SetCookie`. `dependsOn`: `[]` (هم‌سنگ). Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-104 — FlashMessagesEngine (src/Engines/flashmessages/) — بازنویسی کامل + CRITICAL (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع CRITICAL (correctness)
+- یافتهٔ کد: پیام‌ها درون‌حافظه‌ای (نه session-backed با وجود dependsOn `[session,view]`) → پس از بازهدایت از دست می‌رفتند؛ view وابستگی phantom (7b رندر با take می‌خواند).
+- تصحیح: ctor `(SessionEngine)`؛ بار در Session با شکل `_flash => [type=>[...]]` + `_flash_keep => [types]`؛ `flash` write-through به Session؛ `take()` یک‌بارمصرف (برگشت + remove _flash + demote keep به flash عادی برای درخواست بعد)؛ `takeType(type)` پاک‌سازی یک نوع؛ `has/get` غیرمخرب؛ `keep(types)`؛ `count`. `dependsOn`: `[session,view]`→`[session]` (view phantom حذف، session real). Factory+init تزریق Session. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-038 — RequestEngine (src/Engines/request/) — بازنویسی کامل + HIGH (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع HIGH
+- یافتهٔ کد: `fromGlobals` بدون تزریق‌پذیری (تست واقعی $_SERVER)؛ بدون body/jsonBody/cookie/file/bearer/clientIp؛ `all` شکل تخت نه ادغام.
+- تصحیح: ctor ۵ پارامتر (method,path,query,post,RequestInput VO)؛ `fromGlobals(?server,?get,?post,?cookies,?files,?body,?config)` nullable → تزریقی (هر null به سوپرگلوبال)؛ `body/jsonBody(JSON_THROW→null)/cookie/file/bearerToken/isMethod/isSecure/clientIp(trusted-proxy)/contentType/only/except`؛ `all` ادغام query+post؛ تغییرناپذیر readonly. VO `RequestConfig` (trustedProxies,baseUrl) + `RequestInput` (headers,cookies,files,body,server,config). `dependsOn`: `[]` (هم‌سنگ). Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-101 — UrlGeneratorEngine (src/Engines/urlgenerator/) — بازنویسی کامل + HIGH (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع HIGH (factory broken)
+- یافتهٔ کد: `registerRoute` جدول نام دومی نگه می‌داشت (اصطکاک/دریفت با Router)؛ factory صفرآرگومان با ctor `(Router)` → TypeError؛ استثنای عمومی.
+- تصحیح: `registerRoute` حذف — الگو/پارامتر از `Router::named()/routes()` خوانده می‌شود (یکتایی جدول نام)؛ `route(name,params)` intersect + rawurlencode هر مقدار؛ نام ناشناخته → `Http\UnknownRoute`؛ پارامتر ناقص → `Http\MissingRouteParams`؛ پارامتر اضافه → `Http\UnknownRouteParam`؛ `to(path,query)` با http_build_query؛ `absolute(name,params,host)` scheme+host بدون تزریق. `dependsOn`: `[router]` (هم‌سنگ real DI). Factory+init تزریق Router (رفع TypeError). استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-044 — AssetEngine (src/Engines/asset/) — بازنویسی کامل + HIGH/MEDIUM (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع HIGH (factory broken) + MEDIUM (امنیت)
+- یافتهٔ کد: factory صفرآرگومان با ctor `(FileEngine)` → TypeError؛ هش با `md5(file->read())` (بارگذاری کل فایل در حافظه)؛ فایل مفقود → `?v=dev` پایدار (کش ۴۰۴ برای همیشه)؛ بدون گارد تزریق مسیر URL.
+- تصحیح: ctor `(FileEngine, AssetConfig=new)`؛ `assertSafeRelative` رد قطعه‌های `..` → `Infrastructure\PathTraversal` + rawurlencode هر قطعه (حفظ /)؛ `version` با `md5_file(safePath)` (stream-hash، بدون OOM)؛ فایل مفقود → `?v=time()` (مهر زمانی، نه dev)؛ `path` واگذاری به `file->safePath`؛ `exists`؛ `cdn` نشانی مطلق اگر cdnBase. VO `AssetConfig` (baseUri=/assets/، cdnBase، manifestPath). `dependsOn`: `[file]` (هم‌سنگ real DI). Factory+init تزریق File+AssetConfig (رفع TypeError). استثنای dead حذف. انحراف: کش درخواست هش حذف شد (md5_file جریانی است و کش، تشخیص تغییر محتوا در همان درخواست را می‌شکند).
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-041 — RouterEngine (src/Engines/router/) — بازنویسی کامل + HIGH/MEDIUM (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع MEDIUM (امنیت) + phantom dep
+- یافتهٔ کد: `preg_replace_callback` بدون preg_quote اجزای تحتلفی (`.`/`?`/`#` به‌جای تطبیق تحتلفی، هرچند تطبیق می‌خوردند)؛ ۴۰۴ vs ۴۰۵ تمایز نداشت (عمومی RuntimeException)؛ dependsOn phantom `[request]`؛ accessor برای UrlGenerator نبود.
+- تصحیح: `compile` با preg_quote اجزای تحتلفی + پارامتر با کلاس منفی‌شدهٔ پیش‌فرض `([^/]+)` یا ریجکس سفارشی `{id:[0-9]+}` (ReDoS-safe، anchored `^...$`)؛ `dispatch` تمایز ۴۰۵ (`Http\MethodNotAllowed`) vs ۴۰۴ (`Http\NotFound`)؛ `dispatchRequest(Request)` راحتی؛ verb shortcuts get/post/put/patch/delete؛ `group(prefix,callback)`؛ `routes()/named(name)` accessor. VO `Route` (method,pattern,compiledRegex,params,name,middleware). `dependsOn`: `[request]`→`[]`. Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-040 — MiddlewareEngine (src/Engines/middleware/) — بازنویسی کامل + HIGH (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع HIGH (phantom dep) + pipeline typed
+- یافتهٔ کد: dependsOn phantom `[request,response]` (stateless composer، Request/Response آرگومان‌اند)؛ بدون سطح HTTP نوع‌دار.
+- تصحیح: `pipeline(middlewares,core,payload)` primitive عمومی (الگوی پیازی، ترتیب قطعی)؛ `handleRequest(Request,middlewares,core:Request→Response):Response` سطح HTTP نوع‌دار؛ `pipelineSafe` با try/catch → ResponseEngine خطا. VO `MiddlewarePipe` (middlewares,core) + `handle(payload)`. `dependsOn`: `[request,response]`→`[]`. Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-117 — ValidatorEngine (src/Engines/validator/) — بازنویسی کامل + HIGH (گروه ۷a)
+- نوع: [x] بازنویسی کامل + رفع HIGH (phantom + reversed-phase dep)
+- یافتهٔ کد: dependsOn `[error-bag]` phantom + reversed-phase (Validator 390 < ErrorBag 400)؛ قواعد در switch درون‌خطی (نه متد جدا)؛ `in` با `|` (نه `,`)؛ بدون قواعد string/array/boolean/url/uuid/date/confirmed/regex/between/size؛ بدون فایل/مولد روان/قاعدهٔ سفارشی.
+- تصحیح: هر قاعده یک متد خصوصی `validate{Rule}` در `ValidationRules` trait (قابلیت‌آزمایی، فایل ≤۲۰۰ خط)؛ قواعد جدید: string/array/boolean/url/uuid/date/confirmed/regex(auto-anchor+cap 200 ضد ReDoS)/between/size؛ `in` با `,`؛ `validateFiles` (max KB + mime allowlist با finfo)؛ `make(data):ValidatorBuilder` روان؛ `extend(name,fn)` قاعدهٔ سفارشی؛ قاعدهٔ ناشناخته → RuleExecution (حتی هنگام غیبت فیلد). VO `ValidationRule` + `ValidatorBuilder`. `dependsOn`: `[error-bag]`→`[]` (ErrorBag نوع بازگشتی، نه وابستگی بوت). Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+
+### DOC-ENG-118 — ErrorBagEngine (src/Engines/errorbag/) — افزایش + MEDIUM (گروه ۷a)
+- نوع: [x] افزایش + رفع MEDIUM
+- یافتهٔ کد: بدون JsonSerializable (Response::json نمی‌توانست کیسه را بفرستد)؛ بدون first/only/isEmpty/fieldCount/snapshot.
+- تصحیح: `JsonSerializable::jsonSerialize` → all() (Response::json($bag))؛ `first(field)`/`fieldCount`/`isEmpty`/`only(fields)`؛ `snapshot():ErrorBagSnapshot` تصویر تغییرناپذیر (forField/first/isEmpty) برای دست‌گذاری امن؛ تغییرپذیر برای انباشت (مستند) + `clear`. VO `ErrorBagSnapshot` (errors,count). `dependsOn`: `[]` (هم‌سنگ). Factory no-arg. استثنای dead حذف.
+- وضعیت: [x] رفع‌شده (گروه ۷a)
+

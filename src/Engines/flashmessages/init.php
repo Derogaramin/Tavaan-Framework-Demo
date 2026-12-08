@@ -2,6 +2,9 @@
 
 /**
  * Standalone entry point for engine.flash-messages (ساختار جدید.md، بخش ۱۰.۹).
+ *
+ * در حالت standalone وابستگی واقعی تزریق می‌شود: SessionEngine (backend بار پیام‌ها).
+ * درون فریمورک (TAVAAN_KERNEL_ACTIVE) بی‌اثر است.
  */
 
 declare(strict_types=1);
@@ -18,7 +21,7 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
         return;
     }
     $rest = \str_replace('\\', '/', \substr($class, \strlen($prefix)));
-    foreach (['src', 'contracts', 'exceptions'] as $sub) {
+    foreach (['src', 'contracts'] as $sub) {
         $path = __DIR__ . '/' . $sub . '/' . $rest . '.php';
         if (\is_file($path)) {
             require $path;
@@ -28,4 +31,8 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new FlashMessagesEngine();
+// مسیر standalone: CacheEngine + SessionEngine محلی تزریق می‌شود.
+$cache = new \Tavaan\Engines\CacheEngine();
+$session = new \Tavaan\Engines\Session\SessionEngine($cache, new \Tavaan\Engines\Session\SessionConfig());
+
+return new FlashMessagesEngine($session);
