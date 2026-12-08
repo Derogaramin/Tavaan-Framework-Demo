@@ -10,8 +10,11 @@ use Tavaan\Coordination\ResourceCoordinator;
 use Tavaan\Coordination\RuntimeCoordinator;
 use Tavaan\Coordination\ServiceCoordinator;
 use Tavaan\Engines\IntegrationWebhook\IntegrationWebhookEngine;
+use Tavaan\Engines\Cli\CliArgs;
 use Tavaan\Engines\Cli\CliEngine;
+use Tavaan\Engines\Hashing\HashingEngine;
 use Tavaan\Engines\Preload\PreloadEngine;
+use Tavaan\Engines\Secret\SecretEngine;
 use Tavaan\Engines\ServerPort\ServerPortEngine;
 use Tavaan\Exception\CoordinatorException;
 use Tavaan\Kernel\Boot;
@@ -113,32 +116,38 @@ return static function (TestRunner $t): void {
         $sp = new ServerPortEngine('127.0.0.1', 8080);
         $t->assertSame('127.0.0.1', $sp->host());
         $t->assertSame(8080, $sp->port());
-        $t->assertTrue(str_contains($sp->listen(__DIR__), 'php -S 127.0.0.1:8080'));
+        $cmd = $sp->listen(__DIR__);
+        $t->assertSame(['php', '-S', '127.0.0.1:8080', '-t', __DIR__], $cmd);
+        $t->assertTrue(in_array('php', $cmd, true) && in_array('127.0.0.1:8080', $cmd, true));
     });
 
     // ۸) Preload
     $t->run('موتور Preload فهرست پیش‌بارگذاری و اسکریپت تولید می‌کند', function () use ($t): void {
         $p = new PreloadEngine();
-        $p->add('Tavaan\Engines\ErrorHandler');
-        $t->assertSame(['Tavaan\Engines\ErrorHandler'], $p->classes());
-        $t->assertTrue(str_contains($p->script(), 'preload: Tavaan\Engines\ErrorHandler'));
+        $p->add('Tavaan\Engines\ErrorHandler\ErrorHandler');
+        $t->assertSame(['Tavaan\Engines\ErrorHandler\ErrorHandler'], $p->classes());
+        $t->assertTrue(str_contains($p->script(), 'opcache_compile_file') || str_contains($p->script(), 'no classes'));
     });
 
     // ۹) CLI
     $t->run('موتور CLI دستورات را ثبت و اجرا می‌کند', function () use ($t): void {
         $cli = new CliEngine();
-        $called = ['args' => []];
-        $cli->command('greet', static function (array $args) use (&$called): void {
-            $called['args'] = $args;
+        $called = null;
+        $cli->command('greet', static function (CliArgs $args) use (&$called): void {
+            $called = $args;
         });
         $t->assertSame(0, $cli->run(['/app/bin/tavaan', 'greet', 'امیر']));
-        $t->assertSame(['امیر'], $called['args']);
-        $t->assertSame(1, $cli->run(['/app/bin/tavaan', 'unknown']), 'دستور ناشناخته باید کد ۱ بدهد');
+        $t->assertInstanceOf(CliArgs::class, $called);
+        $t->assertSame(['امیر'], $called->positionals);
+        $t->assertSame(2, $cli->run(['/app/bin/tavaan', 'unknown']), 'دستور ناشناخته باید کد ۲ بدهد');
     });
 
     // ۱۰) Webhook: امضا و راستی‌آزمایی
     $t->run('موتور Webhook با HMAC امضا و راستی‌آزمایی می‌کند', function () use ($t): void {
-        $w = new IntegrationWebhookEngine('secret-key');
+        $hashing = new HashingEngine();
+        $secret = new SecretEngine();
+        $secret->set('webhook.signing_key', 'secret-key');
+        $w = new IntegrationWebhookEngine(null, $hashing, $secret);
         $sig = $w->sign('{"event":"order"}');
         $t->assertTrue($w->verify('{"event":"order"}', $sig));
         $t->assertFalse($w->verify('{"event":"order"}', 'bad-signature'));

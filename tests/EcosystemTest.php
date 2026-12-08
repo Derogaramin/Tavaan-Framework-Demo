@@ -94,7 +94,9 @@ return static function (TestRunner $t): void {
     $t->run('موتور Server Port دستور راه‌اندازی سرور توسعه را می‌دهد', function () use ($t): void {
         $sp = new ServerPortEngine('127.0.0.1', 8080);
         $cmd = $sp->listen(__DIR__);
-        $t->assertTrue(str_contains($cmd, 'php -S 127.0.0.1:8080'));
+        $t->assertTrue(in_array('php', $cmd, true));
+        $t->assertTrue(in_array('127.0.0.1:8080', $cmd, true));
+        $t->assertTrue(in_array(__DIR__, $cmd, true));
     });
 
     // ۷) Localization و Translation بومی (DoD #۳)
@@ -114,7 +116,9 @@ return static function (TestRunner $t): void {
 
     // ۸) Integration/Webhook و Deployment قابل استقرار (DoD #۴)
     $t->run('Webhook و Deployment قابل استقرار هستند', function () use ($t): void {
-        $w = new IntegrationWebhookEngine('tavaan-secret');
+        $secret = new \Tavaan\Engines\Secret\SecretEngine();
+        $secret->set('webhook.signing_key', 'tavaan-secret');
+        $w = new IntegrationWebhookEngine(null, new \Tavaan\Engines\Hashing\HashingEngine(), $secret);
         $sig = $w->sign('{"event":"deploy"}');
         $t->assertTrue($w->verify('{"event":"deploy"}', $sig));
         $dep = new DeploymentEngine();

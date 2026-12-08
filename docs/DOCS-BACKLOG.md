@@ -930,5 +930,66 @@
 - **AuditTrail minimal touch**: ۸ تست موجود سبز + ۳ تست جدید (M-1 cross-process، nested redaction، expanded denylist). SecurityMonitor مستثنی (گروه ۶b — grep تأیید: zero changes در `securitymonitor/`).
 - **~۲۵ VO ساخته شد**: LogLevel، LogEntry، LogHandlerContract، MemoryHandler، RotatingFileHandler، StderrHandler (Logger)؛ Tags، Histogram، Metric (Metrics)؛ Span، SpanEvent، TraceContext، Sampler (Tracer)؛ Violation (StaticAnalyzer)؛ Issue (CodeStyle)؛ Deprecation، DeprecationCatalog (DeprecationGuard)؛ DebugEntry، SafeDumper (Debug)؛ ProfileMark، Profile، Aggregate (Profiler)؛ EmittedEvent (EventEmitter)؛ Environment enum، Release، ReleaseResult، Deployer، CommandAllowlist (Deployment).
 - **manifests هم‌سنگ**: code `manifest()` + `engine.json` + `manifests/engine-N-*.json` هم‌زمان به‌روزرسانی شدند (dependsOn corrections). id/version/phase/group/number/layer برای هر ۱۱ موتور دست‌نخورده.
-- **انحرافات مستند**: (۱) Debug/Profiler بدون Config → enabled=true (نه false) برای حفظ ساخت بدون وابستگی در تست/توسعه (QualityEnginesTest با `new DebugEngine()` سبز می‌ماند)؛ با Config، `enabled` پیش‌فرض false. (۲) StaticAnalyzer `proc_open`/`popen` + `preg_replace /e` از قواعد پیش‌فرض حذف شدند — ProcessEngine فراهم‌کنندهٔ امن proc_open است (هدف موتور، معاف از خود-دروازه)؛ `/e` در PHP 8.4 غیرممکن (از 7.0 حذف). (۳) code-quality engines standalone fallback (file_get_contents مستقیم) وقتی FileEngine غایب است — تنها برای مسیر مطمئن (دروازهٔ CLI روی src/)؛ وقتی FileEngine تزریق‌شود PathGuard اجرا می‌شود.
+- **انحرافات مستند**: (۱) Debug/Profiler بدون Config → enabled=true (نه false) برای حفظ ساخت بدون وابستگی در تست/توسعه (QualityEnginesTest با `new DebugEngine()` سبز می‌ماند)؛ با Config، `enabled` پیش‌فرض false. (۲) StaticAnalyzer `proc_open`/`popen` + `preg_replace /e` از قواعد پیش‌فرض حذف شدند — ProcessEngine فراهم‌کنندهٔ امن proc_open است (هدف موتور، معاف از خود-درواده)؛ `/e` در PHP 8.4 غیرممکن (از 7.0 حذف). (۳) code-quality engines standalone fallback (file_get_contents مستقیم) وقتی FileEngine غایب است — تنها برای مسیر مطمئن (دروازهٔ CLI روی src/)؛ وقتی FileEngine تزریق‌شود PathGuard اجرا می‌شود.
 - وضعیت: [x] رفع‌شده (گروه ۹)
+
+---
+
+## گروه ۱۰ — Testing/Server/Integration (مکالمهٔ ۱۰ — انجام شده، گروه نهایی)
+
+### DOC-ENG-123 — IntegrationWebhookEngine (src/Engines/integrationwebhook/) — HALF-engine → کامل
+- نوع: [x] Path B (security-critical)
+- یافتهٔ کد: HALF-engine — فقط sign/verify با `hash_hmac`/`hash_equals` خام و ctor string secret. ۲ CRITICAL + ۳ HIGH: ارسال خروجی نبود (نه SSRF مهار)، ضد-replay نبود، شمای parse نبود، راز از ctor string (نه SecretEngine)، HMAC reimplement (نه HashingEngine).
+- تصحیح: ۲ CRITICAL — (۱) ارسال خروجی `deliver()` با HttpTransport (NetworkGuard SSRF — رد 169.254.169.254/127.0.0.1/private)؛ https-only + allowlist از Config + سقف ۲۵۶KB. (۲) ضد-replay `verifySigned()` با تلورانس ±۳۰۰s (Clock) + nonce با TTL (Cache) برای schemes زمان‌دار (Stripe/Slack). ۳ HIGH — راز از SecretEngine (`required()`، ConfigNotFound در غیبت)؛ HMAC/safeCompare به HashingEngine واگذار؛ parse شمای GitHub/Stripe/Slack/Generic (WebhookScheme enum). VOs: WebhookDelivery، WebhookSignature، SignedWebhook، WebhookScheme، WebhookUrl، WebhookVerifier (کمکی). `dependsOn`: `['engine.http-client','engine.hashing','engine.secret','engine.clock']` (was `[]`). Factory `create(?HttpTransport,?HashingEngine,?SecretEngine,?ClockEngine,?CacheEngine,?Config)` — optional-with-defaults + degrade gracefully (sign/verify بدون Http هم کار می‌کنند).
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-74 — ServerPortEngine (src/Engines/serverport/) — shell-string → array
+- نوع: [x] Path B (security-critical)
+- یافتهٔ کد: CRITICAL — `listen()` رشتهٔ شل `sprintf('php -S %s:%d -t %s', ...)` با docroot غیرپاک‌سازی‌شده (تزریق شل). HIGH — رد پورت ممتاز نبود، allowlist بستن نبود، بررسی در دسترس‌بودن پورت نبود.
+- تصحیح: CRITICAL — `listen()` آرایه-command `['php','-S',host:port,'-t',docroot]` برمی‌گرداند (آرگومان تک، verbatim، بدون جداساز شل — `public; rm -rf /` literal). ۳ HIGH — رد port<1024 مگر `server.allow_privileged=true`؛ رد 0.0.0.0/public مگر `server.bind_public=true`؛ `findFree(min,max)` با `socket_create`/`socket_bind`/`SO_REUSEADDR` و بستن در try/finally. VOs: BindAddress (scope loopback/private/public)، PortAllocation. بدون exec/shell_exec (grep). Factory `create(?host,?port,?Config)`.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-75 — PreloadEngine (src/Engines/preload/) — non-functional → real
+- نوع: [x] مغایر (CRITICAL non-functional)
+- یافتهٔ کد: CRITICAL — `script()` فقط کامنت می‌داد (هیچ `opcache_compile_file`/`require_once`). `add()` هر کلاسی می‌پذیرفت (ریسک include دلخواه).
+- تصحیح: CRITICAL — `loadFromConfig()` فهرست منجمد از Config (`preload.classes`) می‌خواند (بدون ورودی کاربر)، هر کلاس را با ReflectionClass حل می‌کند، مسیر را با PathGuard درون‌ریشه نگه می‌دارد (خروج/سیم‌لینک = PathTraversal)؛ `compile()` با `opcache_compile_file` (compile-only، degrade وقتی OPcache شروع نشده)؛ `script()` فراخوان‌های واقعی `opcache_compile_file(__DIR__.'/rel')`. HIGH — `add()` منسوخ/محدود (اعتبارسنجی نام کلاس، رد `/` و `..`). VOs: PreloadEntry، PreloadManifest، PreloadResult. `dependsOn`: `['engine.config','engine.file']` (was `[]`). Factory `create(?Config,?FileEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-76 — CliEngine (src/Engines/cli/) — exit-code + shell-helper
+- نوع: [x] مغایر جزئی
+- یافتهٔ کد: HIGH — `run()` همواره ۰ برمی‌گرداشت (کد خروج گرداننده منتشر نمی‌شد). MEDIUM — arg parsing خام، `--help` نبود، `shell()` نبود.
+- تصحیح: HIGH — `run()` کد خروج گرداننده را منتشر می‌کند (int→همان، null→۰، پرتاب→۱)؛ دستور ناشناخته → stderr + کد ۲. MEDIUM — تجزیهٔ آرگومان (`--flag`/`--opt=val`/`--opt val`/مکانی) به CliArgs تایپ‌شده؛ `--help`/`-h` فهرست دستورات؛ `shell()` به ProcessEngine (آرایه-command، ورودی `; rm -rf /` verbatim). VOs: CliCommand، CliArgument، CliArgs. dispatch خالص (بدون exec/shell_exec — grep). Factory `create(?ProcessEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-85 — TestRunnerEngine (src/Engines/testrunner/) — canonical ownership
+- نوع: [x] مغایر (CRITICAL duplicates framework TR)
+- یافتهٔ کد: CRITICAL — نزدیک‌کلون `tests/TestRunner.php` ولی بدتر (RuntimeException، بدون discovery/isolation). مالکیت اجرای تست مبهم.
+- تصحیح: CRITICAL — TestRunnerEngine مالک canonical شد (لایهٔ موتور، manifest-tracked)؛ `tests/TestRunner.php` به shim نازک روی موتور تبدیل شد (BC شفاف — همهٔ ۹۹۰ تست موجود سبز). HIGH — تاکسونومی: شکست ادعا → TestException (نه \RuntimeException)؛ `discover(dir)` فایل‌های `*Test.php` را می‌یابد → TestSuite؛ `runIsolated(suite)` زیرفرمان با مهلت (sleep→killed, ok=false, message='timeout') با ProcessEngine. نتایج ساختاریافته: TestResult/TestSuite/TestSummary + `toJson()` + `summary()`. VOs: TestResult، TestSuite، TestSummary، IsolatedRunner (کمکی). Factory `create(?ProcessEngine,?AssertionEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-86 — AssertionEngine (src/Engines/assertion/) — predicates → throwing
+- نوع: [x] مغایر جزئی
+- یافتهٔ کد: HIGH — `equal/true/false/throws/contains` هم bool برمی‌گرداندند (گزاره، نه ادعا) → caller باید بررسی+پرتاب کند (ریسک شکست خاموش). AssertionEngineException (CODE 9498) بلااستفاده.
+- تصحیح: HIGH — ادعاهای پرتاب‌کننده افزود: `assertEqual/assertTrue/assertFalse/assertNull/assertInstanceOf/assertCount/assertStringContains/assertEmpty/assertArrayHasKey` (هر شکست AssertionEngineException با پیام دوزبانه + expected/actual)؛ `assertThrows` استثنای گرفته‌شده را برمی‌گرداند. گزاره‌های BC محفوظ. VO: AssertionFailure. بدون eval/unserialize (grep). Factory `create()`.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-87 — MockEngine (src/Engines/mock/) — test-only guard + reflection mock
+- نوع: [x] مغایر جزئی
+- یافتهٔ کد: HIGH — بدون دروازهٔ فقط-تست (قابل استفاده در تولید). ماک مبتنی بر __call ساده، MockSpy `public array $calls` (جهش‌پذیر، بردار تزریق لاگ). بدون reflection-based mock.
+- تصحیح: HIGH — `doBoot()` دروازهٔ فقط-تست (APP_ENV=production → MockEngineException؛ نامشخص/تست مجاز تا Stack boot سبز بماند). `mock(classOrInterface, methodReturns)` با ReflectionClass: double رفتاری با __call (مقادیر ثابت + ثبت MockInvocation)؛ کلاس‌های final رد (cannot override، بدون eval). MockSpy بازطراحی‌شده با بافر private (رفع بردار) + `record()` تغییرناپذیر. VOs: MockSpec، MockInvocation. بدون eval/unserialize (grep). Factory `create(?Config)`.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-88 — FixtureEngine (src/Engines/fixture/) — in-memory KV → file+DB+teardown
+- نوع: [x] مغایر جزئی
+- یافتهٔ کد: HIGH — فقط KV درون‌حافظه‌ای. `load`/`seed`/`teardown` نبود. `get()` `$name` را در پیام استثنا interpolat می‌کرد (بردار تزریق لاگ).
+- تصحیح: HIGH — `load(relativePath)` با PathGuard (FileEngine.read، `../../etc/passwd` → PathTraversal) + parse JSON → FixtureSet؛ `seed(table, set)` با prepared statements (مقدار `'; DROP TABLE users; --` literal، quoteIdentifier برای ستون/جدول، بدون تزریق) + تراکنش باز برای teardown؛ `teardown()` rollback اگر تراکنش باز وگرنه `clear()` (idempotent). پیام استثنای `get()` از `\r\n\t` پاک می‌شود. VOs: FixtureSet، FixtureRow. `dependsOn`: `['engine.file']` (was `[]`). Factory `create(?FileEngine,?DatabaseEngine,?Transaction)` — optional-with-defaults + degrade.
+- وضعیت: [x] رفع‌شده (گروه ۱۰)
+
+### DOC-ENG-G10-CROSS — اصلاحات سراسری گروه ۱۰
+- **۳ CRITICAL**: (۱) IntegrationWebhook delivery+replay — ارسال خروجی با HttpTransport (NetworkGuard SSRF) + ضد-replay با nonce (Clock+Cache)؛ (۲) ServerPort shell-string→array — `listen()` آرایه-command (تزریق شل ناممکن)؛ (۳) Preload non-functional→real — `opcache_compile_file` واقعی + Config منجمد + PathGuard.
+- **Mock test-only guard**: `doBoot()` در تولید MockEngineException پرتاب می‌کند (APP_ENV=production)؛ Stack boot (APP_ENV نامشخص) سبز می‌ماند.
+- **TestRunner canonical ownership**: `tests/TestRunner.php` به shim نازک روی TestRunnerEngine تبدیل شد — BC شفاف، ۹۹۰ تست موجود سبز.
+- **~۲۲ VO ساخته شد**: WebhookDelivery، WebhookSignature، SignedWebhook، WebhookScheme، WebhookUrl، WebhookVerifier (IntegrationWebhook)؛ BindAddress، PortAllocation (ServerPort)؛ PreloadEntry، PreloadManifest، PreloadResult (Preload)؛ CliCommand، CliArgument، CliArgs (Cli)؛ TestResult، TestSuite، TestSummary، IsolatedRunner (TestRunner)؛ AssertionFailure (Assertion)؛ MockSpec، MockInvocation (Mock)؛ FixtureSet، FixtureRow (Fixture).
+- **manifests هم‌سنگ**: code `manifest()` + `engine.json` + `manifests/engine-N-*.json` هم‌زمان به‌روزرسانی شدند (dependsOn corrections برای ۱۲۳/۷۵/۸۸). id/version/phase/group/number/layer برای هر ۸ موتور دست‌نخورده.
+- **انحرافات مستند**: (۱) Mock isTestContext — مجاز مگر APP_ENV=production صریح (نه سختِ فقط-test) تا Stack boot سبز بماند؛ در تولید واقعی fail-closed. (۲) Mock double رفتاری است (نه structural subtype) — PHP نیازمند declare متدهای interface است و eval ممنون است؛ final-class refusal با ReflectionClass اجرا می‌شود. (۳) Preload compile وقتی OPcache شروع نشده (CLI enable_cli=0) degrade می‌کند (ok=true، بدون کامپایل واقعی)؛ با OPcache فعال، کامپایل واقعی. (۴) همگی optional-with-defaults ctor → manifest smoke tests با `create()` no-arg سبز.
+- وضعیت: [x] رفع‌شده (گروه ۱۰ — گروه نهایی، گروه‌های ۱-۱۰ کامل، فریمورک ۱۰۰٪ مهاجرت‌شده)

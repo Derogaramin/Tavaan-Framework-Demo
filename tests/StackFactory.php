@@ -163,30 +163,50 @@ function tavaanTestStack(): array
 
     // سرور و یکپارچه‌سازی (گام ۱۰)
     if (class_exists(Tavaan\Engines\IntegrationWebhook\IntegrationWebhookEngine::class)) {
-        $engines['engine.webhook'] = new Tavaan\Engines\IntegrationWebhook\IntegrationWebhookEngine();
+        // کلید امضای وب‌هوک روی یک SecretEngine اختصاصی ست می‌شود تا isHealthy
+        // (secret.has) برقرار باشد؛ Hashing/Clock/Http/Cache از پشته (با fallback).
+        $webhookSecret = new Tavaan\Engines\Secret\SecretEngine();
+        $webhookSecret->set('webhook.signing_key', 'tavaan-stack-webhook-' . bin2hex(random_bytes(8)));
+        $engines['engine.webhook'] = new Tavaan\Engines\IntegrationWebhook\IntegrationWebhookEngine(
+            $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
+            $engines['engine.hashing'] ?? new Tavaan\Engines\Hashing\HashingEngine(),
+            $webhookSecret,
+            $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
+            $engines['engine.cache'] ?? null,
+        );
     }
     if (class_exists(Tavaan\Engines\ServerPort\ServerPortEngine::class)) {
         $engines['engine.server-port'] = new Tavaan\Engines\ServerPort\ServerPortEngine();
     }
     if (class_exists(Tavaan\Engines\Preload\PreloadEngine::class)) {
-        $engines['engine.preload'] = new Tavaan\Engines\Preload\PreloadEngine();
+        $engines['engine.preload'] = new Tavaan\Engines\Preload\PreloadEngine(
+            $engines['engine.config'] ?? new Tavaan\Engines\Config(),
+            $engines['engine.file'] ?? new Tavaan\Engines\File\FileEngine(),
+        );
     }
     if (class_exists(Tavaan\Engines\Cli\CliEngine::class)) {
-        $engines['engine.cli'] = new Tavaan\Engines\Cli\CliEngine();
+        $engines['engine.cli'] = new Tavaan\Engines\Cli\CliEngine($engines['engine.process'] ?? null);
     }
 
     // تست، کیفیت، دیباگ، دامنه، استقرار (گام ۱۱)
     if (class_exists(Tavaan\Engines\TestRunner\TestRunnerEngine::class)) {
-        $engines['engine.test-runner'] = new Tavaan\Engines\TestRunner\TestRunnerEngine();
+        $engines['engine.test-runner'] = new Tavaan\Engines\TestRunner\TestRunnerEngine(
+            $engines['engine.process'] ?? null,
+            $engines['engine.assertion'] ?? null,
+        );
     }
     if (class_exists(Tavaan\Engines\Assertion\AssertionEngine::class)) {
         $engines['engine.assertion'] = new Tavaan\Engines\Assertion\AssertionEngine();
     }
     if (class_exists(Tavaan\Engines\Mock\MockEngine::class)) {
-        $engines['engine.mock'] = new Tavaan\Engines\Mock\MockEngine();
+        $engines['engine.mock'] = new Tavaan\Engines\Mock\MockEngine($engines['engine.config'] ?? null);
     }
     if (class_exists(Tavaan\Engines\Fixture\FixtureEngine::class)) {
-        $engines['engine.fixture'] = new Tavaan\Engines\Fixture\FixtureEngine();
+        $engines['engine.fixture'] = new Tavaan\Engines\Fixture\FixtureEngine(
+            $engines['engine.file'] ?? new Tavaan\Engines\File\FileEngine(),
+            $engines['engine.database'] ?? null,
+            $engines['engine.transaction'] ?? null,
+        );
     }
     if (class_exists(Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine::class)) {
         // گروه ۹: FileEngine PathGuard برای analyzeFile تزریق می‌شود.

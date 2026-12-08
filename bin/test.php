@@ -37,6 +37,7 @@ $suites = [
     'PersianEnginesTest'   => __DIR__ . '/../tests/PersianEnginesTest.php',
     'OrchestrationEnginesTest' => __DIR__ . '/../tests/OrchestrationEnginesTest.php',
     'QualityEnginesTest'   => __DIR__ . '/../tests/QualityEnginesTest.php',
+    'TestingServerIntegrationTest' => __DIR__ . '/../tests/TestingServerIntegrationTest.php',
     'EcosystemTest'        => __DIR__ . '/../tests/EcosystemTest.php',
     'AlignmentTest'        => __DIR__ . '/../tests/AlignmentTest.php',
     'ContractVersionTest'  => __DIR__ . '/../tests/Integration/ContractVersionTest.php',
