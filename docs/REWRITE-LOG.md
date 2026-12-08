@@ -411,3 +411,31 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual MEDIUM/LOW follow-up (DOC-FOLLOWUP-018، غیربلاک‌کننده):** (M-1 KEY) Translation `loadFromFile` از `include` استفاده می‌کند (Laravel lang-file convention؛ PathGuard + `<?php return` validation) — code-before-return رد می‌شود، code-after-return به‌وسیلهٔ semantics `return` inert است، امّا return-expression می‌تواند side-effect داشته باشد (`<?php return [system('id')];`)؛ **ریسک صعودی پنهان** اگر فایل‌های ترجمه-ever user-writable شوند → توصیه token_get_all strict یا `loadFromJsonFile` + docblock invariant؛ قابل‌قبول تحت مدل developer-authored. (L-1) TemplateCompiler disk cache write-only؛ (L-2) ViewSnapshot `make()` فقط in-memory views؛ (L-3) TemplateHelper optional deps به‌عنوان hard dependsOn؛ (L-4) Localization dynamic dependsOn؛ (L-5) FormBuilder checkbox/radio از old/errorFor عبور.
 
 **وضعیت گروه:** [x] ۷b انجام شده — تأیید Coordinator (۹.۰/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · **گروه ۷ کامل (۷a + ۷b = ۱۷ موتور Presentation & Web).**
+
+### گروه ۸ — ۸ موتور Persian-first (مکالمهٔ ۸، دور ۲)
+
+**۸ موتور بازنویسی شد:** PersianDate(77)، PersianNumber(78)، PersianString(79)، PersianValidation(80)، PersianPayment(81)، PersianSms(82)، PersianPost(83)، PersianAddress(84). **گروه ۸ کامل شد.**
+
+**۲ CRITICAL + ۲ باگ یکپارچگی رفع شد (دور ۱ + دور ۲):**
+- **PersianPayment Saman forgery (CRITICAL ×۲، دور ۲)**: دور ۱ Zarinpal `verify()` بسته شد (real `/Verify.json` + status===100 + amount compare). **امّا Sec دور ۱ رد داد** — `SamanDriver::verify()` هنوز forgeable بود: C1 `?? $expectedAmountRials` fallback + C2 `if ($provided===''||$amount==='') return $state==='OK'` bypass. Sec به‌طور تجربی "FORGED PAYMENT MARKED PAID" اثبات کرد. **دور ۲**: C1 fallback حذف + `array_key_exists` fail-closed + isSuccessState gate قبل از amount؛ C2 bypass حذف + Signature/Amount unconditionally required + HMAC-SHA1 via `hmacSha1` + `safeCompare`. تست C3: forged `{State:OK}` → throw، gateway-no-amount → throw، positive HMAC+amount → PAID.
+- **PersianString ZWNJ strip (CRITICAL، دور ۱)**: `normalize()` دیگر U+200C ZWNJ را حذف نمی‌کند (فقط U+200B + U+00AD). `normalizeLetters()` Arabic→Persian (ي→ی، ك→ک، ة→ه). `normalize('می‌رم') === 'می‌رم'`.
+- **H2 HMAC-SHA1 (دور ۲)**: `HashingEngine::hmacSha1()` اضافه شد (RFC 2202 TC2 verified)؛ SamanDriver از آن استفاده می‌کند (نه SHA-256) — دروازهٔ واقعی Saman اکنون تطابق می‌دهد.
+- **`قالب货币` contamination (دور ۱)**: Chinese token حذف شد.
+
+**۷ HIGH رفع شد:** PersianDate (Clock DI + JalaliDate VO + bounds + Persian format، الگوریتم Jalali صحیح حفظ)؛ PersianNumber (StringEngine delegation + Arabic-Indic + `spell()`)؛ PersianValidation (mobile tighten + StringEngine digit-normalize + `registerRules(ValidatorEngine)`، melli+IRIBAN صحیح حفظ)؛ PersianSms (RateLimit 3/10min + UCS-2 segments + verifyCode OTP + **دور ۲: PersianValidation injected**)؛ PersianPost (tracking validation + real HTTP + calculatePostage + **دور ۲: stub fallback حذف**)؛ PersianAddress (ctor required + Province enum + Address VO)؛ PersianPayment (callback allowlist + orderId binding + **دور ۲: fail-closed amount Zarinpal+Saman + Saman URL shaparak + vestigial Secret dropped**).
+
+**meta-defect (۸ factory no-arg) رفع شد**: ۷ factory با deps واقعی + ۱ no-arg (PersianString). **دور ۲**: vestigial SecretEngine از ۳ factory (Payment/Sms/Post) حذف شد.
+
+**۲۱ VO جدید**: JalaliDate, PersianMonth, Melli, Iban, PostalCode, Mobile, GatewayConfig, PaymentRequest, PaymentReceipt, Transaction, ProviderConfig, SmsMessage, SmsResult, SmsTemplate, PostConfig, TrackingResult, PostageQuote, Province, Address, HttpTransport + spell logic. **HttpTransport interface** (additive): HttpClientEngine implements آن؛ drivers type-hint (enables mocking)؛ NetworkGuard SSRF حفظ شد.
+
+**dependsOn اصلاح** (code↔disk هم‌سنگ): PersianDate→`[clock]`، PersianNumber→`[string]`، PersianValidation→`[string]`، PersianPayment→`[http-client,clock,hashing]` (دور ۲: secret حذف)، PersianSms→`[http-client,rate-limit,persian-validation]` (دور ۲: phantom dep + secret حذف)، PersianPost→`[http-client]` (دور ۲: secret حذف)، PersianAddress→`[persian-validation]` (wired)، PersianString→`[]`.
+
+**تست:** ۸۶۰→۹۱۴/۹۱۴ سبز (+۵۴ آزمون شامل Saman forgery C3، ZWNJ preserve، Arabic→Persian، Jalali known-points، melli/IRIBAN valid+invalid، SMS rate-limit، UCS-2 segments، positive Saman verify). gate ۱۱۷ okUnit/۰ نقص.
+
+**امنیتی:** Payment forgery بسته (هر دو درایور real HTTP verify + status gate + amount compare + signature)؛ SMS bombing بسته (RateLimit)؛ هیچ hardcoded secret؛ ReDoS-safe؛ IRIBAN/melli/Jalali صحیح (IR900540011880012345678901 valid mod-97=1، IR820... invalid mod-97=90 — Implementer درست، brief معماری اشتباه).
+
+**دور ۲ commits:** `307d7db` (دور ۱) + `f48643c` (دور ۲). Sec دور ۱ REJECT → دور ۲ → Sec APPROVE (CRITICAL=۰، هر مسیر حمله مسدود).
+
+**residual LOW follow-up (DOC-FOLLOWUP-019، غیربلاک‌کننده):** (L-1) SamanDriver docblock stale (کد سخت‌گیرانه‌تر از doc)؛ (L-2) تست non-zero amount mismatch assert نشده (کد پوشش می‌دهد)؛ (L-3) ۵ VO `?? new PersianValidationEngine()` fallback (standalone use)؛ (L-4) in-memory transaction store (orderId 128-bit random unforgeable، امّا restart loses pending → production needs Cache/DB — H1 documented)؛ (L-5) PersianSms per-template rate-limit (5 vs brief's 3)؛ (L-6) FarapayamakDriver `password` با legacy `sender` fallback.
+
+**وضعیت گروه:** [x] ۸ انجام شده — تأیید Coordinator (~۸.۵/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰، دور ۲) · **گروه ۸ کامل (۸ موتور Persian-first).**
