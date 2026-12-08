@@ -20,7 +20,7 @@ use Tavaan\Exception\Infrastructure\Network;
  * واقعاً استثنا می‌دهد (نه بازگرداندن ۳xx نهایی). URLها در استثناها
  * redact می‌شوند تا اعتبار/توکن نشت نکنند. وابستگی: بدون.
  */
-final class HttpClientEngine extends AbstractEngine
+final class HttpClientEngine extends AbstractEngine implements HttpTransport
 {
     private readonly NetworkGuard $guard;
 

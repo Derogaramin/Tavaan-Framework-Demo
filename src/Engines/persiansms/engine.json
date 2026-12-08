@@ -17,7 +17,11 @@
         "full"
     ],
     "survival": "non-vital",
-    "depends_on": [],
+    "depends_on": [
+        "engine.http-client",
+        "engine.rate-limit",
+        "engine.secret"
+    ],
     "swappable": true,
     "min_implementations": 1,
     "version": "0.1.0"

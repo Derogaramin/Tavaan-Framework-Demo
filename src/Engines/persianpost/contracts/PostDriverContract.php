@@ -9,6 +9,7 @@ interface PostDriverContract
 {
     public function name(): string;
 
-    /** @return array{status:string, delivered:bool} */
-    public function track(string $trackingCode): array;
+    public function track(string $trackingCode): TrackingResult;
+
+    public function calculatePostage(int $weightGrams, string $serviceType, string $originPostal, string $destPostal): PostageQuote;
 }

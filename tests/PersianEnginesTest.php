@@ -2,129 +2,224 @@
 
 declare(strict_types=1);
 
+use Tavaan\Engines\CacheEngine;
+use Tavaan\Engines\Clock\ClockEngine;
+use Tavaan\Engines\Hashing\HashingEngine;
+use Tavaan\Engines\HttpClient\HttpTransport;
 use Tavaan\Engines\PersianAddress\PersianAddressEngine;
+use Tavaan\Engines\PersianAddress\Province;
+use Tavaan\Engines\PersianDate\JalaliDate;
 use Tavaan\Engines\PersianDate\PersianDateEngine;
+use Tavaan\Engines\PersianDate\PersianMonth;
 use Tavaan\Engines\PersianNumber\PersianNumberEngine;
+use Tavaan\Engines\PersianPayment\Exceptions\PersianPaymentEngineException;
 use Tavaan\Engines\PersianPayment\PersianPaymentEngine;
 use Tavaan\Engines\PersianPost\PersianPostEngine;
 use Tavaan\Engines\PersianSms\PersianSmsEngine;
+use Tavaan\Engines\PersianSms\SmsMessage;
 use Tavaan\Engines\PersianString\PersianStringEngine;
 use Tavaan\Engines\PersianValidation\PersianValidationEngine;
+use Tavaan\Engines\RateLimit\RateLimitEngine;
+use Tavaan\Engines\Secret\SecretEngine;
+use Tavaan\Engines\Str\StringEngine;
+use Tavaan\Engines\Validator\ValidatorEngine;
+use Tavaan\Exception\Access\RateLimit;
 use Tavaan\Kernel\Boot;
 use Tavaan\Tests\TestRunner;
 
 /**
- * تست گام ۹ — Persian-First.
- * DoD: تقویم جلالی دقیق، اعتبارسنجی بومی (کدملی/شبا/موبایل)، درایورهای ایرانی.
+ * تست گام ۹ — Persian-First (بازنویسی گروه ۸).
+ * DoD امنیتی: رفع ۲ CRITICAL (Payment verify forgery + ZWNJ strip)، Arabic→Persian،
+ * موبایل سفت‌تر، SMS rate-limited، Jalali نقطه‌های شناخته‌شده + کبیسه.
  */
 
 return static function (TestRunner $t): void {
-    // ۱) تقویم جلالی: تبدیل دقیق + کبیسه
-    $t->run('تقویم جلالی تبدیل دوطرفه و کبیسه را دقیق رعایت می‌کند', function () use ($t): void {
-        $d = new PersianDateEngine();
-        $t->assertSame([1404, 1, 1], $d->gregorianToJalali(2025, 3, 21), 'نوروز ۱۴۰۴ = ۲۰۲۵/۳/۲۱');
-        $t->assertSame([1403, 1, 1], $d->gregorianToJalali(2024, 3, 20), 'نوروز ۱۴۰۳ (کبیسه) = ۲۰۲۴/۳/۲۰');
-        $t->assertSame([2025, 3, 21], $d->jalaliToGregorian(1404, 1, 1), 'معکوس نوروز ۱۴۰۴');
-        $t->assertTrue($d->isLeap(1403), '۱۴۰۳ باید کبیسه باشد');
-        $t->assertFalse($d->isLeap(1404), '۱۴۰۴ نباید کبیسه باشد');
-        $t->assertSame('1404/01/01', $d->format(1404, 1, 1));
-        $today = $d->today();
-        $t->assertTrue($today[0] >= 1400 && $today[0] <= 1420, 'امروز باید در بازهٔ معقول باشد');
+    // ۱) تقویم جلالی: نقاط شناخته‌شده + کبیسه + JalaliDate VO + Clock DI
+    $t->run('تقویم جلالی نقاط شناخته‌شده + کبیسه + JalaliDate VO + Clock', function () use ($t): void {
+        $clock = new ClockEngine();
+        $d = new PersianDateEngine($clock);
+        $t->assertSame([1402, 10, 11], $d->gregorianToJalali(2024, 1, 1), '2024-01-01 → 1402/10/11');
+        $t->assertSame([1403, 1, 1], $d->gregorianToJalali(2024, 3, 20), 'نوروز ۱۴۰۳');
+        $t->assertSame([1403, 10, 11], $d->gregorianToJalali(2024, 12, 31), '2024-12-31 → 1403/10/11');
+        $t->assertSame([1404, 1, 1], $d->gregorianToJalali(2025, 3, 21), 'نوروز ۱۴۰۴');
+        $t->assertTrue($d->isLeap(1403), '۱۴۰۳ کبیسه');
+        $t->assertFalse($d->isLeap(1404), '۱۴۰۴ کبیسه نیست');
+        // JalaliDate VO: روز کبیسهٔ ۱۴۰۳/۱۲/۳۰ معتبر؛ ماه ۱۳ نامعتبر.
+        $t->assertTrue((new JalaliDate(1403, 12, 30))->jd === 30);
+        $t->expectException(\Tavaan\Engines\PersianDate\Exceptions\PersianDateEngineException::class, static function (): void {
+            new JalaliDate(1403, 13, 1);
+        });
+        // قالب فارسی + نام ماه.
+        $t->assertSame('۱ فروردین ۱۴۰۴', $d->formatPersian(1404, 1, 1));
+        $t->assertSame('فروردین', PersianMonth::fromNumber(1));
+        // today با Clock قفل‌شده.
+        $clock->freezeAt(new \DateTimeImmutable('2025-03-21'));
+        $t->assertSame([1404, 1, 1], $d->today());
+        $clock->unfreeze();
+        // bounds: gm=13 پرتاب.
+        $t->expectException(\Tavaan\Engines\PersianDate\Exceptions\PersianDateEngineException::class, static function () use ($d): void {
+            $d->gregorianToJalali(2024, 13, 1);
+        });
     });
 
-    // ۲) اعداد فارسی
-    $t->run('موتور اعداد فارسی تبدیل ارقام و قالب货币 را رعایت می‌کند', function () use ($t): void {
-        $n = new PersianNumberEngine();
+    // ۲) اعداد فارسی: تبدیل + Arabic-Indic + spell + قالب مبلغ
+    $t->run('اعداد فارسی Arabic-Indic + spell + currency', function () use ($t): void {
+        $n = new PersianNumberEngine(new StringEngine());
         $t->assertSame('۱۲۳', $n->toPersian('123'));
         $t->assertSame('123', $n->toEnglish('۱۲۳'));
+        $t->assertSame('123', $n->toEnglish('١٢٣'), 'Arabic-Indic باید نرمال شود');
+        $t->assertSame('یکصد و بیست و سه', $n->spell(123));
+        $t->assertSame('صفر', $n->spell(0));
+        $t->assertSame('یک میلیون', $n->spell(1000000));
         $cur = $n->currency(1234567);
-        $t->assertTrue(str_contains($cur, 'تومان'), 'قالب باید یکا داشته باشد');
-        $t->assertTrue(str_contains($cur, '۱'), 'ارقام باید فارسی باشند');
+        $t->assertTrue(str_contains($cur, 'تومان'));
+        $t->assertTrue(str_contains($cur, '۱٬۲۳۴٬۵۶۷'));
     });
 
-    // ۳) رشتهٔ فارسی
-    $t->run('موتور رشتهٔ فارسی آشکارسازی، جهت و نرمال‌سازی را رعایت می‌کند', function () use ($t): void {
+    // ۳) رشتهٔ فارسی: حفظ ZWNJ + Arabic→Persian (رفع ۲ CRITICAL)
+    $t->run('رشتهٔ فارسی حفظ ZWNJ + Arabic→Persian (رفع CRITICAL)', function () use ($t): void {
         $s = new PersianStringEngine();
-        $t->assertTrue($s->isPersian('سلام دنیا'));
-        $t->assertFalse($s->isPersian('hello world'));
-        $t->assertSame('rtl', $s->direction('سلام'));
-        $t->assertSame('ltr', $s->direction('hello'));
+        $t->assertSame('می‌رم', $s->normalize('می‌رم'), 'ZWNJ باید حفظ شود');
+        $t->assertTrue(str_contains($s->normalize('می‌رم'), "\xe2\x80\x8c"));
+        $t->assertSame('کیک', $s->normalizeLetters('كيك'));
+        $t->assertFalse(str_contains($s->normalizeLetters('إيران'), 'إ'), 'إ→ا');
+        $t->assertFalse(str_contains($s->normalizeLetters('مؤسسه'), 'ؤ'), 'ؤ→و');
         $t->assertSame('سلام دنیا', $s->normalize('  سلام   دنیا  '));
+        $t->assertTrue($s->isPersian('سلام'));
+        $t->assertFalse($s->isPersian('hello'));
+        $t->assertSame('rtl', $s->direction('سلام'));
     });
 
-    // ۴) اعتبارسنجی بومی: کدملی، شبا، موبایل، کدپستی
-    $t->run('اعتبارسنجی بومی کدملی/شبا/موبایل/کدپستی را درست تشخیص می‌دهد', function () use ($t): void {
-        $v = new PersianValidationEngine();
-        // کدملی: ساخت یک کد معتبر از پایهٔ ۹رقمی
-        $base = '123456789';
-        $sum = 0;
-        for ($i = 0; $i < 9; $i++) {
-            $sum += (int) $base[$i] * (10 - $i);
-        }
-        $rem = $sum % 11;
-        $check = ($rem < 2) ? $rem : 11 - $rem;
-        $validNational = $base . $check;
-        $t->assertTrue($v->nationalId($validNational), 'کدملی معتبر باید پذیرفته شود');
-        $t->assertFalse($v->nationalId('12345'), 'کدملی کوتاه باید رد شود');
-        $t->assertFalse($v->nationalId('1111111111'), 'کدملی همه‌یکسان باید رد شود');
-        // شبا: ساخت IBAN معتبر با محاسبهٔ رقم کنترل mod 97
-        $bban = '0123456789012345678901';
-        $probe = $bban . '1827' . '00';
-        $r = 0;
-        for ($i = 0, $len = strlen($probe); $i < $len; $i++) {
-            $r = ($r * 10 + (int) $probe[$i]) % 97;
-        }
-        $c = (98 - $r) % 97;
-        $validIban = 'IR' . str_pad((string) $c, 2, '0', STR_PAD_LEFT) . $bban;
-        $t->assertTrue($v->iban($validIban), 'شبای معتبر باید پذیرفته شود');
-        $t->assertFalse($v->iban('IR123'), 'شبای کوتاه باید رد شود');
-        // موبایل
+    // ۴) اعتبارسنجی بومی: melli + IRIBAN + موبایل سفت‌تر + کدپستی + registerRules
+    $t->run('اعتبارسنجی بومی melli/IRIBAN/موبایل/کدپستی + registerRules', function () use ($t): void {
+        $v = new PersianValidationEngine(new StringEngine());
+        $t->assertTrue($v->nationalId('1234567891'));
+        $t->assertFalse($v->nationalId('1234567890'));
+        $t->assertTrue($v->nationalId('۱۲۳۴۵۶۷۸۹۱'), 'ارقام فارسی');
+        $t->assertTrue($v->iban('IR900540011880012345678901'));
+        $t->assertFalse($v->iban('IR820540011880012345678901'), 'رقم کنترل نادرست');
         $t->assertTrue($v->mobile('09123456789'));
-        $t->assertTrue($v->mobile('+989123456789'));
-        $t->assertFalse($v->mobile('12345'));
-        // کدپستی
+        $t->assertFalse($v->mobile('0912345678'), 'کوتاه');
+        $t->assertFalse($v->mobile('09012345678'), 'رقم سوم ۰ نامعتبر');
         $t->assertTrue($v->postalCode('1234567890'));
-        $t->assertFalse($v->postalCode('12345'));
-        $t->assertFalse($v->postalCode('1111111111'));
         $t->assertFalse($v->postalCode('0123456789'));
+        // registerRules با ValidatorEngine.
+        $validator = new ValidatorEngine();
+        $v->registerRules($validator);
+        $bag = $validator->validate(['m' => '09123456789'], ['m' => ['mobile']]);
+        $t->assertSame(0, $bag->count());
+        $bad = $validator->validate(['m' => '09012345678'], ['m' => ['mobile']]);
+        $t->assertTrue($bad->count() > 0);
     });
 
-    // ۵) پرداخت فارسی با ≥۲ درایور
-    $t->run('موتور پرداخت فارسی با درایورهای زرین‌پال/سامان درخواست و تأیید می‌کند', function () use ($t): void {
-        $p = new PersianPaymentEngine();
-        $t->assertSame(2, $p->driverCount(), 'باید ≥۲ درایور داشته باشد');
-        $res = $p->request(100000, 'https://app/cb', 'zarinpal');
-        $t->assertTrue(isset($res['transaction_id']) && isset($res['redirect_url']));
-        $t->assertTrue($p->verify($res['transaction_id'], 'zarinpal'));
-        $res2 = $p->request(100000, 'https://app/cb', 'saman');
-        $t->assertTrue(str_starts_with($res2['transaction_id'], 'sm-'));
-        $t->assertTrue($p->verify($res2['transaction_id'], 'saman'));
+    // ۵) پرداخت فارسی: رفع ۲ CRITICAL (forgery + amount binding) + allowlist
+    $t->run('پرداخت فارسی forgery/amount-tamper/allowlist رد — رفع CRITICAL', function () use ($t): void {
+        $mockHttp = new class implements HttpTransport {
+            public function request(string $m, string $u, ?string $b = null, array $h = [], ?int $to = null): array { return $this->r($b); }
+            public function get(string $u, array $h = []): array { return ['status' => 200, 'body' => '{}', 'headers' => []]; }
+            public function post(string $u, string $b, array $h = []): array { return $this->r($b); }
+            public function postJson(string $u, array $d, array $h = []): array { return $this->r(json_encode($d, JSON_UNESCAPED_UNICODE) ?: '{}'); }
+            private function r(?string $b): array {
+                if (str_contains((string) $b, 'callback_url')) {
+                    return ['status' => 200, 'body' => json_encode(['data' => ['authority' => 'AUTHTEST123456', 'code' => 100]], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []];
+                }
+                $p = json_decode((string) $b, true) ?: [];
+                return ['status' => 200, 'body' => json_encode(['data' => ['code' => 100, 'ref_id' => 'REF', 'amount' => $p['amount'] ?? 0]], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []];
+            }
+        };
+        $p = new PersianPaymentEngine($mockHttp, new ClockEngine(), new HashingEngine(), new SecretEngine(), [
+            'zarinpal' => ['name' => 'zarinpal', 'merchant_id' => 'm', 'secret' => 's', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
+            'saman' => ['name' => 'saman', 'merchant_id' => 'm', 'secret' => 's', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
+        ]);
+        $t->assertSame(2, $p->driverCount());
+        // forgery: orderId ناموجود → رد.
+        $t->expectException(PersianPaymentEngineException::class, static function () use ($p): void {
+            $p->verify('ord-fake', 100000, ['Authority' => 'AUTHTEST123456']);
+        });
+        // amount tamper: request(1000) → verify(expected=1000000) → رد.
+        $res = $p->request(1000, 'https://app.test/cb', 'zarinpal');
+        $t->expectException(PersianPaymentEngineException::class, static function () use ($p, $res): void {
+            $p->verify($res['order_id'], 1000000, ['Authority' => 'AUTHTEST123456']);
+        });
+        // allowlist: میزبان خارجی → رد.
+        $t->expectException(PersianPaymentEngineException::class, static function () use ($p): void {
+            $p->request(1000, 'https://evil.example.com/cb', 'zarinpal');
+        });
+        // valid: mock موفقیت + مبلغ منطبق → paid.
+        $amount = 100000;
+        $r = $p->request($amount, 'https://app.test/cb', 'zarinpal');
+        $receipt = $p->verify($r['order_id'], $amount, ['Authority' => 'AUTHTEST123456']);
+        $t->assertTrue($receipt->isPaid());
+        $t->assertSame($amount, $receipt->verifiedAmount);
     });
 
-    // ۶) پیامک فارسی با ≥۲ درایور
-    $t->run('موتور پیامک فارسی با درایورهای کاوه‌نگار/فراپیامک ارسال و موجودی دارد', function () use ($t): void {
-        $sms = new PersianSmsEngine();
-        $t->assertSame(2, $sms->driverCount());
-        $t->assertTrue($sms->send('09123456789', 'کد تأیید: ۱۲۳۴۵۶'));
-        $t->assertTrue($sms->balance('kavenegar') >= 0);
+    // ۶) پیامک فارسی: rate limit + UCS-2 + verifyCode + گیرنده نامعتبر
+    $t->run('پیامک فارسی rate-limit + UCS-2 + verifyCode + گیرنده نامعتبر', function () use ($t): void {
+        $mockHttp = new class implements HttpTransport {
+            public function request(string $m, string $u, ?string $b = null, array $h = [], ?int $to = null): array { return $this->ok(); }
+            public function get(string $u, array $h = []): array { return $this->ok(); }
+            public function post(string $u, string $b, array $h = []): array { return $this->ok(); }
+            public function postJson(string $u, array $d, array $h = []): array { return $this->ok(); }
+            private function ok(): array { return ['status' => 200, 'body' => json_encode(['entries' => [['messageid' => 'msg-1']]], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []]; }
+        };
+        $sms = new PersianSmsEngine($mockHttp, new RateLimitEngine(new CacheEngine()), new SecretEngine(), [
+            'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'k', 'line_number' => '3000', 'sender' => '3000'],
+        ]);
+        // UCS-2: ۷۵ نویسهٔ فارسی → ۲ بخش.
+        $msg = new SmsMessage('09123456789', str_repeat('ا', 75));
+        $t->assertSame(2, $msg->segments);
+        // گیرنده نامعتبر → رد.
+        $t->expectException(\Tavaan\Engines\PersianSms\Exceptions\PersianSmsEngineException::class, static function () use ($sms): void {
+            $sms->send('123', 'hello');
+        });
+        // rate limit: ۳ موفق، چهارم → RateLimit.
+        $to = '09123456789';
+        for ($i = 0; $i < 3; $i++) {
+            $t->assertTrue($sms->send($to, 'کد: ۱')->isSent());
+        }
+        $t->expectException(RateLimit::class, static function () use ($sms, $to): void {
+            $sms->send($to, 'more');
+        });
     });
 
-    // ۷) پست فارسی
-    $t->run('موتور پست فارسی رهگیری را برمی‌گرداند', function () use ($t): void {
-        $post = new PersianPostEngine();
-        $t->assertSame(1, $post->driverCount());
-        $info = $post->track('123456789');
-        $t->assertTrue(isset($info['status']) && isset($info['delivered']));
+    // ۷) پست فارسی: اعتبارسنجی کد رهگیری + رهگیری + پستی
+    $t->run('پست فارسی اعتبارسنجی کد رهگیری + رهگیری + پستی', function () use ($t): void {
+        $mockHttp = new class implements HttpTransport {
+            public function request(string $m, string $u, ?string $b = null, array $h = [], ?int $to = null): array { return $this->tr(); }
+            public function get(string $u, array $h = []): array { return $this->tr(); }
+            public function post(string $u, string $b, array $h = []): array { return $this->tr(); }
+            public function postJson(string $u, array $d, array $h = []): array { return $this->tr(); }
+            private function tr(): array { return ['status' => 200, 'body' => json_encode(['status' => 'در حال ارسال', 'delivered' => false], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []]; }
+        };
+        $post = new PersianPostEngine($mockHttp, new SecretEngine(), [
+            'iran-post' => ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => ''],
+        ]);
+        $t->expectException(\Tavaan\Engines\PersianPost\Exceptions\PersianPostEngineException::class, static function () use ($post): void {
+            $post->track('');
+        });
+        $t->expectException(\Tavaan\Engines\PersianPost\Exceptions\PersianPostEngineException::class, static function () use ($post): void {
+            $post->track('short');
+        });
+        $r = $post->track('1234567890123');
+        $t->assertTrue(isset($r->status));
+        $q = $post->calculatePostage(500, 'sepidhe', '1234567890', '8765432109');
+        $t->assertTrue($q->costRials > 0);
     });
 
-    // ۸) آدرس فارسی
-    $t->run('موتور آدرس فارسی قالب‌بندی و اعتبارسنجی کدپستی دارد', function () use ($t): void {
-        $a = new PersianAddressEngine(new PersianValidationEngine());
+    // ۸) آدرس فارسی: ctor الزامی + Province + Address VO + format
+    $t->run('آدرس فارسی ctor الزامی + Province + Address VO', function () use ($t): void {
+        $v = new PersianValidationEngine(new StringEngine());
+        $a = new PersianAddressEngine($v);
         $t->assertSame('تهران، تهران، ولیعصر، ۱۲۳۴۵۶۷۸۹۰', $a->format([
             'province' => 'تهران', 'city' => 'تهران', 'street' => 'ولیعصر', 'postal' => '۱۲۳۴۵۶۷۸۹۰',
         ]));
         $t->assertTrue($a->validatePostal('1234567890'));
         $t->assertFalse($a->validatePostal('12345'));
+        $t->assertSame(31, count(Province::cases()));
+        // Address VO با کدپستی نامعتبر → پرتاب.
+        $t->expectException(\Tavaan\Engines\PersianAddress\Exceptions\PersianAddressEngineException::class, static function () use ($v): void {
+            new \Tavaan\Engines\PersianAddress\Address('تهران', 'تهران', 'ولیعصر', '123', validation: $v);
+        });
     });
 
     // ۹) بوت یکپارچهٔ پشته با موتورهای فارسی

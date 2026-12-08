@@ -28,4 +28,4 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new PersianNumberEngine();
+return PersianNumberEngineFactory::create(new \Tavaan\Engines\Str\StringEngine());

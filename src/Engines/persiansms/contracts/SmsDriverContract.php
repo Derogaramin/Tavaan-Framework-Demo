@@ -9,7 +9,10 @@ interface SmsDriverContract
 {
     public function name(): string;
 
-    public function send(string $to, string $message): bool;
+    public function send(SmsMessage $message): SmsResult;
+
+    /** الگوی OTP (verify/lookup) — کاربرد اصلی پیامک ایرانی. */
+    public function verifyCode(string $to, SmsTemplate $template): SmsResult;
 
     public function balance(): int;
 }

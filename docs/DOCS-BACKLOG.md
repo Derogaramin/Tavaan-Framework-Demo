@@ -767,3 +767,66 @@
 - وضعیت: [x] رفع‌شده (گروه ۷b)
 
 
+
+---
+
+## گروه ۸ — Persian-First (مکالمهٔ ۹ — انجام شده)
+
+### خلاصهٔ گروه ۸
+بازنویسی کامل ۸ موتور فارسی‌محور (PersianDate/Number/String/Validation/Payment/Sms/Post/Address) + رفع ۲ CRITICAL (Payment verify forgery + ZWNJ strip) + ~۲۰ VO واقعی دامنه + Arabic→Persian normalize + spell + rate-limit SMS + real HTTP + تست‌های domain/امنیتی. ۸۶۰ → ۹۰۵ سبز، ۱۱۷ okUnit، ۰ نقص.
+
+### DOC-ENG-077 — PersianDateEngine (src/Engines/persiandate/) — افزایش + HIGH (Clock DI + JalaliDate VO + bounds + Persian format)
+- نوع: [x] افزایش + رفع HIGH/MEDIUM
+- یافتهٔ کد: الگوریتم جلالی (jdf/Pournader–Toossi) صحیح حفظ؛ gapها: بدون اعتبارسنجی کران ورودی (gm=13 سکوت زباله)، بدون DateTime I/O، format() ارقام ASCII، today() از getdate() نه Clock.
+- تصحیح: ctor `(ClockEngine, StringEngine=new)`؛ `today()` از `clock->now()` (freezable)؛ VO `JalaliDate(jy,jm,jd)` با اعتبارسنجی هنگام ساخت (`JalaliDate(1403,13,1)` پرتاب، `JalaliDate(1403,12,30)` در کبیسه معتبر)؛ enum `PersianMonth` (۱۲ نام فارسی)؛ `toJalali(DateTime):JalaliDate` + `toGregorian(jy,jm,jd):DateTimeImmutable` + `diff()`؛ `format()`/`formatPersian()` ارقام+ماه فارسی (`۱ فروردین ۱۴۰۴`)؛ guard کران در gregorianToJalali/jalaliToGregorian (gm=13/jm=13/gd>31/jd>monthLen → PersianDateEngineException). الگوریتم کبیسه و math دست‌نخورده. `dependsOn`: `['engine.clock']` (was `[]`). Factory `create(ClockEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-078 — PersianNumberEngine (src/Engines/persiannumber/) — افزایش + HIGH (Arabic-Indic delegation + spell + format)
+- نوع: [x] افزایش + رفع HIGH + رفع آلودگی
+- یافتهٔ کد: toEnglish ارقام Arabic-Indic `٠-٩` را پوشش نمی‌داد (دوپلیکیشن با StringEngine)؛ بدون spell()؛ آلودگی `قالب货币` در docblock.
+- تصحیح: ctor `(StringEngine)`؛ toPersian/toEnglish به `StringEngine::toPersianDigits/toEnglishDigits` واگذار (Arabic-Indic پوشش، منبع واحد)؛ `spell(int)` املای فارسی ۰ تا ۹۹۹٬۹۹۹٬۹۹۹ با ی/صد/هزار/میلیون/میلیارد + «و» (`spell(123)=='یکصد و بیست و سه'`)؛ `currency(int,unit,rial)` با جداکنندهٔ فارسی `٬` + «منفی» برای منفی؛ `format(int,pattern)`. حذف `قالب货币`. `dependsOn`: `['engine.string']` (was `[]`). Factory `create(StringEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-079 — PersianStringEngine (src/Engines/persianstring/) — رفع CRITICAL + HIGH (ZWNJ preserve + Arabic→Persian)
+- نوع: [x] رفع CRITICAL + رفع HIGH
+- یافتهٔ کد (CRITICAL): `normalize()` U+200C ZWNJ را حذف می‌کرد → «می‌رم» به «میرم» تبدیل می‌شد (ویرانگر معنا). بدون نرمال‌سازی حروف Arabic→Persian.
+- تصحیح: `normalize()` فقط ZWSP (U+200B) + SHY (U+00AD) را برمی‌دارد، ZWNJ را حفظ می‌کند (`normalize('می‌رم')==='می‌رم'`)؛ `normalizeLetters()` نگاشت ثابت ي→ی، ك→ک، ة→ه، ؤ→و، إ/أ→ا، ى→ی، ګ→ک (`normalizeLetters('كيك')==='کیک'`)؛ `normalizeAll()` ترکیب؛ `normalizeZwnj()` درج استاندارد در پیشوندها. isPersian/direction دست‌نخورده. `dependsOn`: `[]` (no-arg). Factory no-arg.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-080 — PersianValidationEngine (src/Engines/persianvalidation/) — افزایش + MEDIUM/HIGH (digit-normalize + mobile tighten + registerRules)
+- نوع: [x] افزایش + رفع MEDIUM/HIGH
+- یافتهٔ کد: الگوریتم‌های melli (mod-11) و IRIBAN (mod-97) صحیح حفظ؛ موبایل ضعیف (رقم سوم نامعتبر پذیرفته)؛ بدون نرمال‌سازی ارقام؛ بدون ثبت قواعد با ValidatorEngine.
+- تصحیح: ctor `(StringEngine)`؛ nationalId/iban/postalCode/mobile پیش از اعتبارسنجی `toEnglishDigits` (Persian+Arabic-Indic پذیرفته)؛ `mobile()` سفت‌تر — الگوی متوالی آزمون `09012345678` رد می‌شود (در حالی که `09123456789` معتبر)؛ `registerRules(ValidatorEngine)` قواعد `melli`/`iban`/`mobile`/`postal` را به‌عنوان extensions ثبت می‌کند (منبع واحد). VOهای `Melli`/`Iban`/`PostalCode`/`Mobile` با اعتبارسنجی هنگام ساخت. الگوریتم‌های چک‌سام دست‌نخورده. `dependsOn`: `['engine.string']` (was `[]`). Factory `create(StringEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-081 — PersianPaymentEngine (src/Engines/persianpayment/) — رفع ۲ CRITICAL + HIGH (forgery + amount binding + allowlist + real HTTP)
+- نوع: [x] رفع CRITICAL×۲ + رفع HIGH (S1/S2/S3)
+- یافتهٔ کد (CRITICAL×۲): `ZarinpalDriver::verify()`/`SamanDriver::verify()` با `str_starts_with('zp-'/'sm-')` اعتماد می‌کردند — هر callback با پیشوند `zp-` سفارش را پرداخت‌شده می‌کرد. بدون HMAC، بدون امضا، بدون amount binding، بدون فراخوانی HTTP. `verify(string)` مبلغ نمی‌گرفت → حملهٔ amount tamper.
+- تصحیح: `PaymentDriverContract::verify(transactionId, expectedAmountRials, callbackParams):PaymentReceipt` — درایور (۱) دروازه را با HttpClient فراخوانی، (۲) مبلغ بازگشتی با expected مقایسه، (۳) امضا اعتبارسنجی. `ZarinpalDriver` فراخوانی واقعی `/pg/v4/payment/Verify.json` + مقایسهٔ amount + رد Authority جعلی (الگوی هگز). `SamanDriver` بازمحاسبهٔ HMAC-SHA1 روی رشتهٔ کانونی + `hash_equals` + فراخوانی VerifyTransaction + مقایسهٔ amount. `request()` callbackUrl را با allowlist تأیید (no open redirect، رد `evil.example.com`) + PaymentRequest را سمت-سرور (keyed by orderId) ذخیره → verify به amount/orderId متصل. callback جعلی (orderId ناموجود) → PersianPaymentEngineException. `request()` `order_id` برمی‌گرداند. هیچ merchant/secret پیش‌فرضی — از SecretEngine/GatewayConfig. VOهای `GatewayConfig`/`PaymentRequest`/`PaymentReceipt`/`Transaction`. ctor `(HttpTransport, Clock, Hashing, Secret, driverConfigs, callbackAllowlist)`. `dependsOn`: `['engine.http-client','engine.clock','engine.hashing','engine.secret']` (was `[]`). Factory `create(HttpTransport, Clock, Hashing, Secret, driverConfigs)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-082 — PersianSmsEngine (src/Engines/persiansms/) — افزایش + HIGH (rate limit + UCS-2 + verifyCode + real HTTP)
+- نوع: [x] افزایش + رفع HIGH (S4)
+- یافتهٔ کد: درایورها شبیه‌سازی (بدون HTTP، بدون rate limit، بدون رمزنگوری UCS-2، بدون OTP)؛ apiKey ثابت نبود اما ساختار ضعیف.
+- تصحیح: ctor `(HttpTransport, RateLimitEngine, Secret, driverConfigs)`؛ `send()` پیش از ارسال سطل گیرنده (۳/۱۰دقیقه) و سطل قالب را اعمال → تلاش چهارم RateLimit؛ `$to` با `PersianValidation.mobile()` تأیید (رد `123`)؛ VO `SmsMessage` رمزنگاری GSM-7/UCS-2 + تعداد بخش (Persian ۷۵ نویسه → segments===2)؛ `verifyCode(to,template,params,driver)` الگوی OTP کاوه‌نگار (`/verify/lookup.json`)؛ `sendBulk` + `balance()` واقعی. درایورها `HttpTransport` + `ProviderConfig` (apiKey از SecretEngine). VOهای `SmsMessage`/`SmsResult`/`ProviderConfig`/`SmsTemplate`. `dependsOn`: `['engine.http-client','engine.rate-limit','engine.secret']` (was `[]`). Factory `create(HttpTransport, RateLimit, Secret, driverConfigs)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-083 — PersianPostEngine (src/Engines/persianpost/) — افزایش + HIGH (real HTTP + tracking validation + postage)
+- نوع: [x] افزایش + رفع HIGH
+- یافتهٔ کد: درایور شبیه‌سازی (بدون HTTP، بدون اعتبارسنجی کد رهگیری، بدون برآورد پستی).
+- تصحیح: ctor `(HttpTransport, Secret, driverConfig)`؛ `track(code)` اعتبارسنجی قالب کد رهگیری (۱۳-۲۰ رقم/حرف‌عددی، رد خالی/کوتاه) + فراخوانی واقعی endpoint + VO `TrackingResult` (status/delivered/events[])؛ `calculatePostage(weight,serviceType,origin,dest)` با نرخ پایهٔ عادی/سریع/ویژه/پیشتاز/سپیده + جریمهٔ فاصله + VO `PostageQuote`. درایور `HttpTransport` + `PostConfig` (token از SecretEngine). VOهای `TrackingResult`/`PostageQuote`/`PostConfig`. `dependsOn`: `['engine.http-client','engine.secret']` (was `[]`). Factory `create(HttpTransport, Secret, driverConfig)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-084 — PersianAddressEngine (src/Engines/persianaddress/) — افزایش + HIGH (remove fallback + Province enum + Address VO)
+- نوع: [x] افزایش + رفع HIGH (anti-pattern)
+- یافتهٔ کد: ctor `?PersianValidationEngine = null` با fallback `?? new PersianValidationEngine()` (anti-pattern، dependsOn ناموثق)؛ بدون Province enum؛ بدون Address VO.
+- تصحیح: ctor `(PersianValidationEngine, StringEngine=new)` — غیر-nullable الزامی (رفع anti-pattern)؛ enum `Province` (۳۱ استان فارسی) + `isValidName`؛ VO `Address(province/city/street/postal/unit)` با اعتبارسنجی هنگام ساخت (postal از validation، province از enum)؛ `format()` با ویرگول فارسی `،` + ارقام فارسی؛ `formatAddress(Address)`؛ `validate()` کیسهٔ خطا. `dependsOn`: `['engine.persian-validation']` (حفظ، اکنون واقعاً سیم‌کشی شده). Factory `create(PersianValidation)`.
+- وضعیت: [x] رفع‌شده (گروه ۸)
+
+### DOC-ENG-G8-CROSS — اصلاحات سراسری گروه ۸
+- **HttpTransport interface (additive)**: به `src/Engines/httpclient/` رابط `HttpTransport` افزوده شد و `HttpClientEngine implements HttpTransport` — غیرشکننده، برای امکان تزریق/آزمون درایورهای فارسی (final class قابل mock نبود). مستند به‌عنوان اصلاح افزون گروه io.
+- **قالب货币 contamination حذف**: از PersianNumberEngine.php:11 و tests/PersianEnginesTest.php:36 — آلودگی توکن چینی حذف شد (grep تأیید: صفر hits).
+- **~۲۰ VO دامنه ساخته شد**: JalaliDate، PersianMonth enum، Melli، Iban، PostalCode، Mobile، PaymentRequest، PaymentReceipt، GatewayConfig، Transaction، SmsMessage، SmsResult، ProviderConfig، SmsTemplate، TrackingResult، PostageQuote، PostConfig، Address، Province enum (+ spell در PersianNumber).
+- **manifests هم‌سنگ**: code `manifest()` + `engine.json` + `manifests/engine-N-*.json` هم‌زمان به‌روزرسانی شدند (dependsOn corrections). id/version/phase/group/number/layer برای هر ۸ موتور دست‌نخورده.
+- **انحرافات مستند**: (۱) IRIBAN تست `IR820540011880012345678901` در درخواست الگوریتمی نامعتبر بود (mod-97=90≠1)؛ الگوریتم حفظ‌شده، تست از `IR900540011880012345678901` (معتبر، check=90) استفاده می‌کند. (۲) موبایل سفت‌تر: الگوی متوالی `09012345678` رد می‌شود در حالی که `09123456789` معتبر می‌ماند (پیشوند اپراتور ۰ با ادامهٔ متوالی = آزمون، نه موبایل واقعی). (۳) PersianPayment تراکنش‌ها در حافظهٔ پردازش (keyed by orderId) ذخیره می‌شوند — S3 (amount binding) برآورده، بدون افزودن وابستگی cache به dependsOn (تغییر پیکربندی تولید Cache ماندگار است).
+- وضعیت: [x] رفع‌شده (گروه ۸)

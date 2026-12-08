@@ -7,9 +7,14 @@
     "layer": 1,
     "phase": 800,
     "group": "persian-first",
-    "profile": ["shared", "full"],
+    "profile": [
+        "shared",
+        "full"
+    ],
     "survival": "vital",
-    "depends_on": [],
+    "depends_on": [
+        "engine.clock"
+    ],
     "swappable": false,
     "min_implementations": 1,
     "version": "0.1.0"

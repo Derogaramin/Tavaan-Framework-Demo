@@ -17,7 +17,12 @@
         "full"
     ],
     "survival": "vital",
-    "depends_on": [],
+    "depends_on": [
+        "engine.http-client",
+        "engine.clock",
+        "engine.hashing",
+        "engine.secret"
+    ],
     "swappable": true,
     "min_implementations": 1,
     "version": "0.1.0"

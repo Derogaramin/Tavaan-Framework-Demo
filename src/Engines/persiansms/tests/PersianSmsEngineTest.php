@@ -2,19 +2,115 @@
 
 declare(strict_types=1);
 
+use Tavaan\Engines\CacheEngine;
+use Tavaan\Engines\HttpClient\HttpTransport;
+use Tavaan\Engines\PersianSms\Exceptions\PersianSmsEngineException;
 use Tavaan\Engines\PersianSms\PersianSmsEngine;
 use Tavaan\Engines\PersianSms\PersianSmsEngineFactory;
+use Tavaan\Engines\PersianSms\SmsMessage;
+use Tavaan\Engines\RateLimit\RateLimitEngine;
+use Tavaan\Engines\Secret\SecretEngine;
+use Tavaan\Exception\Access\RateLimit;
 use Tavaan\Tests\TestRunner;
 
 return static function (TestRunner $t): void {
-    $t->run('PersianSmsEngine مانیفست (مهاجرت‌شده)', function () use ($t): void {
-        try {
-            $e = PersianSmsEngineFactory::create();
-            $m = $e->manifest();
-            $t->assertTrue($m->id !== '', 'manifest id نباید خالی باشد');
-            $t->assertTrue($m->persianName !== '', 'manifest persianName نباید خالی باشد');
-        } catch (\Throwable $ex) {
-            $t->assertTrue(class_exists(PersianSmsEngine::class), 'کلاس موتور باید موجود باشد (' . $ex::class . ')');
+    // mock HttpTransport: /verify/lookup.json و /sms/send.json همگی messageId برمی‌گردانند.
+    $mockHttp = new class implements HttpTransport {
+        public function request(string $method, string $url, ?string $body = null, array $headers = [], ?int $timeout = null): array
+        {
+            return $this->ok();
         }
+
+        public function get(string $url, array $headers = []): array
+        {
+            return $this->ok();
+        }
+
+        public function post(string $url, string $body, array $headers = []): array
+        {
+            return $this->ok();
+        }
+
+        public function postJson(string $url, array $data, array $headers = []): array
+        {
+            return $this->ok();
+        }
+
+        private function ok(): array
+        {
+            return ['status' => 200, 'body' => json_encode(['entries' => [['messageid' => 'msg-123', 'cost' => 500]]], JSON_UNESCAPED_UNICODE) ?: '{}', 'headers' => []];
+        }
+    };
+
+    $freshRateLimit = static fn () => new RateLimitEngine(new CacheEngine());
+
+    $makeEngine = static function () use ($mockHttp, $freshRateLimit): PersianSmsEngine {
+        return new PersianSmsEngine(
+            $mockHttp,
+            $freshRateLimit(),
+            new SecretEngine(),
+            [
+                'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000'],
+                'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => 'test-pass'],
+            ],
+        );
+    };
+
+    $t->run('PersianSms مانیفست + dependsOn + ۲ درایور', function () use ($t, $makeEngine): void {
+        $e = $makeEngine();
+        $m = $e->manifest();
+        $t->assertSame('engine.persian-sms', $m->id);
+        $t->assertSame(['engine.http-client', 'engine.rate-limit', 'engine.secret'], $m->dependsOn);
+        $t->assertSame(2, $e->driverCount());
+    });
+
+    $t->run('PersianSms rate limit — تلاش چهارم به گیرنده رد (S4 HIGH)', function () use ($t, $mockHttp, $freshRateLimit): void {
+        $e = new PersianSmsEngine($mockHttp, $freshRateLimit(), new SecretEngine(), [
+            'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000'],
+        ]);
+        $to = '09123456789';
+        // ۳ ارسال موفق.
+        for ($i = 0; $i < 3; $i++) {
+            $r = $e->send($to, 'کد تأیید: ۱۲۳۴۵۶');
+            $t->assertTrue($r->isSent(), 'ارسال ' . ($i + 1) . ' باید موفق باشد');
+        }
+        // تلاش چهارم → RateLimit.
+        $t->expectException(RateLimit::class, static function () use ($e, $to): void {
+            $e->send($to, 'باز-muted');
+        });
+    });
+
+    $t->run('PersianSms SmsMessage UCS-2 — پیام فارسی ۷۵ نویسه → segments===2', function () use ($t): void {
+        $body = str_repeat('ا', 75); // ۷۵ نویسهٔ فارسی → UCS-2، ۷۰/بخش → ۲ بخش.
+        $msg = new SmsMessage('09123456789', $body);
+        $t->assertSame('ucs-2', $msg->encoding);
+        $t->assertSame(2, $msg->segments);
+        $gsm = new SmsMessage('09123456789', str_repeat('a', 160));
+        $t->assertSame('gsm-7', $gsm->encoding);
+        $t->assertSame(1, $gsm->segments);
+    });
+
+    $t->run('PersianSms verifyCode OTP — messageId برمی‌گردد (mock)', function () use ($t, $makeEngine): void {
+        $e = $makeEngine();
+        $r = $e->verifyCode('09123456789', 't1', ['token' => '123456']);
+        $t->assertTrue($r->isSent());
+        $t->assertTrue($r->messageId !== null);
+    });
+
+    $t->run('PersianSms گیرنده نامعتبر رد — پیش از ارسال', function () use ($t, $makeEngine): void {
+        $e = $makeEngine();
+        $t->expectException(PersianSmsEngineException::class, static function () use ($e): void {
+            $e->send('123', 'hello');
+        });
+    });
+
+    $t->run('PersianSms no hardcoded apiKey در موتور', function () use ($t): void {
+        $src = (string) file_get_contents(__DIR__ . '/../src/PersianSmsEngine.php');
+        $t->assertFalse(str_contains($src, "'API_KEY"), 'هیچ apiKey پیش‌فرضی');
+    });
+
+    $t->run('PersianSms factory create(...) نمونهٔ کارا', function () use ($t, $mockHttp, $freshRateLimit): void {
+        $e = PersianSmsEngineFactory::create($mockHttp, $freshRateLimit(), new SecretEngine(), []);
+        $t->assertTrue($e instanceof PersianSmsEngine);
     });
 };

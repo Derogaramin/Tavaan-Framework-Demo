@@ -28,4 +28,10 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new PersianPaymentEngine();
+return PersianPaymentEngineFactory::create(
+    new \Tavaan\Engines\HttpClient\HttpClientEngine(),
+    new \Tavaan\Engines\Clock\ClockEngine(),
+    new \Tavaan\Engines\Hashing\HashingEngine(),
+    new \Tavaan\Engines\Secret\SecretEngine(),
+    [],
+);

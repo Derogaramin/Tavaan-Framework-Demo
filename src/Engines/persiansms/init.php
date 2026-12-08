@@ -28,4 +28,9 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new PersianSmsEngine();
+return PersianSmsEngineFactory::create(
+    new \Tavaan\Engines\HttpClient\HttpClientEngine(),
+    new \Tavaan\Engines\RateLimit\RateLimitEngine(new \Tavaan\Engines\CacheEngine()),
+    new \Tavaan\Engines\Secret\SecretEngine(),
+    [],
+);

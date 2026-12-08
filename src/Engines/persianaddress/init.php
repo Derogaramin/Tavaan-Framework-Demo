@@ -28,4 +28,6 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new PersianAddressEngine();
+return PersianAddressEngineFactory::create(
+    new \Tavaan\Engines\PersianValidation\PersianValidationEngine(new \Tavaan\Engines\Str\StringEngine()),
+);

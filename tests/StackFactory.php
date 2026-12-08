@@ -106,30 +106,60 @@ function tavaanTestStack(): array
     }
 
     // موتورهای فارسی‌محور (گام ۹)
-    if (class_exists(Tavaan\Engines\PersianNumber\PersianNumberEngine::class)) {
-        $engines['engine.persian-number'] = new Tavaan\Engines\PersianNumber\PersianNumberEngine();
-    }
     if (class_exists(Tavaan\Engines\PersianString\PersianStringEngine::class)) {
         $engines['engine.persian-string'] = new Tavaan\Engines\PersianString\PersianStringEngine();
     }
+    if (class_exists(Tavaan\Engines\PersianNumber\PersianNumberEngine::class)) {
+        $engines['engine.persian-number'] = new Tavaan\Engines\PersianNumber\PersianNumberEngine(
+            $engines['engine.string'] ?? new Tavaan\Engines\Str\StringEngine(),
+        );
+    }
     if (class_exists(Tavaan\Engines\PersianDate\PersianDateEngine::class)) {
-        $engines['engine.persian-date'] = new Tavaan\Engines\PersianDate\PersianDateEngine();
+        $engines['engine.persian-date'] = new Tavaan\Engines\PersianDate\PersianDateEngine(
+            $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
+        );
     }
     if (class_exists(Tavaan\Engines\PersianValidation\PersianValidationEngine::class)) {
-        $engines['engine.persian-validation'] = new Tavaan\Engines\PersianValidation\PersianValidationEngine();
+        $persianValidation = new Tavaan\Engines\PersianValidation\PersianValidationEngine(
+            $engines['engine.string'] ?? new Tavaan\Engines\Str\StringEngine(),
+        );
+        $engines['engine.persian-validation'] = $persianValidation;
+    } else {
+        $persianValidation = null;
     }
     if (class_exists(Tavaan\Engines\PersianPayment\PersianPaymentEngine::class)) {
-        $engines['engine.persian-payment'] = new Tavaan\Engines\PersianPayment\PersianPaymentEngine();
+        $engines['engine.persian-payment'] = new Tavaan\Engines\PersianPayment\PersianPaymentEngine(
+            $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
+            $engines['engine.clock'] ?? new Tavaan\Engines\Clock\ClockEngine(),
+            $engines['engine.hashing'] ?? new Tavaan\Engines\Hashing\HashingEngine(),
+            $engines['engine.secret'] ?? new Tavaan\Engines\Secret\SecretEngine(),
+            [
+                'zarinpal' => ['name' => 'zarinpal', 'merchant_id' => 'test-merchant', 'secret' => 'test-secret', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
+                'saman' => ['name' => 'saman', 'merchant_id' => 'test-merchant', 'secret' => 'test-secret', 'callback_url' => 'https://app.test/cb', 'sandbox' => true],
+            ],
+        );
     }
     if (class_exists(Tavaan\Engines\PersianSms\PersianSmsEngine::class)) {
-        $engines['engine.persian-sms'] = new Tavaan\Engines\PersianSms\PersianSmsEngine();
+        $engines['engine.persian-sms'] = new Tavaan\Engines\PersianSms\PersianSmsEngine(
+            $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
+            $engines['engine.rate-limit'] ?? new Tavaan\Engines\RateLimit\RateLimitEngine($engines['engine.cache'] ?? new Tavaan\Engines\CacheEngine()),
+            $engines['engine.secret'] ?? new Tavaan\Engines\Secret\SecretEngine(),
+            [
+                'kavenegar' => ['name' => 'kavenegar', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => '3000'],
+                'farapayamak' => ['name' => 'farapayamak', 'api_key' => 'test-key', 'line_number' => '3000', 'sender' => 'test-pass'],
+            ],
+        );
     }
     if (class_exists(Tavaan\Engines\PersianPost\PersianPostEngine::class)) {
-        $engines['engine.persian-post'] = new Tavaan\Engines\PersianPost\PersianPostEngine();
+        $engines['engine.persian-post'] = new Tavaan\Engines\PersianPost\PersianPostEngine(
+            $engines['engine.http-client'] ?? new Tavaan\Engines\HttpClient\HttpClientEngine(),
+            $engines['engine.secret'] ?? new Tavaan\Engines\Secret\SecretEngine(),
+            ['iran-post' => ['name' => 'iran-post', 'base_url' => 'https://api.post.ir/v1', 'token' => '']],
+        );
     }
     if (class_exists(Tavaan\Engines\PersianAddress\PersianAddressEngine::class)) {
         $engines['engine.persian-address'] = new Tavaan\Engines\PersianAddress\PersianAddressEngine(
-            $engines['engine.persian-validation'] ?? null,
+            $persianValidation ?? new Tavaan\Engines\PersianValidation\PersianValidationEngine(new Tavaan\Engines\Str\StringEngine()),
         );
     }
 

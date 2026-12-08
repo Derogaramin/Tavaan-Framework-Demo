@@ -28,4 +28,4 @@ if (\defined('TAVAAN_KERNEL_ACTIVE') && \TAVAAN_KERNEL_ACTIVE === true) {
     }
 });
 
-return new PersianDateEngine();
+return PersianDateEngineFactory::create(new \Tavaan\Engines\Clock\ClockEngine());
