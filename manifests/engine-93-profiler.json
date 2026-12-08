@@ -7,9 +7,13 @@
     "layer": 2,
     "phase": 1080,
     "group": "debug",
-    "profile": ["full"],
+    "profile": [
+        "full"
+    ],
     "survival": "non-vital",
-    "depends_on": [],
+    "depends_on": [
+        "engine.config"
+    ],
     "swappable": false,
     "min_implementations": 1,
     "version": "0.1.0"

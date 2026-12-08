@@ -189,22 +189,25 @@ function tavaanTestStack(): array
         $engines['engine.fixture'] = new Tavaan\Engines\Fixture\FixtureEngine();
     }
     if (class_exists(Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine::class)) {
-        $engines['engine.static-analyzer'] = new Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine();
+        // گروه ۹: FileEngine PathGuard برای analyzeFile تزریق می‌شود.
+        $engines['engine.static-analyzer'] = new Tavaan\Engines\StaticAnalyzer\StaticAnalyzerEngine($engines['engine.file'] ?? null);
     }
     if (class_exists(Tavaan\Engines\CodeStyle\CodeStyleEngine::class)) {
-        $engines['engine.code-style'] = new Tavaan\Engines\CodeStyle\CodeStyleEngine();
+        $engines['engine.code-style'] = new Tavaan\Engines\CodeStyle\CodeStyleEngine($engines['engine.file'] ?? null);
     }
     if (class_exists(Tavaan\Engines\DeprecationGuard\DeprecationGuardEngine::class)) {
-        $engines['engine.deprecation-guard'] = new Tavaan\Engines\DeprecationGuard\DeprecationGuardEngine();
+        $engines['engine.deprecation-guard'] = new Tavaan\Engines\DeprecationGuard\DeprecationGuardEngine($engines['engine.file'] ?? null, $engines['engine.config'] ?? null);
     }
     if (class_exists(Tavaan\Engines\Debug\DebugEngine::class)) {
-        $engines['engine.debug'] = new Tavaan\Engines\Debug\DebugEngine();
+        // گروه ۹: Config دروازهٔ production (debug.enabled پیش‌فرض false).
+        $engines['engine.debug'] = new Tavaan\Engines\Debug\DebugEngine($engines['engine.config'] ?? null);
     }
     if (class_exists(Tavaan\Engines\Profiler\ProfilerEngine::class)) {
-        $engines['engine.profiler'] = new Tavaan\Engines\Profiler\ProfilerEngine();
+        $engines['engine.profiler'] = new Tavaan\Engines\Profiler\ProfilerEngine($engines['engine.config'] ?? null);
     }
     if (class_exists(Tavaan\Engines\EventEmitter\EventEmitterEngine::class)) {
-        $engines['engine.event-emitter'] = new Tavaan\Engines\EventEmitter\EventEmitterEngine();
+        // گروه ۹: on/off به EventBus واگذار می‌شود (اگر تزریق‌شده باشد).
+        $engines['engine.event-emitter'] = new Tavaan\Engines\EventEmitter\EventEmitterEngine($engines['engine.event-bus'] ?? null);
     }
     if (class_exists(Tavaan\Engines\DomainEvent\DomainEventEngine::class)) {
         // گروه ۵b (DOC-FOLLOWUP-010 resolved): DomainEvent به EventStoreSink (آداپتور
@@ -300,10 +303,24 @@ function tavaanTestStack(): array
 
     // رصدپذیری (گام ۶)
     if (class_exists(Tavaan\Engines\Logger\LoggerEngine::class)) {
-        $logger = new Tavaan\Engines\Logger\LoggerEngine($engines['engine.file'] ?? null);
+        // گروه ۹: Logger اکنون Clock (قطعی) + File (PathGuard) + Redactor (رداکت)
+        // تزریق می‌کند. Redactor هم‌نمونهٔ AuditTrail برای پنهان‌کردن بار حساس.
+        $logger = new Tavaan\Engines\Logger\LoggerEngine(
+            $engines['engine.clock'] ?? null,
+            $engines['engine.file'] ?? null,
+            new Tavaan\Engines\AuditTrail\Redactor(),
+        );
         $engines['engine.logger'] = $logger;
-        $engines['engine.metrics'] = new Tavaan\Engines\Metrics\MetricsEngine();
-        $engines['engine.tracer'] = new Tavaan\Engines\Tracer\TracerEngine();
+        // گروه ۹: Metrics اکنون CacheEngine واقعی تزریق می‌کند (شمارندهٔ توزیع‌شده).
+        $engines['engine.metrics'] = new Tavaan\Engines\Metrics\MetricsEngine(
+            $engines['engine.cache'] ?? null,
+            $engines['engine.clock'] ?? null,
+        );
+        $engines['engine.tracer'] = new Tavaan\Engines\Tracer\TracerEngine(
+            $logger,
+            $engines['engine.clock'] ?? null,
+            $engines['engine.ulid'] ?? null,
+        );
         // گروه ۶b: AuditTrail با Hashing + Clock + Logger + Audit + File + Redactor تزریق می‌شود.
         $engines['engine.audit-trail'] = new Tavaan\Engines\AuditTrail\AuditTrailEngine(
             $engines['engine.hashing'] ?? new Tavaan\Engines\Hashing\HashingEngine(),

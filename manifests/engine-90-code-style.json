@@ -7,9 +7,14 @@
     "layer": 2,
     "phase": 1050,
     "group": "code-quality",
-    "profile": ["shared", "full"],
+    "profile": [
+        "shared",
+        "full"
+    ],
     "survival": "non-vital",
-    "depends_on": [],
+    "depends_on": [
+        "engine.file"
+    ],
     "swappable": false,
     "min_implementations": 1,
     "version": "0.1.0"

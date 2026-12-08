@@ -45,6 +45,8 @@ $cli->command('gate', static function () use (&$gateExit): void {
     $saV = 0;
     $dgV = 0;
     $files = 0;
+    // ProcessEngine فراهم‌کنندهٔ امن proc_open است (هدف موتور)؛ معاف از خود-دروازه.
+    $exempt = ['src/Engines/process/src/ProcessEngine.php'];
     $rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS));
     foreach ($rii as $f) {
         if ($f->getExtension() !== 'php') {
@@ -52,6 +54,10 @@ $cli->command('gate', static function () use (&$gateExit): void {
         }
         ++$files;
         $p = $f->getPathname();
+        $rel = str_replace(dirname(__DIR__) . '/', '', $p);
+        if (in_array($rel, $exempt, true)) {
+            continue;
+        }
         $saV += count($sa->analyzeFile($p));
         $dgV += count($dg->scanFile($p));
     }

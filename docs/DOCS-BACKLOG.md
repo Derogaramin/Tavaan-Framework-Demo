@@ -852,3 +852,83 @@
 - **M-Farapayamak-field**: فیلد اختصاصی `?string $password = null` به `ProviderConfig` افزوده شد؛ `FarapayamakDriver` از آن استفاده می‌کند (با بازگشت legacy به `sender`)؛ کاوه‌نگار بی‌تأثیر.
 - **M-PersianPost-stub**: fallback سخت‌کد `base_url='https://api.post.ir/v1'` حذف شد؛ در نبود driverConfig، `ConfigInvalid` پرتاب می‌شود (fail-closed).
 - وضعیت: [x] رفع‌شده (گروه ۸ دور ۲)
+
+---
+
+## گروه ۹ — Observability/Debug/Quality/Devops (۱۱ موتور)
+
+### DOC-ENG-033 — LoggerEngine (src/Engines/logger/) — CRITICAL redaction + log injection
+- نوع: [x] رفع CRITICAL + HIGH
+- یافتهٔ کد: `log()` با `json_encode` مستقیم context را در فایل می‌نوشت (بدون رداکت)؛ `Logger->error('login failed', ['password'=>'abc', 'api_token'=>'xyz'])` متن‌باز در `logs/tavaan.log`؛ message خام با `\n` ذخیره می‌شد (تزریق خط). ctor فقط `?FileEngine` (بدون Clock قطعی، بدون Redactor).
+- تصحیح: Redactor (همان AuditTrail) پیش از ساخت رکورد به context اعمال می‌شود → password/api_token هرگز در فایل/حافظه؛ کنترل‌چارها (`\r\n\t\0` + `0x00-0x1F`) در `sanitize()` پاک می‌شوند (خط جعل نمی‌شود)؛ ctor `(ClockEngine?, FileEngine?, Redactor?, handlers[], logPath)`؛ ۸ سطح PSR-3 (LogLevel) + فیلتر آستانه؛ هندلرهای قابل‌تعویض (LogHandlerContract: MemoryHandler/RotatingFileHandler/StderrHandler)؛ چرخش بر اساس اندازه (۱۰MB، keep 5) + دسترسی 0600. ~۴ VO/handler. `dependsOn`: `['engine.file','engine.clock']` (was `['engine.file']`). Factory `create(ClockEngine, ?FileEngine, ?Redactor, handlers=[])`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-034 — MetricsEngine (src/Engines/metrics/) — HIGH phantom dep + histogram
+- نوع: [x] رفع HIGH phantom dep + بسط
+- یافتهٔ کد: declares `[cache]` ولی هرگز استفاده نمی‌کرد (phantom)؛ بدون برچسب/هیستوگرام/پنجرهٔ سرخوردن.
+- تصحیح: CacheEngine اکنون واقعی است (شمارندهٔ توزیع‌شده: دو نمونه با کش مشترک → همگرا)؛ Tags (اعتبارسنجی `[a-zA-Z0-9_:.-]` + رد PII شبیه‌ایمیل)؛ Histogram (باکت‌های قابل‌پیکربندی + p50/p90/p99)؛ پنجرهٔ سرخوردن timing (سقف ۱۰۰۰)؛ پاکسازی نام (`[a-zA-Z0-9_:.]`، ≤۱۲۸). VOهای Tags/Histogram/Metric. `dependsOn`: `['engine.cache']` (اکنون واقعی). Factory `create(?CacheEngine, ?ClockEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-035 — TracerEngine (src/Engines/tracer/) — HIGH phantom dep + W3C + استثنا
+- نوع: [x] رفع HIGH phantom dep + استثنا + بسط
+- یافتهٔ کد: declares `[logger]` ولی هرگز استفاده نمی‌کرد؛ استثنا از `Infrastructure\Process` (نه TracerEngineException)؛ بدون Span/TraceContext/Sampler.
+- تصحیح: LoggerEngine اکنون واقعی است (هدایت start/end به لاگ)؛ استثنا به `TracerEngineException` اصلاح شد (نه Process)؛ Span VO (درخت والد-فرزند + durationMs + attributes + events)؛ TraceContext W3C (`00-<trace>-<span>-01`) round-trip + inject/extract؛ Sampler (AlwaysOn/Off/Probabilistic)؛ SpanEvent؛ ULID برای traceId/spanId (یکتا در فرایندها). `dependsOn`: `['engine.logger','engine.clock']` (was `['engine.logger']`). Factory `create(LoggerEngine, ?ClockEngine, ?UlidEngine, ?Sampler)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-036 — AuditTrailEngine (src/Engines/audittrail/) — MINIMAL TOUCH (M-1 + L-3)
+- نوع: [x] رفع M-1 + L-3 (minimal touch)
+- یافتهٔ کد: (M-1) موتور تازه با فایل پر از رکورد ولی زنجیرهٔ درون‌حافظه‌ای خالی → `append` رکورد seq=1/prev=GENESIS می‌نوشت → `verifyChain` false-negative. (L-3) Redactor denylist فقط `[password,secret,token,authorization,cookie]` با `str_contains` خام → `api_key`/`session`/`iban`/`card`/`cvv`/`pin`/`bearer`/`private_key` را از دست می‌داد.
+- تصحیح: (M-1) در `append()`، اگر `chain === [] && file !== null`، زنجیره از فایل بذر می‌شود پیش از محاسبهٔ seq/prev. (L-3) denylist بسط یافت + تطبیق مرز-واژه‌ای (split روی `[^a-z0-9]+`) → `user_session`/`card_number` پنهان، `pin` در `spine` پرچم نمی‌خورد. ۸ تست موجود سبز ماند + ۳ تست جدید (cross-process، nested redaction، expanded denylist). `dependsOn`: بدون تغییر.
+- وضعیت: [x] رفع‌شده (گروه ۹، minimal touch)
+
+### DOC-ENG-089 — StaticAnalyzerEngine (src/Engines/staticanalyzer/) — MEDIUM token_get_all
+- نوع: [x] رفع MEDIUM + بسط
+- یافتهٔ کد: regex خام (false-positive در رشته/کامنت)؛ `analyzeFile` خاموش `[]` روی غیبت؛ بدون PathGuard؛ ~۴ قاعده.
+- تصحیح: مهاجرت به `token_get_all` (PHP-aware، بدون false-positive — `'no eval('` در رشته + `// eval(` در کامنت پرچم نمی‌خورد)؛ ~۱۵ قاعده (eval/exec/shell_exec/system/passthru/proc_open/popen/create_function/assert/extract/unserialize/var_dump/exit/mysql_*/mcrypt_*)؛ `isCall` فراخوانی متد (`->`/`::`) و تعریف (`function`) و `new` را رد می‌کند؛ FileEngine PathGuard برای analyzeFile (استاند-alone fallback برای مسیر مطمئن)؛ پیچیدگی سیکلوماتیک به ازای تابع؛ Violation VO (rule/severity/line/message). `dependsOn`: `['engine.file']` (was `[]`). Factory `create(?FileEngine)`. بدون اجرای کد.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-090 — CodeStyleEngine (src/Engines/codestyle/) — MEDIUM token_get_all + mb_strlen
+- نوع: [x] رفع MEDIUM + بسط
+- یافتهٔ کد: regex خام (`//` درون `'http://'` به‌عنوان کامنت تلقی می‌شد)؛ `strlen` (Persian/UTF-8 بیش‌شمارش)؛ بدون PathGuard.
+- تصحیح: `token_get_all` (دقیق در نادیده‌گرفتن کامنت)؛ `mb_strlen` UTF-8 (۱۲۱-بایت ASCII پرچم، ۶۵-کاراکتر فارسی پرچم‌نخورده)؛ ~۱۰ PSR-12 (طول خط، tab، فاصلهٔ پایانی، PascalCase کلاس، camelCase متد، تگ پایانی، declare(strict_types=1) برای فایل‌های کلاس‌دار)؛ FileEngine PathGuard؛ Issue VO (rule/line/column/message). `dependsOn`: `['engine.file']` (was `[]`). Factory `create(?FileEngine)`. بدون نوشتن فایل.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-091 — DeprecationGuardEngine (src/Engines/deprecationguard/) — MEDIUM token_get_all + @deprecated
+- نوع: [x] رفع MEDIUM + بسط
+- یافتهٔ کد: regex خام (false-positive در رشته)؛ بدون @deprecated annotation؛ بدون آگاهی نسخه.
+- تصحیح: `token_get_all` (بدون false-positive — `'use mysql_connect instead'` در رشته پرچم نمی‌خورد)؛ @deprecated annotation از T_DOC_COMMENT شناسایی + @see جایگزین؛ PHP-version-aware (تنوان ورودی‌های کاتالوگ با `deprecatedIn <= PHP_VERSION_ID` پرچم می‌خورند)؛ ~۲۰ builtin؛ `scan()` فقط builtin (backward-compat) + `deprecations()` شامل annotation (VO با source)؛ FileEngine PathGuard؛ VOهای Deprecation/DeprecationCatalog. `dependsOn`: `['engine.file']` (was `[]`). Factory `create(?FileEngine, ?Config)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-092 — DebugEngine (src/Engines/debug/) — CRITICAL prod gating + safe dumper
+- نوع: [x] رفع CRITICAL + بسط
+- یافتهٔ کد: `var_export` (crash روی ارجاع دورو)؛ بدون دروازهٔ production؛ بدون رداکت.
+- تصحیح: دروازهٔ production (`debug.enabled` پیش‌فرض false وقتی Config تزریق‌شود؛ بدون Config → enabled=true برای زمینهٔ توسعه)؛ SafeDumper جایگزین var_export (عمق ≤۵، visited-set با SplObjectStorage، Redactor برای کلیدهای حساس)؛ `backtrace()` پاک‌شده (basename + line + function، بدون مقدار آرگومان — `DEBUG_BACKTRACE_IGNORE_ARGS`)؛ سقف FIFO ۱۰۰۰۰؛ DebugEntry VO. `dependsOn`: `['engine.config']` (was `[]`). Factory `create(?Config, ?ClockEngine, ?Redactor)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-093 — ProfilerEngine (src/Engines/profiler/) — CRITICAL prod gating + ms
+- نوع: [x] رفع CRITICAL + بسط
+- یافتهٔ کد: خروجی ثانیه (نه ms)؛ `memoryDelta` روی نشان ناموجود ۰ خاموش برمی‌گرداند؛ بدون دروازهٔ production.
+- تصحیح: دروازهٔ production (`profiler.enabled` پیش‌فرض false وقتی Config تزریق‌شود؛ بدون Config → enabled=true)؛ استاندارد ms؛ `peakMemory()`؛ `aggregate(label)` (count/total/avg/min/max)؛ `profile()` (Profile VO کامل)؛ `memoryDelta`/`stop` روی نشان ناموجود استثنا (نه ۰ خاموش)؛ سقف ۱۰۰۰۰ نشان. VOهای ProfileMark/Profile/Aggregate. `dependsOn`: `['engine.config']` (was `[]`). Factory `create(?Config, ?ClockEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-094 — EventEmitterEngine (src/Engines/eventemitter/) — MEDIUM boundary clarify
+- نوع: [x] روشن‌سازی مرز + بسط
+- یافتهٔ کد: مرز مبهم با EventBus/EventDispatcher؛ بدون اعتبارسنجی نوع.
+- تصحیح: بازتعریف به‌عنوان «ضبط‌کنندهٔ رویداد دیباگ» (نه جایگزین EventBus/EventDispatcher)؛ `on(type, callable)`/`off(type, ?callable)` به EventBusEngine تزریق‌شده واگذار می‌کنند (no-op اگر غایب)؛ اعتبارسنجی نوع (`[a-zA-Z0-9._:-]`، ≤۱۲۸، ناخالی)؛ سقف FIFO ۱۰۰۰۰؛ EmittedEvent VO. `dependsOn`: `[]` (حفظ، ضبط‌کنندهٔ مستقل). Factory `create(?EventBusEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-124 — DeploymentEngine (src/Engines/deployment/) — Path B (real deploy/rollback)
+- نوع: [x] Path B (security-critical)
+- یافتهٔ کد: دروازهٔ CI callable-registry (safe-by-design) ولی هیچ‌یک از deploy/rollback/versioning واقعی را ارائه نمی‌داد.
+- تصحیح: Path B — deploy واقعی از طریق ProcessEngine (آرایه-command، بدون shell → مهار تزریق شل: version `"; rm -rf /` به‌عنوان آرگومان تک، verbatim، بدون گسترش)؛ CommandAllowlist (git/rsync/ln `-sfn`/php `artisan`/systemctl `reload`/composer `install` — هر فرمان خارج = DeploymentEngineException)؛ کلید استقرار از SecretEngine (هرگز hardcode/لاگ/استثنا)؛ Rbac auth (`can('deploy')` یا raise در non-dev بدون Rbac)؛ flag `enabled` (پیش‌فرض false)؛ ترقی محیط (dev→staging→prod، prod→dev رد)؛ جابجایی سیم‌لینک اتمیک (`ln -sfn releases/<v> current`)؛ rollback بدون حذف نسخهٔ شکست‌خورده (forensics)؛ ReleaseResult exception class+code (نه message — رداکت). enum Environment + VOهای Release/ReleaseResult/Deployer/CommandAllowlist. `dependsOn`: `['engine.process','engine.secret','engine.config']` (was `[]`). Factory `create(ProcessEngine, SecretEngine, ConfigEngine, ?RbacEngine)`.
+- وضعیت: [x] رفع‌شده (گروه ۹)
+
+### DOC-ENG-G9-CROSS — اصلاحات سراسری گروه ۹
+- **۲ CRITICAL**: (۱) Logger redaction — Redactor پیش از persist اعمال می‌شود (grep تأیید: zero plaintext password در فایل)؛ (۲) Debug/Profiler prod gating — `enabled` پیش‌فرض false وقتی Config تزریق‌شود.
+- **Deployment Path B تأیید**: ProcessEngine array-command (grep: zero `exec`/`shell_exec`/`system`/`passthru` در DeploymentEngine)؛ allowlist اجرا؛ SecretEngine keys؛ Rbac auth؛ atomic swap.
+- **token_get_all migration (۳ code-quality engines)**: StaticAnalyzer/CodeStyle/DeprecationGuard همگی از token_get_all استفاده می‌کنند (بدون اجرای کد، بدون false-positive در رشته/کامنت)؛ FileEngine PathGuard.
+- **AuditTrail minimal touch**: ۸ تست موجود سبز + ۳ تست جدید (M-1 cross-process، nested redaction، expanded denylist). SecurityMonitor مستثنی (گروه ۶b — grep تأیید: zero changes در `securitymonitor/`).
+- **~۲۵ VO ساخته شد**: LogLevel، LogEntry، LogHandlerContract، MemoryHandler، RotatingFileHandler، StderrHandler (Logger)؛ Tags، Histogram، Metric (Metrics)؛ Span، SpanEvent، TraceContext، Sampler (Tracer)؛ Violation (StaticAnalyzer)؛ Issue (CodeStyle)؛ Deprecation، DeprecationCatalog (DeprecationGuard)؛ DebugEntry، SafeDumper (Debug)؛ ProfileMark، Profile، Aggregate (Profiler)؛ EmittedEvent (EventEmitter)؛ Environment enum، Release، ReleaseResult، Deployer، CommandAllowlist (Deployment).
+- **manifests هم‌سنگ**: code `manifest()` + `engine.json` + `manifests/engine-N-*.json` هم‌زمان به‌روزرسانی شدند (dependsOn corrections). id/version/phase/group/number/layer برای هر ۱۱ موتور دست‌نخورده.
+- **انحرافات مستند**: (۱) Debug/Profiler بدون Config → enabled=true (نه false) برای حفظ ساخت بدون وابستگی در تست/توسعه (QualityEnginesTest با `new DebugEngine()` سبز می‌ماند)؛ با Config، `enabled` پیش‌فرض false. (۲) StaticAnalyzer `proc_open`/`popen` + `preg_replace /e` از قواعد پیش‌فرض حذف شدند — ProcessEngine فراهم‌کنندهٔ امن proc_open است (هدف موتور، معاف از خود-دروازه)؛ `/e` در PHP 8.4 غیرممکن (از 7.0 حذف). (۳) code-quality engines standalone fallback (file_get_contents مستقیم) وقتی FileEngine غایب است — تنها برای مسیر مطمئن (دروازهٔ CLI روی src/)؛ وقتی FileEngine تزریق‌شود PathGuard اجرا می‌شود.
+- وضعیت: [x] رفع‌شده (گروه ۹)

@@ -71,12 +71,18 @@ return static function (TestRunner $t): void {
         $dg = new DeprecationGuardEngine();
         $saV = 0;
         $dgV = 0;
+        // ProcessEngine فراهم‌کنندهٔ امن proc_open است (هدف موتور)؛ معاف از خود-دروازه.
+        $exempt = ['Engines/process/src/ProcessEngine.php'];
         $rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($srcRoot, RecursiveDirectoryIterator::SKIP_DOTS));
         foreach ($rii as $f) {
             if ($f->getExtension() !== 'php') {
                 continue;
             }
             $p = $f->getPathname();
+            $rel = str_replace($srcRoot . '/', '', $p);
+            if (in_array($rel, $exempt, true)) {
+                continue;
+            }
             $saV += count($sa->analyzeFile($p));
             $dgV += count($dg->scanFile($p));
         }

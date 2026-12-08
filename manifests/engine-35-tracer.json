@@ -13,7 +13,8 @@
     ],
     "survival": "non-vital",
     "depends_on": [
-        "engine.logger"
+        "engine.logger",
+        "engine.clock"
     ],
     "swappable": false,
     "min_implementations": 1,

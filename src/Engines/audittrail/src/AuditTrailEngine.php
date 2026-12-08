@@ -49,6 +49,12 @@ final class AuditTrailEngine extends AbstractEngine
     public function append(string $event, string $actor, array $payload = []): string
     {
         $payload = $this->redact($payload);
+        // گروه ۹ M-1: موتور تازه با فایل پر از رکورد ولی زنجیرهٔ درون‌حافظه‌ای خالی
+        // نباید seq=1/prev=GENESIS بنویسد (false-negative در verifyChain). پیش از
+        // محاسبهٔ seq/prev زنجیره از فایل بذر می‌شود.
+        if ($this->chain === [] && $this->file !== null) {
+            $this->chain = $this->readFromFile();
+        }
         $seq = count($this->chain) + 1;
         $prev = $seq === 1 ? self::GENESIS : $this->chain[$seq - 2]['hash'];
         $at = $this->clock->nowUtc()->format('c');

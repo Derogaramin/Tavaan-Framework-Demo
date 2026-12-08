@@ -153,4 +153,81 @@ return static function (TestRunner $t): void {
         $t->assertSame(480, $m->phase);
         $t->assertSame(['engine.hashing', 'engine.clock', 'engine.logger', 'engine.audit'], $m->dependsOn);
     });
+
+    // گروه ۹ M-1: cross-process append بعد از reload — بذر از فایل، seq/prev درست.
+    $t->run('AuditTrail M-1: موتور تازه + فایل ۳ رکورد → append رکورد ۴ → verifyChain true + seq=4', function () use ($t, $mk): void {
+        [$hashing, $clock] = $mk();
+        $file = new FileEngine();
+        $file->useRoot(sys_get_temp_dir() . '/tavaan-audit-m1-' . bin2hex(random_bytes(3)));
+        $file->ensureDirectory('audit');
+
+        // نخست: زنجیرهٔ ۳ رکوردی در فایل می‌نویسد.
+        $seed = new AuditTrailEngine($hashing, $clock, null, null, $file);
+        $seed->append('a', 'x', ['n' => 1]);
+        $seed->append('b', 'x', ['n' => 2]);
+        $hash3 = $seed->append('c', 'x', ['n' => 3]);
+
+        // موتور تازه با همان فایل: زنجیرهٔ درون‌حافظه‌ای خالی، ولی فایل پر است.
+        $reloaded = new AuditTrailEngine($hashing, $clock, null, null, $file);
+        $t->assertSame(0, $reloaded->length(), 'موتور تازه زنجیرهٔ درون‌حافظه‌ای خالی دارد');
+        // append رکورد چهارم: باید از فایل بذر شود، seq=4، prev=hash(r3).
+        $hash4 = $reloaded->append('d', 'x', ['n' => 4]);
+        $entries = $reloaded->entries();
+        $t->assertSame(4, $entries[3]['seq'], 'seq رکورد چهارم باید ۴ باشد (نه ۱)');
+        $t->assertSame($hash3, $entries[3]['prev'], 'prev رکورد چهارم باید هش رکورد سوم باشد');
+        $t->assertTrue($reloaded->verifyChain(), 'زنجیرهٔ cross-process باید معتبر باشد');
+    });
+
+    // گروه ۹ L-3: پنهان‌کردن بار تودرتو (nested recursion).
+    $t->run('AuditTrail L-3 Redactor: payload تودرتو → redaction عمیق', function () use ($t, $mk): void {
+        [$hashing, $clock] = $mk();
+        $trail = new AuditTrailEngine($hashing, $clock, null, null, null, new Redactor());
+        $trail->append('user.login', 'amir', [
+            'meta' => [
+                'password' => 'plain-secret',
+                'note' => 'keep',
+            ],
+            'nested' => [
+                'deep' => ['api_key' => 'abc', 'ok' => 1],
+            ],
+        ]);
+        $payload = $trail->entries()[0]['payload'];
+        $t->assertSame('[REDACTED]', $payload['meta']['password'], 'password تودرتو باید پنهان شود');
+        $t->assertSame('keep', $payload['meta']['note'], 'note غیرحساس نباید پنهان شود');
+        $t->assertSame('[REDACTED]', $payload['nested']['deep']['api_key'], 'api_key عمیق باید پنهان شود');
+        $t->assertSame(1, $payload['nested']['deep']['ok'], 'ok غیرحساس نباید پنهان شود');
+    });
+
+    // گروه ۹ L-3: بسط denylist + مرز-واژه‌ای.
+    $t->run('AuditTrail L-3 Redactor: api_key/session/iban/card/cvv/pin/bearer → [REDACTED]؛ حساسِ نادرست نه', function () use ($t, $mk): void {
+        [$hashing, $clock] = $mk();
+        $trail = new AuditTrailEngine($hashing, $clock, null, null, null, new Redactor());
+        $trail->append('evt', 'x', [
+            'api_key' => 'k',
+            'session' => 's',
+            'iban' => 'IR',
+            'card' => '4111',
+            'cvv' => '123',
+            'pin' => '456',
+            'bearer' => 't',
+            'refresh_token' => 'r',
+            'private_key' => 'p',
+            'user_session' => 'us', // مرز-واژه‌ای: قطعهٔ session → پنهان
+            'username' => 'amir', // غیرحساس
+            'spine' => 'no', // مرز-واژه‌ای: pin در spine نباید پرچم بخورد
+        ]);
+        $payload = $trail->entries()[0]['payload'];
+        $t->assertSame('[REDACTED]', $payload['api_key']);
+        $t->assertSame('[REDACTED]', $payload['session']);
+        $t->assertSame('[REDACTED]', $payload['iban']);
+        $t->assertSame('[REDACTED]', $payload['card']);
+        $t->assertSame('[REDACTED]', $payload['cvv']);
+        $t->assertSame('[REDACTED]', $payload['pin']);
+        $t->assertSame('[REDACTED]', $payload['bearer']);
+        $t->assertSame('[REDACTED]', $payload['refresh_token']);
+        $t->assertSame('[REDACTED]', $payload['private_key']);
+        $t->assertSame('[REDACTED]', $payload['user_session'], 'مرز-واژه‌ای: user_session باید پنهان شود');
+        $t->assertSame('amir', $payload['username']);
+        $t->assertSame('no', $payload['spine'], 'مرز-واژه‌ای: pin در spine نباید پرچم بخورد');
+    });
 };
