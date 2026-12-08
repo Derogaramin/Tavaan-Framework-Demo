@@ -13,7 +13,7 @@
 | ۴ | Persistence | SchemaBuilder, Migration, Transaction, ConnectionPool, Database, QueryBuilder, Seeder, Repository | ۸ | ✅ انجام (مکالمهٔ ۴) |
 | ۵ | ORM & Domain | Hydrator, Dto, RelationshipManager, Pagination, SoftDelete, EntityFactory, IdentityMap, LazyProxy, UnitOfWork, Timestampable, Collection, OrmCore, ValueObject, DomainEvent | ۱۴ | ✅ کامل (مکالمهٔ ۵) |
 | ۶ | Security | Captcha, Secret, Hashing, Password, Rbac, SecurityMonitor, Audit, Encryption, Honeypot, RateLimit, Csrf, FileSessionDriver, Session, Auth | ۱۴ | ✅ ۶a · ✅ ۶b (مکالمهٔ ۶) — کامل |
-| ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ✅ ۷a (مکالمهٔ ۷) · ⬜ ۷b |
+| ۷ | Presentation & Web | Localization, Validator, Middleware, FlashMessages, Asset, UrlGenerator, Request, Response, ViewComposer, Translation, TemplateHelper, Router, Theme, ErrorBag, View, FormBuilder, TemplateCompiler | ۱۷ | ✅ ۷a · ✅ ۷b (مکالمهٔ ۷) — کامل |
 | ۸ | Persian-first | PersianNumber, PersianString, PersianSms, PersianValidation, PersianPost, PersianPayment, PersianDate, PersianAddress | ۸ | ⬜ |
 | ۹ | Observability & Debug & Quality & Devops | Metrics, AuditTrail, Tracer, Logger, Debug, Profiler, EventEmitter, StaticAnalyzer, DeprecationGuard, CodeStyle, Deployment | ۱۱ | ⬜ |
 | ۱۰ | Testing & Server & Integration | Fixture, TestRunner, Assertion, Mock, Cli, Preload, ServerPort, IntegrationWebhook | ۸ | ⬜ |
@@ -155,4 +155,17 @@
 - [x] بازبینی QG (APPROVE) + Sec (APPROVE — هر ۲ CRITICAL با تست اثبات‌شده بسته شد)
 - [x] dependsOn اصلاح (Router→[]، Middleware→[]، Validator→[] phantom+reversed-phase، FlashMessages→[session] view حذف)
 - [x] امتیاز ≥ ۸ و تأیید Coordinator (۸.۸/۱۰، حداقل محور ۸.۰)
+- [x] مستندسازی و کامیت/پوش
+
+### گروه ۷b — Rendering ✅ (۸ موتور)
+وضعیت: [x] انجام شده (مکالمهٔ ۷) — **گروه ۷ کامل (۷a + ۷b = ۱۷ موتور)**
+موتورها: ViewEngine(42), ViewComposerEngine(102), TemplateHelperEngine(100), TemplateCompilerEngine(99), FormBuilderEngine(103), ThemeEngine(43), LocalizationEngine(95), TranslationEngine(96)
+امتیاز روبریک ۷b: امنیت ۹.۴/۱۰ | معماری ۹.۰/۱۰ | صحت ۹.۰/۱۰ | نگهداری ۹.۰/۱۰ | Production ۸.۰/۱۰ | **میانگین ۹.۰/۱۰**
+- [x] تحلیل و طرح Architect (Explore — ۱ CRITICAL: Translation XSS interpolation؛ باگ یکپارچگی نام فیلد CSRF `_csrf` vs `_csrf_token`؛ View factory broken TypeError؛ dead test assertion؛ ~۷ HIGH؛ ۷ phantom dependsOn؛ ۸ factory no-arg)
+- [x] پیاده‌سازی (commit ede6f21 — رفع ۱ CRITICAL + ۳ باگ یکپارچگی + ۷ HIGH + ۶ factory + ۷ phantom dependsOn + ۳ VO جدید + ۸ استثنای dead حذف + ۷۷ آزمون)
+- [x] تست‌ها سبز (۷۸۳→۸۶۰/۸۶۰)
+- [x] gate سبز (۱۱۷ okUnit / ۰ نقص)
+- [x] بازبینی QG (APPROVE) + Sec (APPROVE — CRITICAL Translation XSS با ۲ تست‌suite اثبات‌شده بسته شد؛ TemplateCompiler/FormBuilder XSS escape حفظ شد)
+- [x] dependsOn اصلاح (ViewComposer→[]، TemplateHelper→[csrf,url-generator,asset,translation]، Theme→[file,view]، FormBuilder→[csrf]، TemplateCompiler→[file] real، Translation→[file] real)
+- [x] امتیاز ≥ ۸ و تأیید Coordinator (۹.۰/۱۰، حداقل محور ۸.۰)
 - [x] مستندسازی و کامیت/پوش

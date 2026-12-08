@@ -380,3 +380,34 @@ origin/main (1fd039f، پس از گروه ۴): ۵۴۲/۵۴۲ سبز، ۱۱۷ okU
 **residual MEDIUM/LOW follow-up (DOC-FOLLOWUP-017، غیربلاک‌کننده، همگی defense-in-depth، NONE HTTP-triggered):** (M-1) SetCookie path/domain اعتبارسنجی CRLF نمی‌شوند (render() bypass؛ production `header()` mitigates)؛ (M-2) Router custom `{param:regex}` اعتبارسنجی نمی‌شود (dev-supplied)؛ (M-3) UrlGenerator `safeHost()` به `HTTP_HOST` اعتماد می‌کند بدون allowlist؛ (M-4) Validator `regex:` length-cap از catastrophic backtracking جلوگیری نمی‌کند (dev-only)؛ (L-1) Asset `version()` از `assertSafeRelative` عبور می‌کند (mitigated توسط PathGuard)؛ (L-2) UrlGenerator مستقیم `$_SERVER` می‌خواند (testability)؛ (L-3) fromGlobals ۷ پارامتر.
 
 **وضعیت گروه:** [x] ۷a انجام شده — تأیید Coordinator (۸.۸/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · [ ] ۷b پیگیری (View/ViewComposer/TemplateHelper/TemplateCompiler/FormBuilder/Theme/Localization/Translation — ۸ موتور rendering).
+
+### گروه ۷b — ۸ موتور Rendering Presentation (مکالمهٔ ۷ ادامه)
+
+**۸ موتور بازنویسی شد:** ViewEngine(42)، ViewComposerEngine(102)، TemplateHelperEngine(100)، TemplateCompilerEngine(99)، FormBuilderEngine(103)، ThemeEngine(43)، LocalizationEngine(95)، TranslationEngine(96). **گروه ۷ کامل شد (۷a + ۷b = ۱۷ موتور).**
+
+**۱ CRITICAL + ۳ باگ یکپارچگی رفع شد:**
+- **Translation XSS interpolation (CRITICAL)**: `trans()` اکنون هر پارامتر را با `htmlspecialchars(ENT_QUOTES, 'UTF-8')` در زمان interpolation escape می‌کند (دفاع در عمق — حتی اگر خروجی raw echo شود). `$raw=true` برای پارامترهای مورداعتماد. `transChoice` همواره escape. **تست اثبات‌شده**: `trans('greet','fa',['name'=>'<script>'])` → `&lt;script&gt;`.
+- **View factory broken (TypeError)**: `ViewEngineFactory::create(TemplateCompilerEngine, ?FileEngine)` — قبلاً no-arg → TypeError (ctor به compiler نیاز داشت). رفع شد.
+- **CSRF field-name integration bug**: TemplateHelper `_csrf` در برابر CsrfEngine `_csrf_token` → فرم‌ها در اعتبارسنجی CSRF شکست می‌خوردند. اکنون همه‌جا `_csrf_token` (واگذاری به `Csrf::field()`). PresentationTest workaround حذف شد.
+- **Dead test assertion**: `PresentationTest.php:128` — هر دو شاخهٔ ternary `'توان'` بود (همیشه pass). اکنون assertion واقعی روی خروجی composer.
+
+**۷ HIGH رفع شد:**
+- **View**: factory fix + hub services (`share/make/addPath`) + `ViewSnapshot` VO + `ViewNotFound` guard + `assertSafeViewName`. `dependsOn: [template-compiler]`.
+- **FormBuilder**: CsrfEngine DI (auto-CSRF `_csrf_token` + `_method` spoofing برای PUT/PATCH/DELETE) + `withErrors(ErrorBag)` + `old()` repopulation + select/textarea/checkbox/radio/label/button + **XSS escape PRESERVED** (هر ۱۳ خروجی). `dependsOn: [csrf]` (phantom view+validator حذف).
+- **TemplateHelper**: real CsrfEngine (`csrfField`→`Csrf::field`، `_csrf_token`) + `url/asset/trans/method_field/old` delegation + `e()` preserved + phantom view حذف. `dependsOn: [csrf,url-generator,asset,translation]`.
+- **TemplateCompiler**: FileEngine DI + `compile/render` split + `CompiledTemplate` VO + serialized cache (NOT executable PHP) + single-pass alternation regex (double-processing fix) + **XSS escape PRESERVED** (`{{ }}`→htmlspecialchars، `{{{ }}}`→raw، `{{ $var }}` rejected) + SSTI-safe (no eval) + ReDoS-safe (bounded char class). `dependsOn: [file]` (real).
+- **Theme**: FileEngine + optional ViewEngine DI + `addThemePath` (disk via PathGuard) + `assertSafeViewName` + View bridge + fallback chain (active→parent→default). `dependsOn: [file, view]`.
+- **ViewComposer**: phantom view حذف (`[]`) + non-array return→exception + wildcard `*`.
+- **Localization**: `LocaleConfig` VO + optional Session persistence + `negotiate(Accept-Language)` + Persian-first (fa/rtl). `dependsOn: []`.
+
+**meta-defect (۸ factory no-arg) رفع شد**: ۶ factory با deps واقعی (View/Translation/FormBuilder/TemplateHelper/TemplateCompiler/Theme) + ۲ no-arg درست (ViewComposer/Localization).
+
+**۷ phantom dependsOn اصلاح** (code↔disk JSON هم‌سنگ): ViewComposer→`[]`، TemplateHelper→`[csrf,url-generator,asset,translation]`، Theme→`[file,view]`، FormBuilder→`[csrf]`، TemplateCompiler→`[file]` real، Translation→`[file]` real. View `[template-compiler]` + Localization `[]` حفظ.
+
+**۳ VO جدید**: `ViewSnapshot`، `CompiledTemplate`، `LocaleConfig`. **۸ استثنای dead حذف** (استفاده از exception tree مرکزی).
+
+**تست:** ۷۸۳→۸۶۰/۸۶۰ سبز (+۷۷ آزمون شامل Translation XSS escape + `$raw` + transChoice + PathTraversal، View factory+hub+XSS، TemplateCompiler escape PRESERVED + ReDoS + SSTI + cache serialized، FormBuilder CSRF+ErrorBag+old+escape، Theme path-traversal، TemplateHelper csrf_field name، ViewComposer non-array، Localization negotiate). gate ۱۱۷ okUnit/۰ نقص.
+
+**residual MEDIUM/LOW follow-up (DOC-FOLLOWUP-018، غیربلاک‌کننده):** (M-1 KEY) Translation `loadFromFile` از `include` استفاده می‌کند (Laravel lang-file convention؛ PathGuard + `<?php return` validation) — code-before-return رد می‌شود، code-after-return به‌وسیلهٔ semantics `return` inert است، امّا return-expression می‌تواند side-effect داشته باشد (`<?php return [system('id')];`)؛ **ریسک صعودی پنهان** اگر فایل‌های ترجمه-ever user-writable شوند → توصیه token_get_all strict یا `loadFromJsonFile` + docblock invariant؛ قابل‌قبول تحت مدل developer-authored. (L-1) TemplateCompiler disk cache write-only؛ (L-2) ViewSnapshot `make()` فقط in-memory views؛ (L-3) TemplateHelper optional deps به‌عنوان hard dependsOn؛ (L-4) Localization dynamic dependsOn؛ (L-5) FormBuilder checkbox/radio از old/errorFor عبور.
+
+**وضعیت گروه:** [x] ۷b انجام شده — تأیید Coordinator (۹.۰/۱۰ ≥ ۸، CRITICAL=۰، HIGH=۰) · **گروه ۷ کامل (۷a + ۷b = ۱۷ موتور Presentation & Web).**
